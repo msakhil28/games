@@ -1,7 +1,6 @@
 // Ludo — 4 colours, traditional Indian rules.
 //  • a 6 brings a token out        • 6, a capture or reaching home earns another roll
 //  • three 6s in a row lose the turn • start squares and stars are safe
-//  • two tokens of one colour form a pair (joda) that can't be captured or jumped
 //  • exact roll to reach home       • optional: capture at least once before entering the home column
 //   LudoGame : rules engine (no DOM) — runs on this phone, or on the room host for online play
 //   LudoView : draws the board for any player
@@ -25,7 +24,9 @@ const LUDO = (() => {
   const STARS = new Set([8, 21, 34, 47]);
   const SPOTS = [[1.75, 1.75], [1.75, 4.25], [4.25, 1.75], [4.25, 4.25]];
   const trackCell = (pi, t) => (COLORS[pi].start + t) % 52;
-  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell };
+  // Which colours to use for n players: 2 players sit diagonally opposite (red & yellow), as in Ludo King
+  const seatsFor = n => (n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3]);
+  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell, seatsFor };
 })();
 
 /* ======================================================================================= */
@@ -55,7 +56,6 @@ class LudoGame {
     }));
     return m;
   }
-  isBlock(list, pi) { if (!list) return false; const by = {}; for (const o of list) if (o.pi !== pi) by[o.pi] = (by[o.pi] || 0) + 1; return Object.values(by).some(n => n >= 2); }
   path(pi, ti, d, occ = this.occupancy()) {
     const p = this.st.players[pi], tk = p.tokens[ti];
     if (tk.h === 5) return null;
@@ -65,7 +65,7 @@ class LudoGame {
     for (let k = 1; k <= d; k++) {
       if (h >= 0) { h++; if (h > 5) return null; }
       else if (t % 52 === 50 && this.canEnterHome(p)) h = 0;
-      else { t++; if (this.isBlock(occ.get(LUDO.trackCell(pi, t)), pi)) return null; }
+      else t++;
       out.push({ t, h });
     }
     return out;
@@ -330,7 +330,7 @@ const Ludo = (() => {
   const CPU = ['Raju', 'Meena', 'Arjun', 'Priya'];
   let el = null, game = null, waiter = null, face = 1, rollTimer = null;
   let setup = load('setup') || {};
-  if (!Array.isArray(setup.seats)) setup = { seats: ['human', 'cpu', 'cpu', 'cpu'], killRule: setup.killRule ?? true };
+  if (!Array.isArray(setup.seats)) setup = { seats: ['human', 'cpu', 'cpu', 'cpu'], killRule: setup.killRule ?? false };
 
   function load(k) { try { return JSON.parse(localStorage.getItem(KEY + '.' + k)); } catch { return null; } }
   function save() { try { if (game) localStorage.setItem(KEY + '.game2', JSON.stringify(game.st)); localStorage.setItem(KEY + '.setup', JSON.stringify(setup)); } catch {} }
@@ -362,22 +362,27 @@ const Ludo = (() => {
     el.innerHTML = `<div class="ludo-setup">
       <div class="ludo-hero">${['red', 'green', 'yellow', 'blue'].map(c => `<span class="token t-${c} static"></span>`).join('')}</div>
       <h2 class="wordmark small">Ludo</h2>
-      <p class="tagline">Traditional Indian rules</p>
+      <p class="tagline">Ludo King-style rules</p>
       <a class="tile t-friends online-cta" href="#mp"><div class="art"><span class="biz-art">📱</span></div>
         <div class="txt"><b>Play with friends</b><small>Everyone on their own phone — create a room and pick Ludo</small></div><span class="go">›</span></a>
       <div class="or"><span>or play against the computer</span></div>
       <div class="opts">${LUDO.COLORS.map((c, i) => `<label><span class="lp-name"><span class="sw c-${c.id}"></span>${c.name}</span>${seatOpts(i)}</label>`).join('')}
         <label class="check"><input type="checkbox" id="kill-rule" ${setup.killRule ? 'checked' : ''}> Must capture a token before entering home</label>
       </div>
-      <p class="hint small">A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe; two tokens together form a pair that can’t be captured or jumped.</p>
+      <p class="hint small">A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.</p>
       ${resumable() ? '<button class="b b-ghost wide" data-l="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-l="start">Start game</button>
     </div>`;
   }
+  // exactly two players → the opponent sits diagonally across from you (yellow), like Ludo King
+  function fixDiagonal() {
+    const on = setup.seats.map((s, i) => s !== 'none' ? i : -1).filter(i => i >= 0);
+    if (on.length === 2) setup.seats = ['human', 'none', 'cpu', 'none'];
+  }
   const resumable = () => { const s = load('game2'); return s && s.players && !s.over; };
   function start(st) {
     game?.stop(); waiter = null;
-    setup.seats[0] = 'human';
+    setup.seats[0] = 'human'; fixDiagonal();
     game = st ? LudoGame.restore(st, io) : new LudoGame({
       seats: setup.seats.map((k, i) => ({ kind: k, name: k === 'human' ? 'You' : CPU[i] + ' 🤖' })), killRule: setup.killRule,
     }, io);
@@ -389,7 +394,7 @@ const Ludo = (() => {
     if (b.dataset.seat) {
       const [i, k] = b.dataset.seat.split(':'); setup.seats[+i] = k;
       if (setup.seats.filter(s => s !== 'none').length < 2) setup.seats[+i] = 'cpu';
-      save(); return renderSetup();
+      fixDiagonal(); save(); return renderSetup();
     }
     const l = b.dataset.l;
     if (l === 'start' || l === 'again') { setup.killRule = el.querySelector('#kill-rule')?.checked ?? setup.killRule; return start(); }
