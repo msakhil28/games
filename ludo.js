@@ -25,7 +25,9 @@ const LUDO = (() => {
   const STARS = new Set([8, 21, 34, 47]);
   const SPOTS = [[1.75, 1.75], [1.75, 4.25], [4.25, 1.75], [4.25, 4.25]];
   const trackCell = (pi, t) => (COLORS[pi].start + t) % 52;
-  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell };
+  // Which colours to use for n players: 2 players sit diagonally opposite (red & yellow), as in Ludo King
+  const seatsFor = n => (n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3]);
+  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell, seatsFor };
 })();
 
 /* ======================================================================================= */
@@ -330,7 +332,7 @@ const Ludo = (() => {
   const CPU = ['Raju', 'Meena', 'Arjun', 'Priya'];
   let el = null, game = null, waiter = null, face = 1, rollTimer = null;
   let setup = load('setup') || {};
-  if (!Array.isArray(setup.seats)) setup = { seats: ['human', 'cpu', 'cpu', 'cpu'], killRule: setup.killRule ?? true };
+  if (!Array.isArray(setup.seats)) setup = { seats: ['human', 'cpu', 'cpu', 'cpu'], killRule: setup.killRule ?? false };
 
   function load(k) { try { return JSON.parse(localStorage.getItem(KEY + '.' + k)); } catch { return null; } }
   function save() { try { if (game) localStorage.setItem(KEY + '.game2', JSON.stringify(game.st)); localStorage.setItem(KEY + '.setup', JSON.stringify(setup)); } catch {} }
@@ -374,10 +376,15 @@ const Ludo = (() => {
       <button class="b b-raise big" data-l="start">Start game</button>
     </div>`;
   }
+  // exactly two players → the opponent sits diagonally across from you (yellow), like Ludo King
+  function fixDiagonal() {
+    const on = setup.seats.map((s, i) => s !== 'none' ? i : -1).filter(i => i >= 0);
+    if (on.length === 2) setup.seats = ['human', 'none', 'cpu', 'none'];
+  }
   const resumable = () => { const s = load('game2'); return s && s.players && !s.over; };
   function start(st) {
     game?.stop(); waiter = null;
-    setup.seats[0] = 'human';
+    setup.seats[0] = 'human'; fixDiagonal();
     game = st ? LudoGame.restore(st, io) : new LudoGame({
       seats: setup.seats.map((k, i) => ({ kind: k, name: k === 'human' ? 'You' : CPU[i] + ' 🤖' })), killRule: setup.killRule,
     }, io);
@@ -389,7 +396,7 @@ const Ludo = (() => {
     if (b.dataset.seat) {
       const [i, k] = b.dataset.seat.split(':'); setup.seats[+i] = k;
       if (setup.seats.filter(s => s !== 'none').length < 2) setup.seats[+i] = 'cpu';
-      save(); return renderSetup();
+      fixDiagonal(); save(); return renderSetup();
     }
     const l = b.dataset.l;
     if (l === 'start' || l === 'again') { setup.killRule = el.querySelector('#kill-rule')?.checked ?? setup.killRule; return start(); }
