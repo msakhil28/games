@@ -260,6 +260,7 @@ const MP = (() => {
       <button class="btn primary big" data-c="create">Create a room</button>
       <div class="or"><span>or join a friend</span></div>
       <div class="row"><input id="mp-code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ROOM CODE" value="${esc(prefill)}">
+        <button class="btn scan" data-c="scan" aria-label="Scan QR code with camera" title="Scan QR code">📷</button>
         <button class="btn primary" data-c="join">Join</button></div>
       <p class="error">${esc(error)}</p>
       ${Net.local ? '<p class="hint">Test mode: rooms only work between tabs of this browser.</p>' : ''}`;
@@ -577,6 +578,65 @@ const MP = (() => {
   }
   // Only these engines actually honour a host pause; other games (Ludo, Business, Settlers, Rummy, Carrom) don't, so no button.
   const PAUSE_LABEL = { poker: 'Pause after this hand', blackjack: 'Pause after this round', tambola: 'Pause the game' };
+
+  /* ---------- QR scanner (join by camera) ---------- */
+  // Pulls a room code out of a scanned invite link (…#join/CODE) or a bare code.
+  function codeFromScan(text) {
+    const m = /#join\/([A-Za-z0-9]{5})\b/.exec(text) || /^\s*([A-Za-z0-9]{5})\s*$/.exec(text);
+    return m ? m[1].toUpperCase() : '';
+  }
+  let scanner = null;
+  async function openScanner() {
+    if (scanner) return;
+    if (!readName()) return;                       // same name check as Join
+    const ov = document.createElement('div');
+    ov.className = 'scan-ov';
+    ov.innerHTML = `<video playsinline muted></video><div class="scan-frame"></div>
+      <p class="scan-msg">Point the camera at the room's QR code</p><button class="btn" data-x>Cancel</button>`;
+    document.body.appendChild(ov);
+    const video = ov.querySelector('video'), msg = ov.querySelector('.scan-msg');
+    const s = scanner = { ov, stream: null, stop: false };
+    const close = () => {
+      s.stop = true; if (s.stream) s.stream.getTracks().forEach(t => t.stop());
+      ov.remove(); if (scanner === s) scanner = null;
+    };
+    ov.querySelector('[data-x]').onclick = close;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
+      s.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (s.stop) return s.stream.getTracks().forEach(t => t.stop());
+      video.srcObject = s.stream; await video.play();
+    } catch (e) {
+      msg.textContent = e && e.name === 'NotAllowedError' ? 'Camera permission denied. Allow camera access, or type the code instead.' : 'Camera not available. Type the room code instead.';
+      return;
+    }
+    const det = window.BarcodeDetector ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    const tick = async () => {
+      if (s.stop) return;
+      let text = '';
+      try {
+        if (video.readyState >= 2 && video.videoWidth) {
+          if (det) { const r = await det.detect(video); text = r[0] ? r[0].rawValue : ''; }
+          else {
+            const k = Math.min(1, 640 / video.videoWidth);
+            cv.width = Math.round(video.videoWidth * k); cv.height = Math.round(video.videoHeight * k);
+            cx.drawImage(video, 0, 0, cv.width, cv.height);
+            const img = cx.getImageData(0, 0, cv.width, cv.height);
+            const r = window.jsQR && jsQR(img.data, img.width, img.height); text = r ? r.data : '';
+          }
+        }
+      } catch { /* keep scanning */ }
+      if (s.stop) return;
+      if (text) {
+        const c = codeFromScan(text);
+        if (c) { close(); const inp = el && el.querySelector('#mp-code'); if (inp) inp.value = c; return joinRoom(c); }
+        msg.textContent = 'That QR code isn’t a room invite.';
+      }
+      setTimeout(tick, 150);
+    };
+    tick();
+  }
   /* ---------- input ---------- */
   function onClick(e) {
     const b = e.target.closest('button') || e.target.closest('#g-main [data-v], #g-main [data-e], #g-main [data-h]');
@@ -586,6 +646,7 @@ const MP = (() => {
     if (c === 'lobby2') { send({ t: 'lobby' }); return; }
     switch (c) {
       case 'create': return createRoom();
+      case 'scan': return openScanner();
       case 'join': return joinRoom(el.querySelector('#mp-code').value);
       case 'cancel': return leave('');
       case 'leave': {
@@ -652,6 +713,7 @@ const MP = (() => {
     render();
   }
   function unmount() {
+    if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
     el = null;
