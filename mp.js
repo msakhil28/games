@@ -166,6 +166,15 @@ const MP = (() => {
     if (e.t === 'shot') carView?.play(e.info);
     if (e.t === 'emote') {
       emotes[e.from] = { e: e.e, until: Date.now() + 2600 };
+      // Poker/Blackjack draw the emote on the player's seat; every other game has no seat to hang it on, so float it on screen.
+      const kind = view?.game?.kind;
+      if (el && view?.phase !== 'lobby' && kind !== 'poker' && kind !== 'blackjack') {
+        const pop = document.createElement('div');
+        pop.className = 'emote-pop';
+        pop.innerHTML = `<span class="ep-e">${esc(e.e)}</span><span class="ep-n">${esc(member(e.from)?.name || '')}</span>`;
+        document.body.appendChild(pop);
+        setTimeout(() => pop.remove(), 2600);
+      }
       setTimeout(render, 2700);
       render();
     }
@@ -713,6 +722,7 @@ const MP = (() => {
     render();
   }
   function unmount() {
+    document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
