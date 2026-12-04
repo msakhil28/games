@@ -24,8 +24,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare traditional playing cards
-        run: node tools/prepare-cards.cjs
 
       # Give every deploy a fresh offline-cache name so installed apps pick up the new version.
       - name: Stamp service worker version
