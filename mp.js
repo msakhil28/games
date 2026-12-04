@@ -155,6 +155,8 @@ const MP = (() => {
       if (n === 'deal') { Sfx.deal(); return; }
       if (n === 'declare') { Sfx.win(); return; }
       if (n === 'win') { if (mine) UI.burst('You win the deal!', 'big'); return; }
+      if (n === 'seqmade') { if (mine) UI.burst('Sequence!', 'win'); else Sfx.chips(); return; }
+      if (n === 'seqwin') { const g = view?.game; if (mine) UI.burst(g && g.st && g.st.teams < g.st.players.length ? 'Your team wins!' : 'You win!', 'big'); else Sfx.lose(); return; }
       if (['dice', 'hop', 'chip', 'chips', 'capture'].includes(n)) Sfx[n]?.();
       else if (n === 'card') Sfx.flip();
       else if (['build', 'produce', 'trade', 'robber', 'steal'].includes(n)) catanFx(n, mine);
@@ -296,10 +298,10 @@ const MP = (() => {
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
       </li>`).join('')}</ul>`);
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
-    const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom'].includes(gm);
-    const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom']];
+    const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
+    const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
     const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1">+</button>` : ''}</span></label>`;
-    const n = view.members.length, max = { ludo: 4, business: 6, catan: 4, rummy: 6, carrom: 4 }[gm] || 8;
+    const n = view.members.length, max = { ludo: 4, business: 6, catan: 4, rummy: 6, carrom: 4, sequence: 6 }[gm] || 8;
     patch('#lb-settings', `<h3>Game ${isHost ? '' : '<small>(chosen by host)</small>'}</h3>
       <div class="seg games">${GAMES.map(([id, ic, name]) => `<button data-set="game" data-v="${id}" class="${gm === id ? 'on' : ''}" ${isHost ? '' : 'disabled'}><span>${ic}</span>${name}</button>`).join('')}</div>
       <div class="opts">
@@ -314,18 +316,19 @@ const MP = (() => {
         ${gm === 'tambola' ? `${bots}<label>Tickets each ${opt('tamTickets', [1, 2, 3], s.tamTickets)}</label>
           <label>Calling speed ${opt('tamSpeed', [3, 5, 8, 12], s.tamSpeed, v => ({ 3: 'Fast', 5: 'Normal', 8: 'Relaxed', 12: 'Slow' }[v]))}</label>` : ''}
         ${gm === 'rummy' ? `${bots}<label>Deals ${opt('rumDeals', [1, 2, 3, 5], s.rumDeals, v => v + (v > 1 ? ' (lowest total wins)' : ''))}</label>` : ''}
+        ${gm === 'sequence' ? `${bots}<label>Teams with 6 players ${opt('seqTeams', [2, 3], s.seqTeams || 2, v => v === 2 ? '2 teams of 3' : '3 teams of 2')}</label>` : ''}
         ${gm === 'carrom' ? `${bots}<label>Computer skill ${opt('carLevel', [0, 1, 2], s.carLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label>` : ''}
         ${gm === 'business' ? `<label>Starting money ${opt('bizCash', [10000, 15000, 20000, 30000], s.bizCash, v => '₹' + v.toLocaleString('en-IN'))}</label>
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
         <label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>
       </div>
-      ${board ? `<p class="hint small">${gm === 'ludo' ? 'Up to 4 players — one colour each.' : gm === 'tambola' ? 'Everyone gets their own ticket(s) — the host calls the numbers. Claim prizes fast!' : gm === 'rummy' ? 'Indian Rummy, 13 cards, 2–6 players. Your cards stay private on your phone.' : gm === 'carrom' ? 'Exactly 2 players — or 4 as two partnerships (partners sit opposite).' : gm === 'catan' ? 'Catan-style, 2–4 players (3–4 is best). Your cards stay private on your phone.' : 'Up to 6 players.'} Everyone plays on their own phone; if someone’s time runs out, a move is made for them.</p>`
+      ${board ? `<p class="hint small">${gm === 'ludo' ? 'Up to 4 players — one colour each.' : gm === 'tambola' ? 'Everyone gets their own ticket(s) — the host calls the numbers. Claim prizes fast!' : gm === 'rummy' ? 'Indian Rummy, 13 cards, 2–6 players. Your cards stay private on your phone.' : gm === 'carrom' ? 'Exactly 2 players — or 4 as two partnerships (partners sit opposite).' : gm === 'sequence' ? '2, 3, 4 or 6 players: 1 vs 1, three-way, or teams that sit alternately (players 1, 3, 5… against 2, 4, 6…). Your cards stay private on your phone.' : gm === 'catan' ? 'Catan-style, 2–4 players (3–4 is best). Your cards stay private on your phone.' : 'Up to 6 players.'} Everyone plays on their own phone; if someone’s time runs out, a move is made for them.</p>`
         : isHost ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
-    const canStart = (poker || board) ? n >= 2 && n <= max && (gm !== 'carrom' || n === 2 || n === 4) : true;
-    const NAME = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom' }[gm];
+    const canStart = (poker || board) ? n >= 2 && n <= max && (gm !== 'carrom' || n === 2 || n === 4) && (gm !== 'sequence' || n !== 5) : true;
+    const NAME = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' }[gm];
     patch('#lb-buttons', isHost
       ? `<button class="btn primary big" data-c="start" ${canStart ? '' : 'disabled'}>Start ${NAME}</button>
-         ${!canStart ? `<p class="hint small">${n < 2 ? 'Invite a friend or add a computer player to start.' : gm === 'carrom' && n <= max ? 'Carrom needs exactly 2 players, or 4 for partnerships — add or remove computer players.' : `${NAME} takes at most ${max} players — remove ${n - max} computer player${n - max > 1 ? 's' : ''}.`}</p>` : ''}
+         ${!canStart ? `<p class="hint small">${n < 2 ? 'Invite a friend or add a computer player to start.' : gm === 'carrom' && n <= max ? 'Carrom needs exactly 2 players, or 4 for partnerships — add or remove computer players.' : gm === 'sequence' && n === 5 ? 'Sequence needs 2, 3, 4 or 6 players so the teams are even — add or remove a computer player.' : `${NAME} takes at most ${max} players — remove ${n - max} computer player${n - max > 1 ? 's' : ''}.`}</p>` : ''}
          <button class="btn danger" data-c="leave">Close room</button>`
       : `<p class="waiting">Waiting for the host to start…</p><button class="btn" data-c="leave">Leave room</button>`);
     patch('#mp-status', statusBanner());
@@ -344,7 +347,7 @@ const MP = (() => {
     </div>`);
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
-        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
+        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <button class="btn small" data-c="sheet">☰ Room</button>`);
     patch('#mp-status', statusBanner());
@@ -355,6 +358,7 @@ const MP = (() => {
     else if (g.kind === 'tambola') renderTambola(g);
     else if (g.kind === 'rummy') renderRummy(g);
     else if (g.kind === 'carrom') renderCarrom(g);
+    else if (g.kind === 'sequence') renderSequence(g);
     else renderBusiness(g);
     patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}">${e}</button>`).join(''));
   }
@@ -408,6 +412,13 @@ const MP = (() => {
     carView.set(g.st, g.me);
     patch('#g-actions', `${g.you ? boardTimer(g) : ''}${backBtn(g)}`);
   }
+  let seqUi = { sel: null };
+  function renderSequence(g) {
+    const me = g.st.players[g.me];
+    if (seqUi.sel != null && !(me && me.hand.some(c => c.i === seqUi.sel))) seqUi.sel = null;
+    patch('#g-main', SeqView.html(g.st, { me: g.me, prompt: g.prompt, sel: seqUi.sel, timer: boardTimer(g), footer: backBtn(g) }));
+    patch('#g-actions', '');
+  }
   function boardClick(b) {   // taps inside the Ludo / Business / Settlers / Tambola / Rummy board
     const g = view?.game; if (!g || !g.st) return false;
     if (g.kind === 'tambola') {
@@ -425,6 +436,11 @@ const MP = (() => {
       return handled;
     }
     if (g.kind === 'carrom') return false;
+    if (g.kind === 'sequence') {
+      const handled = sequenceClick(b, g.st, g.me, g.prompt, seqUi, a => { send({ t: 'act', a }); return true; });
+      if (handled) render();
+      return handled;
+    }
     if (g.kind === 'catan') {
       const handled = catanClick(b, g.st, g.me, g.prompt, catUi, a => { send({ t: 'act', a }); return true; });
       if (handled) render();

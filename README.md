@@ -1,6 +1,6 @@
 # Card Room
 
-An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy** and **Carrom**.
+An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom** and **Sequence**.
 Plain HTML/CSS/JS — no build step, works offline once loaded.
 
 Casino-style look: oval felt table with a padded rail, realistic cards with deal/flip animations,
@@ -65,11 +65,20 @@ the queen (3 points) must be covered on the same or the next shot, a pocketed st
 (queen settled first) to win. The computer tries many simulated shots (easy / medium / hard). Online, the host simulates each
 shot and sends the recorded animation to every phone.
 
+## Sequence
+The board-and-card game: a 10×10 board shows every card except the Jacks twice, with four free ★ corners that count for everyone.
+Play a card and put a chip of your colour on one of its two spaces, then draw. **Two-eyed Jacks** (♦ ♣) are wild — any empty space;
+**one-eyed Jacks** (♠ ♥) remove an opponent chip that is not part of a finished sequence. A card whose two spaces are both taken is
+*dead* and can be swapped (once per turn). Five in a row — across, down or diagonally — is a sequence; two sequences may share one chip.
+2, 3, 4 or 6 players: 1 vs 1, three-way, 2 vs 2, 3 vs 3 or three pairs (partners sit alternately). Two teams need 2 sequences, three teams need 1.
+Hand sizes follow the standard rules (7 / 6 / 6 / 5 cards). Tap a card to light up where it can go, then tap the space.
+The computer players finish their own lines, block fours and use Jacks sparingly. Online, each phone only receives its own hand.
+
 ## Play with friends (multiplayer)
 Tap **Play with friends** → **Create a room**. Friends open the same site on their phones and either scan the
 QR code, open the shared invite link, or type the 5-letter room code.
 
-- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business or Settlers), starting chips, blinds, number of computer players,
+- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom or Sequence), starting chips, blinds, number of computer players,
   turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
 - **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ Room).
 - **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,

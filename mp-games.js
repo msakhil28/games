@@ -227,3 +227,36 @@ class CarromRoomEngine extends BoardRoomEngine {
     };
   }
 }
+
+// Online Sequence: one player plays at a time; every hand stays private on its own phone.
+class SequenceRoomEngine extends BoardRoomEngine {
+  constructor(room) {
+    super(room, 'sequence');
+    this.game = new SequenceGame({ players: room.members.slice(0, 6).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })), six: room.settings.seqTeams === 3 ? 3 : 2 }, this.io());
+  }
+  io() {
+    const base = super.io();
+    return {
+      ...base,
+      fx: (name, pi) => {   // a sequence or a win belongs to the whole team
+        const st = this.game.st, team = pi >= 0 ? st.players[pi]?.team : -1;
+        const who = (name === 'winner' || name === 'sequence') && team >= 0 ? st.players.filter(q => q.team === team).map(q => q.id) : pi >= 0 ? st.players[pi]?.id : null;
+        this.room.event({ t: 'fx', name: name === 'winner' ? 'seqwin' : name === 'sequence' ? 'seqmade' : name, who });
+      },
+    };
+  }
+  auto(p) { return this.game.auto(p.pi); }
+  act(id, a) {
+    const p = this.pending, pi = this.seatOf(id);
+    if (!p || p.pi !== pi || !a || !['play', 'dead'].includes(a.type)) return;
+    const v = { type: a.type, card: +a.card, cell: +a.cell };
+    if (this.game.valid(pi, v)) this.resolve(v);
+  }
+  view(id) {
+    const me = this.seatOf(id), now = Date.now(), p = this.pending, mine = !!(p && p.pi === me);
+    return {
+      kind: 'sequence', st: SequenceGame.viewFor(this.game.st, me), me, paused: false, prompt: mine ? { phase: p.phase, data: p.moves } : null,
+      you: mine, turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal, turnRemaining: this.until ? Math.max(0, this.until - now) : null,
+    };
+  }
+}

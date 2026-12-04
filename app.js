@@ -25,9 +25,10 @@ function route() {
   if (screen === 'tambola') Tambola.unmount();
   if (screen === 'rummy') Rummy.unmount();
   if (screen === 'carrom') Carrom.unmount();
-  screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom'].includes(name) ? name : 'menu';
+  if (screen === 'sequence') Sequence.unmount();
+  screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
   back.hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom'].includes(screen);
+  $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
   if (screen === 'menu') {
     title.textContent = '';
     view.className = 'menu';
@@ -63,6 +64,9 @@ function route() {
         <a class="tile t-carrom" href="#carrom">
           <div class="art"><span class="biz-art">🎯</span></div>
           <div class="txt"><b>Carrom</b><small>Flick the striker · vs computer or online</small></div><span class="go">›</span></a>
+        <a class="tile t-sequence" href="#sequence">
+          <div class="art"><span class="sq-art"><i class="sq-chip t0"></i><i class="sq-chip t1"></i><i class="sq-chip t2"></i></span></div>
+          <div class="txt"><b>Sequence</b><small>Cards &amp; chips · five in a row, solo or in teams</small></div><span class="go">›</span></a>
         ${MP.inRoom()
           ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
           : `<a class="tile t-friends" href="#mp"><div class="art">${UI.chipStack(600, 'art')}</div><div class="txt"><b>Play with friends</b><small>Private table · join from any phone</small></div><span class="go">›</span></a>`}
@@ -79,6 +83,10 @@ function route() {
     title.textContent = 'Rummy';
     view.className = 'rum-view';
     Rummy.mount(view);
+  } else if (screen === 'sequence') {
+    title.textContent = 'Sequence';
+    view.className = 'seq-view';
+    Sequence.mount(view);
   } else if (screen === 'carrom') {
     title.textContent = 'Carrom';
     view.className = 'car-view';
