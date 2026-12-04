@@ -574,3 +574,21 @@ body:has(#view.menu) #settings :is(.cs-close,.cs-quick button,.cs-go:not(.primar
 .pc.face .pip { display:flex;align-items:center;justify-content:center;position:absolute;inset:14% 16%;padding:0; }
 .pc.face .court-art { display:block;width:100%;height:100%;max-width:100%;max-height:100%; }
 .pc.sm.face .pip { inset:22% 12% 10%;padding:0; }
+
+/* Spatial launcher: one flow, adaptive dock, no giant hero or empty grid tracks. */
+#view.menu { display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px; }
+#view.menu .launcher-welcome { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.launcher-welcome h2 { font:740 clamp(24px,4vw,34px)/1.1 var(--sans);letter-spacing:-.04em;margin:4px 0; }
+.launcher-welcome .arcade-kicker { padding:0;background:none;color:var(--n-muted);font-size:10px;letter-spacing:.12em;margin:0; }
+.launcher-welcome .spatial-play { margin:0;font-size:12px; }
+#view.menu .tiles { grid-template-columns:repeat(3,minmax(0,1fr));flex:none; }
+#view.menu .arcade-game-card .tile { background:radial-gradient(ellipse at 40% 0,#ffffff12,transparent 70%),#151515; border-radius:22px; }
+#view.menu .arcade-game-card .tile .art { min-height:80px;height:80px; }
+#view.menu .arcade-game-card .tile .txt { padding:4px 5px 12px; }
+@media(min-width:760px) and (orientation:landscape) {
+ #view.menu { padding:12px var(--sp-edge) 20px calc(var(--sp-edge) + 88px); }
+ #view.menu .tiles { grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); }
+ #view.menu .arcade-dock { left:calc(env(safe-area-inset-left) + 10px);top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;width:68px;height:auto;min-height:0;max-height:none;padding:4px; }
+ #view.menu .arcade-dock > :is(button,a) { flex:0 0 auto;width:58px;height:58px;min-height:58px;align-self:center; }
+}
+@media(max-width:359px) { #view.menu .tiles {grid-template-columns:repeat(2,minmax(0,1fr));} }
