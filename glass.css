@@ -150,3 +150,16 @@ dialog::backdrop { background: rgba(5, 8, 16, .45); backdrop-filter: blur(6px); 
 .blog-list div:last-child { border-bottom: 0; }
 .blog-list .none { font-style: italic; }
 
+
+/* ---- How to play ---- */
+#help b { font: 700 18px var(--sans); }
+#help-dlg { width: min(92vw, 420px); }
+#help-dlg .how { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+
+/* ---- Rummy: whole 13-card hand fits on a phone and the Wild tags aren't clipped ---- */
+.rloose .rcards { padding-top: 18px; margin-top: -6px; }
+.rloose .rcards .rc + .rc { margin-left: -27px; }
+@media (min-width: 480px) { .rloose .rcards .rc + .rc { margin-left: -20px; } }
+
+/* ---- Poker: top-row seats show the win tag beside the plate so it can't collide with the header ---- */
+.seat.upper .won { top: auto; bottom: -20px; left: 50%; transform: translateX(-50%); animation: none; }

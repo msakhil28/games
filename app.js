@@ -28,6 +28,7 @@ function route() {
   if (screen === 'sequence') Sequence.unmount();
   screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
   back.hidden = screen === 'menu';
+  $('#help').hidden = screen === 'menu';
   $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
   if (screen === 'menu') {
     title.textContent = '';
@@ -40,6 +41,9 @@ function route() {
         <p class="tagline">Casino night, in your pocket</p>
       </section>
       <nav class="tiles">
+        ${MP.inRoom()
+          ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
+          : `<a class="tile t-friends" href="#mp"><div class="art">${UI.chipStack(600, 'art')}</div><div class="txt"><b>Play with friends</b><small>Private table · join from any phone</small></div><span class="go">›</span></a>`}
         <a class="tile t-poker" href="#poker">
           <div class="art">${UI.card({ r: 14, s: '♠' }, null, 'sm')}${UI.card({ r: 14, s: '♥' }, null, 'sm')}</div>
           <div class="txt"><b>Texas Hold’em</b><small>Up to 6 sharp opponents</small></div><span class="go">›</span></a>
@@ -67,9 +71,6 @@ function route() {
         <a class="tile t-sequence" href="#sequence">
           <div class="art"><span class="sq-art"><i class="sq-chip t0"></i><i class="sq-chip t1"></i><i class="sq-chip t2"></i></span></div>
           <div class="txt"><b>Sequence</b><small>Cards &amp; chips · five in a row, solo or in teams</small></div><span class="go">›</span></a>
-        ${MP.inRoom()
-          ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
-          : `<a class="tile t-friends" href="#mp"><div class="art">${UI.chipStack(600, 'art')}</div><div class="txt"><b>Play with friends</b><small>Private table · join from any phone</small></div><span class="go">›</span></a>`}
       </nav>
       <button class="b b-ghost wide" id="open-settings">Cashier · add money & settings</button>
       <p class="hint" id="install-hint"></p>`;
@@ -324,3 +325,27 @@ if ('serviceWorker' in navigator) {
     .catch(() => {});
 }
 route();
+
+/* ---------- How to play ---------- */
+const RULES = {
+  poker: ['Texas Hold’em', 'Everyone gets 2 private cards; 5 shared cards come out in three rounds (flop, turn, river). Bet, call, raise or fold each round. Best 5-card hand from your 7 wins the pot — or be the last player who hasn’t folded.'],
+  blackjack: ['Blackjack', 'Get closer to 21 than the dealer without going over. Hit to take a card, Stand to stop, Double to double your bet for one more card. Blackjack pays 3 to 2; the dealer stands on 17.'],
+  ludo: ['Ludo', 'Roll a 6 to bring a token out. Move tokens round the board by the dice; landing on an opponent captures them (unless on a safe star). A 6 gives another roll. First to bring all four tokens home wins.'],
+  business: ['Business', 'Roll, move, and buy the cities you land on. Owning a whole colour group lets you build houses and charge more rent. Pay rent to owners, collect salary passing Start, and trade with others. Last player solvent — or richest when rounds end — wins.'],
+  catan: ['Settlers', 'Build settlements, cities and roads on the island. Each roll pays out resources to nearby buildings. Trade with players, harbours and the bank. First to 10 victory points wins; Longest Road and Largest Army are worth 2 each.'],
+  tambola: ['Tambola', 'Numbers 1–90 are called one by one. Tap a number on your ticket when it’s called. Claim a prize (Early Five, Lines, Full House…) as soon as you complete it — a wrong claim is rejected.'],
+  rummy: ['Rummy', 'Make valid sets (same rank) and runs (same suit in order); you need at least one pure run (no joker). Draw one card, discard one, and declare when all cards are grouped. Others score points for ungrouped cards — lowest total wins.'],
+  carrom: ['Carrom', 'Flick the striker to pocket your colour. Pocket the queen then cover it with one of your own. Pocket your colour again on the same turn to keep your go. Clear your coins first to win.'],
+  sequence: ['Sequence', 'Play a card from your hand and put a chip on a matching space. Make a line of five chips (across, down or diagonal; corners count as free) to score a sequence. Two-eyed jacks are wild; one-eyed jacks remove an opponent’s chip. First side to the target sequences wins.']
+};
+const helpDlg = document.createElement('dialog');
+helpDlg.id = 'help-dlg'; helpDlg.setAttribute('closedby', 'any'); helpDlg.setAttribute('aria-label', 'How to play');
+document.body.appendChild(helpDlg);
+helpDlg.addEventListener('click', e => { if (e.target.closest('[data-close]')) helpDlg.close(); });
+$('#help').onclick = () => {
+  const k = screen === 'mp' ? (MP.gameKind && MP.gameKind()) : screen, r = RULES[k];
+  helpDlg.innerHTML = `<div class="set"><h2>How to play</h2>${r ? `<h3>${esc(r[0])}</h3><p class="how">${esc(r[1])}</p>`
+    : `<p class="how">Create or join a room, then the host picks a game. Tap ? again in the room to see its rules.</p>`}
+    <div class="row end"><button type="button" class="btn primary" data-close>Got it</button></div></div>`;
+  helpDlg.showModal();
+};
