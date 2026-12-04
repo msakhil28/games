@@ -139,6 +139,16 @@ const Voice = (() => {
       },
       unlockAudio: a => { try { a.muted = true; a.src = silence; const p = a.play(); p && p.catch(() => {}); } catch {} },
       removeAudio: a => { try { a.pause(); a.srcObject = null; a.removeAttribute('src'); a.load?.(); } catch {} a.remove(); },
+      // what is actually arriving from a peer: audio bytes (network), samples played (sound output) and whether the route goes through a relay
+      getStats: async pc => {
+        const r = await pc.getStats(); let bytes = 0, samples = 0, pair = null;
+        r.forEach(s => {
+          if (s.type === 'inbound-rtp' && s.kind === 'audio') { bytes += s.bytesReceived || 0; samples += s.totalSamplesReceived || 0; }
+          if (s.type === 'candidate-pair' && (s.selected || (s.nominated && s.state === 'succeeded'))) pair = s;
+        });
+        const lc = pair && r.get(pair.localCandidateId), rc = pair && r.get(pair.remoteCandidateId);
+        return { bytes, samples, relay: !!((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay')) };
+      },
       iceServers: () => opts.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }],
       timers: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: t => clearTimeout(t), now: () => Date.now() },
     };
@@ -159,7 +169,7 @@ const Voice = (() => {
     const prefs = new Map();          // id -> { muted, volume }  (this device only)
     const waits = new Map();          // id -> timer: callee waiting for an offer
     let pool = [];                    // unlocked <audio> elements ready for remote streams
-    let seq = 0;
+    let seq = 0, statsAt = 0;
 
     const change = () => { try { onChange(); } catch (e) { console.warn(e); } };
     const pref = id => prefs.get(id) || { muted: false, volume: 1 };
@@ -432,14 +442,35 @@ const Voice = (() => {
         const e = roster.find(x => x.id === p.id);
         if (p.m) out[p.id] = p.m.meter.push(e && e.muted ? 0 : read(p.m), dt);
       });
+      statsAt += dt;
+      if (A.getStats && phase === 'on' && statsAt >= 2000) { statsAt = 0; peers.forEach(pollStats); }
       return out;
+    }
+    // Every 2 s: is audio arriving from this peer, and is it being played? (lets the panel say what is wrong)
+    function pollStats(p) {
+      if (p.state !== 'connected' || p.polling) return;
+      p.polling = true;
+      A.getStats(p.pc).then(s => {
+        p.polling = false; if (peers.get(p.id) !== p) return;
+        const t = now(), prev = p.st || { bytes: 0, samples: 0 };
+        const netOk = s.bytes > prev.bytes;
+        if (netOk || !p.lastBytesAt) p.lastBytesAt = t;
+        const paused = !!(p.audio && p.audio.paused);
+        if (!paused || !p.pausedAt) p.pausedAt = paused ? t : 0;
+        const before = p.diag;
+        p.st = s; p.relay = s.relay;
+        // "no audio" only counts after 10 s of nothing; a peer that is merely quiet still sends packets
+        p.diag = t - p.lastBytesAt > 10000 ? 'nonet' : (paused && t - p.pausedAt >= 4000) ? 'blocked' : '';
+        if (paused) play(p);   // try to resume; if the browser refuses, play() raises the "tap to turn on sound" button
+        if (p.diag !== before) change();
+      }).catch(() => { p.polling = false; });
     }
     function status() {
       const ps = {};
       roster.forEach(e => {
         if (e.id === myId) return;
         const p = peers.get(e.id), pr = pref(e.id);
-        ps[e.id] = { state: phase !== 'on' ? 'off' : p ? p.state : 'connecting', muted: pr.muted, volume: pr.volume, hasAudio: !!(p && p.stream) };
+        ps[e.id] = { state: phase !== 'on' ? 'off' : p ? p.state : 'connecting', muted: pr.muted, volume: pr.volume, hasAudio: !!(p && p.stream), diag: e.listen && p && p.diag === 'nonet' ? '' : (p && p.diag) || '', relay: !!(p && p.relay) };
       });
       return { phase, listen, muted, deaf, error, needsTap, joined, inVoice: phase === 'on', roster: roster.map(e => ({ ...e })), peers: ps };
     }

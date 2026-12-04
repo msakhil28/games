@@ -664,7 +664,7 @@ const MP = (() => {
     const rows = roster.map(e => {
       const m = member(e.id), me = e.id === myId, p = st.peers[e.id];
       const state = e.listen ? 'Listening' : e.deaf ? 'Sound off' : e.muted ? 'Muted' : '';
-      const link = !on || me || !p ? '' : p.state === 'failed' ? 'Can’t connect' : p.state !== 'connected' ? 'Connecting…' : '';
+      const link = !on || me || !p ? '' : p.state === 'failed' ? 'Can’t connect' : p.state !== 'connected' ? 'Connecting…' : p.diag === 'nonet' ? 'Connected, but no sound is arriving' : p.diag === 'blocked' ? 'Sound is blocked — tap “Tap to turn on sound”' : p.relay ? 'via relay' : '';
       const nm = esc(m?.name || 'Player');
       return `<li data-vid="${esc(e.id)}">${UI.avatar(m?.name || '?', e.id, false)}
         <span class="nm">${nm}${me ? ' <em>(you)</em>' : ''}<small>${[state, link].filter(Boolean).join(' · ')}</small></span>
