@@ -63,6 +63,19 @@ const UI = (() => {
   /* ---------- poker table ---------- */
   // model: { hand, seats:[{id,name,chips,cards,bet,folded,allIn,dealer,turn,status,handName,won,me,bot,offline,emote,timer}], board, pot, msg, sub }
   // poke / hurry-up / watching / waiting emotes (NUDGE_EMOTES lives in mp-host.js) wobble to get attention
+  // Re-render a container's HTML without losing how far any panel inside it (a trade or manage list, say) was scrolled.
+  function setHTML(node, html) {
+    const keep = [];
+    const all = [node, ...node.querySelectorAll('*')];
+    for (const e of all) if (e.scrollTop > 0) { const same = all.filter(x => x.tagName === e.tagName && x.className === e.className); keep.push([e.tagName, e.className, same.indexOf(e), e.scrollTop, e === node]); }
+    node.innerHTML = html;
+    if (!keep.length) return;
+    const now = [node, ...node.querySelectorAll('*')];
+    for (const [tag, cls, i, top, self] of keep) {
+      const t = self ? node : now.filter(x => x.tagName === tag && x.className === cls)[i];
+      if (t) t.scrollTop = top;
+    }
+  }
   const nudgeCls = e => (typeof NUDGE_EMOTES !== 'undefined' && NUDGE_EMOTES.includes(e)) ? ' nudge' : '';
   function pokerTable(m) {
     const meIdx = Math.max(0, m.seats.findIndex(s => s.me));
@@ -242,5 +255,5 @@ const UI = (() => {
     });
   }
 
-  return { nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst };
+  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst };
 })();

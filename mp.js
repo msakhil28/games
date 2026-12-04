@@ -245,7 +245,7 @@ const MP = (() => {
   /* ---------- rendering ---------- */
   function patch(sel, html) {
     const node = el.querySelector(sel);
-    if (node && node._html !== html) { node.innerHTML = html; node._html = html; }
+    if (node && node._html !== html) { UI.setHTML(node, html); node._html = html; }
   }
   function layout(kind, html) {
     if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.innerHTML = html + '<div id="mp-toasts" class="toasts"></div>'; renderToasts(true); }
