@@ -67,9 +67,10 @@ const MP = (() => {
     lastPing = Date.now();
     switch (m.t) {
       case 'ping': conn?.send({ t: 'pong' }); break;
-      case 'welcome': code = m.code || code; clearTimeout(retry); retry = null; if (status === 'reconnecting') toast('Reconnected'); status = 'room'; keepAwake(); break;
+      case 'welcome': code = m.code || code; clearTimeout(retry); retry = null; if (status === 'reconnecting') toast('Reconnected'); status = 'room'; keepAwake(); voice?.linkRestored(); break;
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
       case 'toast': case 'emote': onEvent(m); break;
+      case 'vc': voice?.onSignal(m); break;
       case 'kicked': leave('The host removed you from the room.'); break;
       case 'closed': leave('The host closed the room.'); break;
       case 'error': leave(m.msg); break;
@@ -79,6 +80,7 @@ const MP = (() => {
   function onDisconnect() {
     conn = null;
     clearInterval(watchdog);
+    voice?.linkDown();
     if (intentional || role !== 'guest') return;
     status = 'reconnecting';
     retryCount = 0;
@@ -96,6 +98,7 @@ const MP = (() => {
   function leave(reason) {
     intentional = true;
     clearTimeout(retry); clearInterval(watchdog);
+    vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
     sessionStorage.removeItem(SESSION);
@@ -113,6 +116,7 @@ const MP = (() => {
   /* ---------- incoming ---------- */
   function onState(v) {
     view = v;
+    vc().setRoster(v.voice || []);
     const g = v.game;
     const myTurn = !!(g && g.you);
     if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); }
@@ -146,6 +150,7 @@ const MP = (() => {
   }
   let rollAnim = null, rollFace = [1, 1], bizInfo = null, bizManage = false, bizProfile = null, bizTrade = { t: null };
   function onEvent(e) {
+    if (e.t === 'vc') return voice?.onSignal(e);
     if (e.t === 'toast') toast(e.text);
     if (e.t === 'fx') {   // sounds and celebrations from Ludo / Business
       const mine = Array.isArray(e.who) ? e.who.includes(myId) : e.who === myId, n = e.name;
@@ -194,6 +199,7 @@ const MP = (() => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || status !== 'room') return;
     keepAwake();
+    voice?.visible();
     if (role === 'guest' && conn && Date.now() - lastPing > 8000) conn.close(); // stale after the phone slept
   });
   window.addEventListener('beforeunload', e => { if (role === 'host' && host) { e.preventDefault(); e.returnValue = ''; } });
@@ -283,6 +289,7 @@ const MP = (() => {
     layout('lobby', `<div class="lobby">
       <div id="lb-code" class="code-box"></div>
       <div id="lb-members"></div>
+      <div id="lb-voice"></div>
       <div id="lb-settings"></div>
       <div id="lb-buttons"></div>
     </div><div id="mp-status"></div>`);
@@ -292,11 +299,12 @@ const MP = (() => {
       <small>Friends scan this or enter the code in “Play with friends”.</small>
       <button class="btn" data-c="share">Share invite link</button>`);
     patch('#lb-members', `<h3>Players <small>(${view.members.length}/8)</small></h3>
-      <ul class="members">${view.members.map(m => `<li class="${m.online ? '' : 'off'}">
-        ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.host ? ' 👑' : ''}${m.id === myId ? ' <em>(you)</em>' : ''}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
+      <ul class="members">${view.members.map(m => `<li class="${m.online ? '' : 'off'}" data-vid="${esc(m.id)}">
+        ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.host ? ' 👑' : ''}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
         <span class="chips-l">${fmt(m.chips)}</span>
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
       </li>`).join('')}</ul>`);
+    patch('#lb-voice', vcCard());
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
     const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
     const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
@@ -349,7 +357,7 @@ const MP = (() => {
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
-      <button class="btn small" data-c="sheet">☰ Room</button>`);
+      <span class="g-top-r">${vcTopButtons()}<button class="btn small" data-c="sheet">☰ Room</button></span>`);
     patch('#mp-status', statusBanner());
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
@@ -553,6 +561,136 @@ const MP = (() => {
     patch('#g-actions', act);
   }
 
+  /* ---------- voice chat (see voice.js) ---------- */
+  // Opt-in: nothing touches the microphone until the player taps "Join voice" in the voice panel.
+  let voice = null, vcSheet = null, vcTimer = null, vcQueued = false, vcLive = null;
+  const MIC = muted => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14.5a3 3 0 0 0 3-3V5.5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18.5 11.5a6.5 6.5 0 0 1-13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>${muted ? '<path d="M4.5 4.5l15 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' : ''}</svg>`;
+  const HEADSET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="5" height="7.5" rx="2" fill="currentColor"/><rect x="16" y="13" width="5" height="7.5" rx="2" fill="currentColor"/></svg>';
+  function vc() {
+    if (!voice) voice = Voice.createClient({
+      myId, send: m => send(m), onChange: vcChanged, announce: vcAnnounce,
+      // Same STUN/TURN list PeerJS already uses for the room's data connections (no new servers). Test mode stays on this device.
+      adapter: Voice.browserAdapter({ iceServers: Net.local ? [] : window.peerjs?.util?.defaultConfig?.iceServers }),
+    });
+    return voice;
+  }
+  function vcReset() { if (voice) { voice.leave(); voice = null; } vcSheet?.close(); vcLoop(); }
+  function vcChanged() {
+    if (vcQueued) return;
+    vcQueued = true;
+    queueMicrotask(() => { vcQueued = false; render(); renderVoice(); vcLoop(); });
+  }
+  function vcSay(text) {
+    if (!vcLive || !vcLive.isConnected) {
+      vcLive = document.createElement('div');
+      vcLive.className = 'sr-only'; vcLive.setAttribute('role', 'status'); vcLive.setAttribute('aria-live', 'polite');
+      document.body.appendChild(vcLive);
+    }
+    vcLive.textContent = '';
+    setTimeout(() => { if (vcLive) vcLive.textContent = text; }, 60);
+  }
+  function vcAnnounce(kind, id) {
+    const n = member(id)?.name || 'Someone';
+    vcSay(`${n} ${kind === 'join' ? 'joined' : 'left'} voice chat`);
+    if (voice?.phase === 'on') toast(`🎙 ${n} ${kind === 'join' ? 'joined' : 'left'} voice`);
+  }
+  const vcRoster = () => view?.voice || [];
+  const vcEntry = id => vcRoster().find(e => e.id === id);
+  function vcTag(id) {   // small "in voice" marker next to a name
+    const e = vcEntry(id); if (!e) return '';
+    const [ic, txt] = e.listen ? ['🎧', 'listening in voice chat'] : e.deaf ? ['🔕', 'in voice chat, sound off'] : e.muted ? ['🔇', 'in voice chat, muted'] : ['🎙', 'in voice chat'];
+    return ` <span class="vc-tag${e.muted || e.listen ? ' quiet' : ''}" role="img" aria-label="${txt}" title="${txt}">${ic}</span>`;
+  }
+  function vcMicButton(st, big) {
+    if (st.phase !== 'on' || st.listen) return '';
+    return `<button class="vc-mic${big ? ' big' : ''}${st.muted ? ' muted' : ''}" data-c="vcmute" aria-pressed="${st.muted}" aria-label="Mute my microphone" title="${st.muted ? 'Unmute' : 'Mute'}">${MIC(st.muted)}${big ? `<span>${st.muted ? 'Muted' : 'Mic on'}</span>` : ''}</button>`;
+  }
+  function vcTopButtons() {
+    const st = vc().status(), n = vcRoster().length;
+    return `${vcMicButton(st)}<button class="btn small vc-open${st.phase === 'on' ? ' on' : ''}" data-c="voice" aria-haspopup="dialog" aria-label="Voice chat${n ? `, ${n} in voice` : ''}">${HEADSET}<span>${n || 'Voice'}</span></button>`;
+  }
+  function vcCard() {
+    const st = vc().status(), n = vcRoster().length;
+    const sub = st.phase === 'on' ? (st.listen ? 'You’re listening' : st.muted ? 'You’re muted' : 'You’re live') + ` · ${n} in voice`
+      : n ? `${n} ${n === 1 ? 'person' : 'people'} talking` : 'Talk while you play — optional';
+    return `<div class="vc-card${st.phase === 'on' ? ' on' : ''}">
+      <span class="vc-card-ic">${HEADSET}</span><div class="vc-card-t"><b>Voice chat</b><small>${sub}</small></div>
+      ${st.phase === 'on' ? `${vcMicButton(st)}<button class="btn small" data-c="voice" aria-haspopup="dialog">People</button>`
+        : `<button class="btn small primary" data-c="voice" aria-haspopup="dialog">Join voice</button>`}</div>`;
+  }
+  function openVoice() {
+    if (!vcSheet) {
+      vcSheet = document.createElement('dialog');
+      vcSheet.className = 'mp-sheet vc-sheet';
+      vcSheet.setAttribute('closedby', 'any');
+      vcSheet.setAttribute('aria-labelledby', 'vc-h');
+      document.body.appendChild(vcSheet);
+      lightDismiss(vcSheet);
+      vcSheet.addEventListener('click', e => { if (e.target !== vcSheet) onClick(e); });
+      vcSheet.addEventListener('input', onInput);
+    }
+    vcSheet._html = null;
+    renderVoice();
+    vcSheet.showModal();
+  }
+  function renderVoice() {
+    if (!vcSheet?.open || !view) return;
+    const a = document.activeElement;
+    if (a && a.type === 'range' && vcSheet.contains(a)) return;    // don't yank the slider from under a finger
+    const st = vc().status(), roster = vcRoster(), on = st.phase === 'on';
+    const err = st.error ? `<p class="vc-err" role="alert">${esc(Voice.MESSAGES[st.error] || Voice.MESSAGES.failed)}</p>` : '';
+    const top = on ? `<div class="vc-ctl">
+        ${st.listen ? '<p class="vc-note">🎧 You’re listening only — no microphone.</p>' : vcMicButton(st, true)}
+        <button class="vc-tgl${st.deaf ? ' off' : ''}" data-c="vcdeaf" aria-pressed="${st.deaf}" aria-label="Turn off all voice sound">${st.deaf ? '🔇' : '🔊'}<span>${st.deaf ? 'Sound off' : 'Sound on'}</span></button>
+        <button class="vc-tgl leave" data-c="vcleave">📴<span>Leave voice</span></button>
+      </div>${err}${st.needsTap ? '<button class="btn primary vc-tap" data-c="vctap">🔊 Tap to turn on sound</button>' : ''}`
+      : `<p class="vc-intro">Talk with everyone in this room while you play. Your microphone stays <b>off</b> until you tap <b>Join voice</b> — your browser will then ask for permission. Sound goes straight between the phones in this room and is never recorded.</p>
+        ${err}
+        ${st.phase === 'starting' ? '<p class="vc-note" role="status">Waiting for microphone permission…</p>' : st.error === 'unsupported' ? '' : roster.length >= Voice.MAX ? `<p class="vc-note">${esc(Voice.MESSAGES.full)}</p>` : `<div class="row wrap vc-join">
+          ${st.error && Voice.canListenAfter(st.error) && st.error !== 'failed' ? '' : '<button class="btn primary" data-c="vcjoin">🎙 Join voice</button>'}
+          <button class="btn${st.error && Voice.canListenAfter(st.error) ? ' primary' : ''}" data-c="vclisten">🎧 Listen only</button>
+          ${st.error && Voice.canListenAfter(st.error) && st.error !== 'failed' ? '<button class="btn" data-c="vcjoin">Try mic again</button>' : ''}</div>`}`;
+    const rows = roster.map(e => {
+      const m = member(e.id), me = e.id === myId, p = st.peers[e.id];
+      const state = e.listen ? 'Listening' : e.deaf ? 'Sound off' : e.muted ? 'Muted' : '';
+      const link = !on || me || !p ? '' : p.state === 'failed' ? 'Can’t connect' : p.state !== 'connected' ? 'Connecting…' : '';
+      const nm = esc(m?.name || 'Player');
+      return `<li data-vid="${esc(e.id)}">${UI.avatar(m?.name || '?', e.id, false)}
+        <span class="nm">${nm}${me ? ' <em>(you)</em>' : ''}<small>${[state, link].filter(Boolean).join(' · ')}</small></span>
+        ${on && !me ? `<input type="range" min="0" max="100" step="5" value="${Math.round((p?.volume ?? 1) * 100)}" data-vcvol="${esc(e.id)}" aria-label="${nm} volume" ${p?.muted ? 'disabled' : ''}>
+          <button class="vc-pm${p?.muted ? ' muted' : ''}" data-c="vcpeer" data-id="${esc(e.id)}" aria-pressed="${!!p?.muted}" aria-label="Mute ${nm} for me" title="${p?.muted ? 'Unmute' : 'Mute'} ${nm}">${p?.muted ? '🔇' : '🔈'}</button>` : ''}
+      </li>`;
+    }).join('');
+    const html = `<div class="set vc-panel">
+      <h2 id="vc-h">${HEADSET} Voice chat</h2>
+      ${top}
+      <h3>In voice <small>${roster.length}/${Voice.MAX}</small></h3>
+      ${roster.length ? `<ul class="vc-list">${rows}</ul>` : '<p class="hint small">Nobody is in voice yet.</p>'}
+      <p class="hint small">🎧 Two phones in the same room? Use headphones to avoid echo.</p>
+      <div class="row end"><button class="btn primary" data-c="vcclose">Done</button></div></div>`;
+    if (vcSheet._html === html) return;
+    const key = a && vcSheet.contains(a) && a.dataset ? [a.dataset.c, a.dataset.id].join('|') : null;
+    vcSheet.innerHTML = html; vcSheet._html = html;
+    if (key) [...vcSheet.querySelectorAll('button')].find(b => [b.dataset.c, b.dataset.id].join('|') === key)?.focus();
+  }
+  // Speaking rings: sample the level meters ~10×/s and paint them straight onto [data-vid] elements (no re-render).
+  function vcLoop() {
+    const live = voice && voice.phase === 'on' && el;
+    if (live && !vcTimer) vcTimer = setInterval(vcPaint, 100);
+    if (!live && vcTimer) { clearInterval(vcTimer); vcTimer = null; document.querySelectorAll('.vc-speaking').forEach(n => n.classList.remove('vc-speaking')); }
+  }
+  function vcPaint() {
+    if (!voice || voice.phase !== 'on') return vcLoop();
+    const lv = voice.tick(100);
+    let any = false;
+    document.querySelectorAll('[data-vid]').forEach(n => {
+      const l = lv[n.dataset.vid], on = !!(l && l.speaking);
+      n.classList.toggle('vc-speaking', on);
+      if (on) { n.style.setProperty('--vl', Math.min(1, l.level * 12).toFixed(2)); if (n.dataset.vid !== myId) any = true; }
+    });
+    el?.querySelector('.vc-open')?.classList.toggle('vc-any', any);
+  }
+
   /* ---------- room menu sheet ---------- */
   let sheet = null;
   const sheetOpen = () => sheet && sheet.open;
@@ -577,11 +715,12 @@ const MP = (() => {
     const ranked = [...view.members].sort((a, b) => b.chips - a.chips);
     const html = `<div class="set">
       <h2>Room ${esc(code)}</h2>
-      <button class="btn small" data-c="share">Share invite link</button>
+      <div class="row wrap"><button class="btn small" data-c="share">Share invite link</button>
+        <button class="btn small" data-c="voice" aria-haspopup="dialog">🎙 Voice chat${view.voice?.length ? ` · ${view.voice.length}` : ''}</button></div>
       <h3>Leaderboard</h3>
       <ol class="board-list">${ranked.map((m, i) => `<li class="${m.online ? '' : 'off'}">
         <span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
-        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}</span>
+        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}</span>
         <b>${fmt(m.chips)}</b>
         ${isHost ? `<div class="give">${[-100, 100, 500, 1000].map(n => `<button data-c="give" data-id="${esc(m.id)}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
@@ -690,6 +829,19 @@ const MP = (() => {
       }
       case 'bots': return send({ t: 'settings', patch: { bots: view.settings.bots + +b.dataset.d } });
       case 'sheet': return openSheet();
+      case 'voice': closeSheet(); return openVoice();
+      case 'vcjoin': case 'vclisten': {
+        const join = vc().join({ listen: c === 'vclisten' });   // called inside the tap: unlocks audio on iOS
+        renderVoice();
+        join.then(ok => { if (ok) vcSay(c === 'vclisten' ? 'You joined voice chat to listen' : 'You joined voice chat. Your microphone is on.'); renderVoice(); });
+        return;
+      }
+      case 'vcleave': voice?.leave(); vcSay('You left voice chat'); return;
+      case 'vcmute': voice?.toggleMute(); vcSay(voice?.status().muted ? 'Microphone muted' : 'Microphone on'); return;
+      case 'vcdeaf': voice?.toggleDeaf(); vcSay(voice?.status().deaf ? 'Sound off — you can’t hear others' : 'Sound on'); return;
+      case 'vcpeer': { const id = b.dataset.id, st = voice?.status().peers[id]; if (st) voice.setPeerMuted(id, !st.muted); return; }
+      case 'vctap': voice?.tapToPlay(); return;
+      case 'vcclose': vcSheet?.close(); return;
       case 'closesheet': return closeSheet();
       case 'give': return send({ t: 'chips', id: b.dataset.id, amount: +b.dataset.n });
       case 'pause': return send({ t: 'pause', on: !g.paused });
@@ -724,6 +876,7 @@ const MP = (() => {
     if (t.dataset.set) send({ t: 'settings', patch: { [t.dataset.set]: t.type === 'checkbox' ? t.checked : +t.value } });
   }
   function onInput(e) {
+    if (e.target.dataset.vcvol) { voice?.setPeerVolume(e.target.dataset.vcvol, +e.target.value / 100); return; }
     if (e.target.id === 'rs') { raiseTo = +e.target.value; const rv = el.querySelector('#rv'); if (rv) rv.textContent = fmt(raiseTo); }
     if (e.target.id === 'mp-code') e.target.value = e.target.value.toUpperCase();
   }
@@ -749,6 +902,8 @@ const MP = (() => {
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();
+    if (voice && voice.phase !== 'off') voice.leave();   // never keep the microphone open behind another screen
+    vcSheet?.close(); vcLoop();
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
     el = null;
   }
