@@ -14,3 +14,6 @@ Do not alter game rules, multiplayer protocol, voice, local storage keys or save
 
 ## Review gates
 Phase 1: editorial home and dock. Phase 2: original game artwork, recent games, favorites, and settings polish. Phase 3: each game and multiplayer screens, adaptive layouts, PWA metadata and icon review. Test all routes, offline cold start, existing saves, room reconnection, voice opt-in, keyboard navigation, light/dark, reduced motion/transparency, iOS standalone portrait/landscape and tablet. No main merge before approval.
+
+## Responsive polish
+Use equal inline safe-area gutters, 16–32px. On wide screens use the available width and an editorial split layout; keep boards square and use adjacent flexible control panels. Do not use zoom as the primary responsive strategy. Dock selection tracks home/library scroll and settings modal. Use vector icons, semantic glossy control materials, visible keyboard focus, and accessible contrast. Verify on narrow phones, unfolded/foldable viewport sizes, iPad portrait/landscape and desktop; test rotation and all nine games before claiming full validation.
