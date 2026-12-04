@@ -12,14 +12,15 @@ const UI = (() => {
   const slots = new Map();
   const DUR = 520;
   let batch = 0, batchAt = 0;
-  // Original vector court portraits; profile Jacks show exactly one eye.
-  function courtArt(c) {
-    const profile = c.r === 11 && (c.s === '♠' || c.s === '♥');
-    const ink = c.s === '♥' || c.s === '♦' ? '#9b2634' : '#23334b';
-    const crown = c.r === 11 ? '<path d="M13 18L19 8l13 5 8-8 8 8 13-5 6 10v10H13z"/>' : '<path d="M12 27L9 8l16 10L40 5l15 13L71 8l-3 19z"/>';
-    const head = profile ? '<path d="M27 29Q24 20 43 21Q56 22 55 37L62 45l-9 4v11l-13 3-13-9z" fill="#f4d5ad"/><path d="M27 29Q31 24 45 26M49 38h4M51 53h5" fill="none"/><circle cx="51" cy="38" r="1.8" fill="#17202b" stroke="none"/>' : '<path d="M23 29Q40 18 57 29v20Q55 64 40 65Q25 64 23 49z" fill="#f4d5ad"/><path d="M26 33l10-3m8 0 10 3M40 40l-3 9h6M34 55q6 3 12 0" fill="none"/><circle cx="32" cy="40" r="2" fill="#17202b" stroke="none"/><circle cx="48" cy="40" r="2" fill="#17202b" stroke="none"/>';
-    const bust = '<path d="M8 92V80q12-15 25-17l7 9 7-9q13 2 25 17v12z" fill="'+ink+'"/><path d="M16 76l13 16m35-16L51 92M33 65l7 7 7-7-7 24z" fill="#e5b85d"/>';
-    return '<svg class="court-art" viewBox="0 0 80 96" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g stroke="#382e29" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><g fill="#e5b85d">'+crown+'</g>'+head+bust+'</g></svg>';
+  const CARD_SUITS = {'♠':'S','♥':'H','♣':'C','♦':'D'};
+  function cardAsset(c) {
+    if (!c) return 'B-1.svg';
+    const suit = CARD_SUITS[c.s], rank = RANK[c.r] || c.r;
+    if (suit && /^(A|[2-9]|10|J|Q|K)$/.test(String(rank))) return suit+'-'+rank+'.svg';
+    return null;
+  }
+  function cardImage(file, label) {
+    return '<img class="traditional-card" draggable="false" alt="'+esc(label)+'" src="cards/'+file+'">';
   }
   function card(c, slot, size = 'md') {
     const now = Date.now();
@@ -39,12 +40,13 @@ const UI = (() => {
       } else rec.s = face;
       if (rec.anim && now < rec.t0 + DUR) { anim = ' ' + rec.anim; style = ` style="--d:${rec.t0 - now}ms"`; }
     }
-    if (!c) return `<div class="pc back ${size}${anim}"${style}></div>`;
+    if (!c) return `<div class="pc back traditional ${size}${anim}"${style}>${cardImage(cardAsset(null), "Face-down card")}</div>`;
     const red = c.s === '♥' || c.s === '♦' ? ' red' : '';
     const r = RANK[c.r] || c.r;
     const face = c.r >= 11 && c.r <= 13;
-    return `<div class="pc ${size}${red}${anim}${face ? ' face' : ''}"${style}>
-      <span class="ix">${r}<i>${c.s}</i></span><span class="pip">${face ? courtArt(c) : c.s}</span><span class="ix bt">${r}<i>${c.s}</i></span></div>`;
+    const file = cardAsset(c);
+    if (file) return `<div class="pc traditional ${size}${red}${anim}${face ? ' face' : ''}"${style}>${cardImage(file, r+" "+c.s)}</div>`;
+    return `<div class="pc ${size}${red}${anim}"${style}><span class="ix">${esc(r)}<i>${esc(c.s)}</i></span><span class="pip">${esc(c.s)}</span><span class="ix bt">${esc(r)}<i>${esc(c.s)}</i></span></div>`;
   }
   const emptyCard = size => `<div class="pc empty ${size || 'md'}"></div>`;
 
