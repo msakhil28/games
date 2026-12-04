@@ -49,6 +49,47 @@ const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','c
  await page.waitForFunction(()=>!document.querySelector('#view').classList.contains('menu'));
  await page.waitForTimeout(150);
  assert.ok(await page.locator('#view').evaluate(e=>e.childElementCount>0),'empty route '+route);
+ if(route==='ludo'){
+ await page.locator('[data-l="start"]').click();
+ await page.locator('.ludo-grid').waitFor();
+ const alignment=await page.evaluate(async()=>{
+ const root=document.querySelector('#view');
+ const seats=LUDO.COLORS.map(c=>({kind:'human',name:c.name}));
+ const g=new LudoGame({seats,killRule:false},{update(){},fx(){}});
+ const st=g.st;
+ const max={x:0,y:0,count:0};
+ const measure=(pi,ti,r,c)=>{
+ const node=root.querySelector('.token[data-p="'+pi+'"][data-t="'+ti+'"]');
+ const cell=root.querySelector('.ludo-grid .lc[style="grid-area:'+(r+1)+'/'+(c+1)+'"]');
+ if(!cell)throw Error('Missing square '+r+','+c);
+ const a=node.getBoundingClientRect(),b=cell.getBoundingClientRect();
+ max.x=Math.max(max.x,Math.abs(a.x+a.width/2-b.x-b.width/2));
+ max.y=Math.max(max.y,Math.abs(a.y+a.height/2-b.y-b.height/2));
+ max.count++;
+ };
+ // Disable transitions only for deterministic geometry measurement.
+ root.querySelectorAll('.token').forEach(n=>{n.style.transition='none';});
+ for(let pi=0;pi<4;pi++){
+ for(let t=0;t<52;t++){
+ st.players.forEach(p=>p.tokens.forEach(tk=>{tk.t=-1;tk.h=-1;}));
+ st.players[pi].tokens[0]={t,h:-1};
+ LudoView.update(root,st,{me:-1});
+ const [r,c]=LUDO.TRACK[LUDO.trackCell(pi,t)];
+ measure(pi,0,r,c);
+ }
+ for(let h=0;h<5;h++){
+ st.players[pi].tokens[0]={t:50,h};
+ LudoView.update(root,st,{me:-1});
+ const [r,c]=LUDO.COLORS[pi].home(h);
+ measure(pi,0,r,c);
+ }
+ }
+ return max;
+ });
+ assert.equal(alignment.count,228);
+ assert.ok(alignment.x<=1.5&&alignment.y<=1.5,'Ludo token alignment error '+JSON.stringify(alignment));
+ console.log('LUDO ALIGNMENT',engine,width,height,JSON.stringify(alignment));
+ }
  await page.evaluate(()=>location.hash='');
  await page.locator('.arcade-dock').waitFor();
  }
