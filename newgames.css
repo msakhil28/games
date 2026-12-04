@@ -111,4 +111,4 @@
 .cat-svg [role="button"] { outline: none; }
 .cat-svg .vtarget:focus-visible { stroke: #fff; stroke-width: 1.1; fill: #ffe58a; }
 .cat-svg .etarget:focus-visible { stroke: #fff; stroke-width: 2.2; }
-.cat-svg .tile.target:focus-visible polygon { stroke: #fff; stroke-width: 2; }
+.cat-svg .tile.target:focus-visible .top { stroke: #fff; stroke-width: 2; }

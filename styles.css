@@ -668,36 +668,80 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .cp-vp { font: 800 16px var(--sans); color: var(--gold); } .cp-vp small { font-size: 9px; margin-left: 1px; color: var(--muted); }
 .cp-meta { width: 100%; color: var(--muted); font-size: 10.5px; } .cp-meta i { font-style: normal; }
 .cp.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 0 12px color-mix(in srgb, var(--pc) 50%, transparent); }
-.cat-board { position: relative; width: min(100%, 640px, calc(var(--app-h, 100dvh) - 330px)); min-width: min(320px, 100%); aspect-ratio: 108 / 100; }
-.cat-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.cat-svg .sea { fill: #0f5a8a; stroke: #e8d6a8; stroke-width: 1.4; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
-.cat-svg .tile polygon { filter: drop-shadow(0 .6px .6px rgba(0, 0, 0, .35)); }
-.cat-svg .ticon { font-size: 5px; text-anchor: middle; dominant-baseline: middle; }
-.cat-svg .numtok { fill: #f8efd6; stroke: #b99b5d; stroke-width: .35; }
-.cat-svg .tnum { font: 800 3.4px var(--sans); text-anchor: middle; fill: #2b1d0a; } .cat-svg .tnum.red, .cat-svg .tpips.red { fill: #c62828; }
-.cat-svg .tpips { font-size: 1.6px; text-anchor: middle; fill: #2b1d0a; letter-spacing: -.2px; }
-.cat-svg .tile.hot polygon { stroke: #fff6c8; stroke-width: 1.1; }
-.cat-svg .tile.target { cursor: pointer; } .cat-svg .tile.target polygon { stroke: #ffe58a; stroke-width: 1.2; animation: tglow 1s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
+.cat-board { position: relative; width: min(100%, 720px, calc((var(--app-h, 100dvh) - 330px) * 1.3)); min-width: min(320px, 100%); aspect-ratio: 112 / 85; }
+.cat-svg { width: 100%; height: 100%; display: block; overflow: visible; -webkit-tap-highlight-color: transparent; }
+/* table frame, sea and island base (drawn once per render, no CSS filters) */
+.cat-svg .fr-sh { fill: rgba(0, 0, 0, .55); }
+.cat-svg .fr-side { fill: #4a3012; }
+.cat-svg .fr-top { fill: url(#g-rim); }
+.cat-svg .sea { fill: url(#g-sea); }
+.cat-svg .sea-edge { fill: none; stroke: rgba(0, 10, 25, .45); stroke-width: 1.3; }
+.cat-svg .wave { fill: none; stroke: rgba(225, 244, 255, .55); stroke-width: .3; stroke-linecap: round; animation: catWave 4.8s ease-in-out infinite alternate; }
+@keyframes catWave { from { transform: translateX(-.7px); opacity: .15; } to { transform: translateX(.7px); opacity: .75; } }
+.cat-svg .isl-sh { fill: rgba(0, 18, 40, .55); stroke: rgba(0, 18, 40, .55); stroke-width: 4; stroke-linejoin: round; }
+.cat-svg .surf { fill: none; stroke: rgba(225, 248, 255, .5); stroke-width: 6.2; stroke-linejoin: round; animation: catSurf 3.2s ease-in-out infinite alternate; }
+@keyframes catSurf { from { opacity: .25; stroke-width: 5.2; } to { opacity: .6; stroke-width: 6.6; } }
+.cat-svg .cliff { fill: url(#g-cliff); stroke: url(#g-cliff); stroke-width: 3.4; stroke-linejoin: round; }
+.cat-svg .beach { fill: url(#g-sand); stroke: url(#g-sand); stroke-width: 3.4; stroke-linejoin: round; }
+/* tiles: an extruded side, a gradient top with a texture, a bevel and little upright illustrations */
+.cat-svg .tile .side { stroke: rgba(0, 0, 0, .25); stroke-width: .15; stroke-linejoin: round; }
+.cat-svg .tile .top { stroke: rgba(255, 246, 210, .35); stroke-width: .3; stroke-linejoin: round; }
+.cat-svg .tile .tx, .cat-svg .tile .bev, .cat-svg .tile .decor, .cat-svg .toks, .cat-svg .ports, .cat-svg .robber, .cat-svg .bld:not([data-v]) { pointer-events: none; }
+.cat-svg .tile .bev { fill: none; stroke: url(#g-bev); stroke-width: .7; stroke-linejoin: round; }
+.cat-svg .gsh { fill: rgba(0, 0, 0, .3); }
+.cat-svg .tile.hot .top { stroke: #fff3b0; stroke-width: 1.2; }
+.cat-svg .tile.target { cursor: pointer; } .cat-svg .tile.target .top { stroke: #ffe58a; stroke-width: 1.2; animation: tglow 1s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
 @keyframes tglow { to { stroke-width: .3; } }
-.cat-svg .robber path, .cat-svg .robber circle { fill: #2a2a30; stroke: #bbb; stroke-width: .25; } .cat-svg .rshadow { fill: rgba(0, 0, 0, .35); }
-.cat-svg .pier { stroke: #c8a76a; stroke-width: .7; stroke-dasharray: .8 .5; }
-.cat-svg .port circle { fill: #f8efd6; stroke: #8a6a33; stroke-width: .4; }
-.cat-svg .pt { font-size: 2.6px; text-anchor: middle; dominant-baseline: middle; } .cat-svg .pr { font: 800 1.5px var(--sans); text-anchor: middle; fill: #5a3d10; }
-.cat-svg .road { stroke: var(--pc); stroke-width: 1.7; stroke-linecap: round; filter: drop-shadow(0 .3px .3px rgba(0, 0, 0, .8)); }
-.cat-svg .bld { fill: var(--pc); stroke: #222; stroke-width: .35; filter: drop-shadow(0 .5px .5px rgba(0, 0, 0, .7)); }
-.cat-svg .fresh { animation: drop .45s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; @media (prefers-reduced-motion: reduce) { animation: none; } }
+.cat-svg .tile.target .bev { stroke: #ffe58a; stroke-width: 1; animation: tglow2 1s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
+/* number tokens and harbours: thick ivory discs lying on the board */
+.cat-svg .tok-edge { fill: #9c7d45; }
+.cat-svg .tok-top { fill: url(#g-tok); stroke: #c9a96a; stroke-width: .3; }
+.cat-svg .tok.hot .tok-top { stroke: #ffd54a; stroke-width: .7; }
+.cat-svg .tnum { font: 800 3.3px var(--sans); text-anchor: middle; fill: #2b1d0a; letter-spacing: -.1px; }
+.cat-svg .tpips { fill: #2b1d0a; } .cat-svg .tok.red .tnum, .cat-svg .tok.red .tpips { fill: #c62828; }
+.cat-svg .pier { stroke: #5a3a1c; stroke-width: 1.15; stroke-linecap: round; } .cat-svg .pier-top { stroke: #b07c45; stroke-width: .5; stroke-linecap: round; stroke-dasharray: .9 .35; }
+.cat-svg .port .tok-top { stroke-width: .6; }
+.cat-svg .pt { font-size: 2.5px; text-anchor: middle; dominant-baseline: middle; } .cat-svg .pr { font: 800 1.5px var(--sans); text-anchor: middle; fill: #5a3d10; }
+/* roads and buildings in the player's colour, shaded for a lit top and dark sides */
+.cat-svg .road line { stroke-linecap: round; }
+.cat-svg .road .r-sh { stroke: rgba(0, 0, 0, .35); stroke-width: 1.9; }
+.cat-svg .road .r-side { stroke: var(--pc); stroke-width: 1.55; } .cat-svg .road .r-side2 { stroke: rgba(0, 0, 0, .42); stroke-width: 1.55; }
+.cat-svg .road .r-top { stroke: var(--pc); stroke-width: 1.45; } .cat-svg .road .r-hi { stroke: rgba(255, 255, 255, .45); stroke-width: .32; }
+.cat-svg .bld path { stroke: rgba(20, 12, 4, .75); stroke-width: .13; stroke-linejoin: round; }
+.cat-svg .bld .pc { fill: var(--pc); stroke: none; }
+.cat-svg .bld .face { fill: rgba(255, 255, 255, .06); } .cat-svg .bld .lit { fill: rgba(255, 255, 255, .22); }
+.cat-svg .bld .dk { fill: rgba(0, 0, 0, .32); } .cat-svg .bld .dk2 { fill: rgba(0, 0, 0, .18); }
+.cat-svg .bld .door { fill: rgba(30, 18, 8, .7); }
+.cat-svg .rob-hi { fill: none; stroke: rgba(255, 255, 255, .3); stroke-width: .3; stroke-linecap: round; }
+.cat-svg .fresh { animation: drop .45s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: 50% 100%; @media (prefers-reduced-motion: reduce) { animation: none; } }
 @keyframes drop { from { transform: translateY(-4px) scale(1.4); opacity: 0; } }
+/* tappable spots */
 .cat-svg .vtarget { fill: rgba(255, 230, 140, .35); stroke: #ffe58a; stroke-width: .5; cursor: pointer; animation: tglow2 .9s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
 .cat-svg .etarget { stroke: rgba(255, 230, 140, .5); stroke-width: 2.4; stroke-linecap: round; cursor: pointer; }
-.cat-svg .edot { fill: #ffe58a; cursor: pointer; animation: tglow2 .9s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
+.cat-svg .edot { fill: #ffe58a; stroke: rgba(90, 60, 0, .6); stroke-width: .25; cursor: pointer; animation: tglow2 .9s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
 @keyframes tglow2 { to { opacity: .45; } }
-.cat-dice { position: absolute; top: 2%; right: 2%; display: flex; gap: 4px; } .cat-dice .ludo-die.small { width: 30px; height: 30px; padding: 4px; border-radius: 7px; }
-.cat-dice .ludo-die.small i { width: 5px; height: 5px; } .cat-dice.rolling .ludo-die { animation: dieRoll .45s linear infinite; @media (prefers-reduced-motion: reduce) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cat-svg .wave, .cat-svg .surf { animation: none; } }
+/* dice: ivory cubes with a visible side */
+.cat-dice { position: absolute; top: 1%; right: 1.5%; display: flex; gap: 7px; perspective: 300px; }
+.cat-dice .ludo-die.small { width: 30px; height: 30px; padding: 4px; border-radius: 7px; background: linear-gradient(145deg, #fffefa 0%, #f3ead6 55%, #dccca6 100%);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 3px rgba(120, 90, 40, .35), 2px 3px 0 #b9a376, 3px 5px 7px rgba(0, 0, 0, .55); transform: rotateX(14deg) rotateZ(-4deg); }
+.cat-dice .ludo-die.small + .ludo-die.small { transform: rotateX(14deg) rotateZ(5deg); }
+.cat-dice .ludo-die.small i { width: 5px; height: 5px; background: radial-gradient(circle at 35% 35%, #4a4a52, #0c0c0f); box-shadow: 0 .5px 0 rgba(255, 255, 255, .7); }
+.cat-dice .ludo-die.small[data-n="1"] i { width: 7px; height: 7px; background: radial-gradient(circle at 35% 35%, #ff6b5e, #a51c12); }
+.cat-dice.rolling .ludo-die { animation: catTumble .5s linear infinite; @media (prefers-reduced-motion: reduce) { animation: none; } }
+.cat-dice.rolling .ludo-die + .ludo-die { animation-direction: reverse; }
+@keyframes catTumble { 0% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-6px) rotate(90deg) scale(.92); } 50% { transform: translateY(0) rotate(180deg); } 75% { transform: translateY(-4px) rotate(270deg) scale(.95); } to { transform: translateY(0) rotate(360deg); } }
 .cat-dock { width: min(100%, 640px); }
 .cat-msg { text-align: center; color: #ffe7a6; font-size: 12.5px; font-weight: 600; min-height: 1.2em; }
 .cat-hand { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.rc { display: flex; flex-direction: column; align-items: center; padding: 6px 0 4px; border-radius: 10px; background: linear-gradient(180deg, #fffaf0, #efe2c0); color: #2b1d0a; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
-.rc b { font-size: 20px; line-height: 1; } .rc em { font: 800 15px var(--sans); font-style: normal; } .rc.zero { opacity: .4; }
+/* resource cards in the hand (scoped: Rummy uses a different .rc) */
+.cat-hand .rc { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0 3px; border-radius: 9px; cursor: default; color: #2b1d0a; min-width: 0;
+  background: radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .35), transparent 60%), linear-gradient(180deg, var(--rc1) 0 54%, #fbf3df 54%);
+  border: 1.5px solid #fff4d6; box-shadow: 0 3px 0 #8a7448, 0 6px 10px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.cat-hand .rc b { font-size: 20px; line-height: 1.1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45)); }
+.cat-hand .rc em { font: 800 15px var(--sans); font-style: normal; line-height: 1.1; }
+.cat-hand .rc.zero { opacity: .4; filter: saturate(.35); box-shadow: 0 2px 0 #5a4c30; }
+.cat-hand .r-wood { --rc1: #4f9a3c; } .cat-hand .r-brick { --rc1: #cf6d34; } .cat-hand .r-sheep { --rc1: #9fd060; } .cat-hand .r-wheat { --rc1: #edc23f; } .cat-hand .r-ore { --rc1: #8f9aab; }
 .cat-devs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; } .dv { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: rgba(155, 89, 182, .25); border: 1px solid rgba(155, 89, 182, .5); }
 .dv.new { opacity: .6; }
 .cat-ask { text-align: center; font-size: 13px; color: var(--ink); font-weight: 600; }
@@ -765,7 +809,7 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
   /* Settlers: island left, players + dock right */
   .cat { display: grid; grid-template-columns: auto minmax(240px, 380px); grid-template-rows: auto 1fr auto; grid-template-areas: "board players" "board dock" "board foot";
     justify-content: center; align-items: start; column-gap: 16px; row-gap: 8px; }
-  .cat-board { grid-area: board; width: min(calc((var(--app-h, 100dvh) - var(--chrome)) * 1.08), 62vw); min-width: 0; }
+  .cat-board { grid-area: board; width: min(calc((var(--app-h, 100dvh) - var(--chrome)) * 1.3), 62vw); min-width: 0; }
   .cat-players { grid-area: players; width: 100%; grid-template-columns: 1fr 1fr; } .cat-dock { grid-area: dock; width: 100%; } .cat > .b { grid-area: foot; }
   #view[data-kind="game-catan"] .mp-game { grid-template-columns: 1fr; grid-template-areas: "top" "status" "main" "emotes"; }
   #view[data-kind="game-catan"] .mp-game > #g-actions { display: none; }
@@ -887,3 +931,17 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 /* token standing on a ★ / start square: show the star on the piece itself (it would otherwise cover the square) */
 .token.on-safe::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: min(2.7vw, 14px); line-height: 1; text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 1px rgba(0, 0, 0, .6); pointer-events: none; }
 .token.on-safe.small::after { font-size: min(1.9vw, 10px); }
+
+/* settings: grouped into "this game" and "app" sections */
+.cs-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 4px -4px; font: 700 12px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.cs-sec:first-child { margin-top: 0; }
+.cs-sec small { font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: none; color: var(--muted); }
+.cs-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.cs-row b { display: block; } .cs-row small, .cs-note { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.cs-note { margin: -4px 0 0; }
+.cs-name-in input { padding-left: 14px; }
+.cs-switch { flex: none; position: relative; width: 52px; height: 30px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .1); cursor: pointer; padding: 0; transition: background .2s; }
+.cs-switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: transform .2s; }
+.cs-switch.on { background: linear-gradient(180deg, #ffe08a, #c88c17); border-color: transparent; }
+.cs-switch.on i { transform: translateX(22px); }
+@media (prefers-reduced-motion: reduce) { .cs-switch, .cs-switch i { transition: none; } }

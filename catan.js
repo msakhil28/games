@@ -547,11 +547,130 @@ CatanGame.ABORT = Symbol('abort');
 const CatanView = (() => {
   const { RES, ICON, NAME, COST, DEV, HEX, V, E, S, R, PIPS } = CAT;
   const esc = s => UI.esc(s);
-  const TERRAIN = { wood: ['#2f7d32', '#1b5e20'], brick: ['#c0622d', '#8d3f17'], sheep: ['#9ccc65', '#689f38'], wheat: ['#f2c94c', '#c99a1a'], ore: ['#8e9aaf', '#5d6778'], desert: ['#e6cf9c', '#c9ae74'] };
-  const hexPts = h => [0, 1, 2, 3, 4, 5].map(i => { const a = (60 * i - 30) * Math.PI / 180; return `${(h.x + S * 0.97 * Math.cos(a)).toFixed(2)},${(h.y + S * 0.97 * Math.sin(a)).toFixed(2)}`; }).join(' ');
-  const housePath = (x, y, s) => `M${x - s} ${y + s * 0.8}V${y - s * 0.1}L${x} ${y - s}L${x + s} ${y - s * 0.1}V${y + s * 0.8}Z`;
-  const cityPath = (x, y, s) => `M${x - s * 1.25} ${y + s * 0.8}V${y - s * 0.2}H${x - s * 0.2}V${y - s * 0.75}L${x + s * 0.5} ${y - s * 1.3}L${x + s * 1.2} ${y - s * 0.75}V${y + s * 0.8}Z`;
-
+  // ---- drawing: a tilted "2.5D" island. Positions on the ground are squashed vertically by K (the table is seen at an
+  // angle) and tiles/cliffs are extruded downwards, while trees, mountains, tokens and pieces stand upright and are
+  // painted back to front. It is all one flat SVG (no CSS 3D transforms), so taps land exactly where things are drawn.
+  const K = 0.8, TD = 1.1, BD = 2.4;                    // ground squash, tile thickness, island cliff height
+  const f = n => +n.toFixed(2);
+  // terrain colours: light top, dark top, side
+  const TERRAIN = { wood: ['#5aa547', '#1f5e24', '#163d18'], brick: ['#e08548', '#9c4520', '#5a260f'], sheep: ['#bfe27a', '#6fa23a', '#41641c'],
+    wheat: ['#f9dc6a', '#d29e1c', '#80600f'], ore: ['#b1bac8', '#5f6a7c', '#363d4b'], desert: ['#f4e2b2', '#cdb077', '#86703f'] };
+  const RING = { wood: '#3f8f3a', brick: '#c0622d', sheep: '#8cc152', wheat: '#e2b52c', ore: '#7d8899', any: '#c9a24f' };
+  const P2 = (x, y) => `${f(x)},${f(y)}`;
+  const ptsStr = pts => pts.map(([x, y]) => P2(x, y)).join(' ');
+  // projected corners of a hex (0 upper right, 1 lower right, 2 bottom, 3 lower left, 4 upper left, 5 top)
+  const hexP = (h, k) => [0, 1, 2, 3, 4, 5].map(i => { const a = (60 * i - 30) * Math.PI / 180; return [h.x + S * k * Math.cos(a), (h.y + S * k * Math.sin(a)) * K]; });
+  const down = (pts, d) => pts.map(([x, y]) => [x, y + d]);
+  // the island's outline (corners that touch the sea, in order round the coast)
+  const COAST = (() => {
+    const nb = new Map(), add = (a, b) => (nb.get(a) || nb.set(a, []).get(a)).push(b);
+    E.filter(e => e.hexes.length === 1).forEach(e => { add(e.a, e.b); add(e.b, e.a); });
+    const start = nb.keys().next().value, out = [start];
+    for (let prev = -1, cur = start, guard = 0; guard < 100; guard++) { const nx = nb.get(cur).find(v => v !== prev); if (nx === start) break; out.push(nx); prev = cur; cur = nx; }
+    return out.map(v => [V[v].x, V[v].y * K]);
+  })();
+  const FRAME = [[-30, -48], [30, -48], [54, 0], [30, 48], [-30, 48], [-54, 0]];
+  const frameP = k => FRAME.map(([x, y]) => [x * k, y * k * K]);
+  const pathD = pts => 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L') + 'Z';
+  // little upright illustrations: [symbol, local x, local y, scale] — local coordinates are on the flat (unsquashed) tile
+  const DECOR = {
+    wood: [['tree', -4.2, -4.6, 1], ['tree', -0.8, -6.6, 0.8], ['tree', 1.6, -6.0, 0.95], ['tree', 4.8, -3.6, 1.05], ['tree', -6.3, 0.4, 0.95], ['tree', 6.1, 1.6, 0.9], ['tree', -3.6, 6.4, 0.85], ['tree', 3.6, 6.6, 0.8]],
+    brick: [['hill', -3.8, -4.2, 1], ['hill', 3.8, -4.8, 0.85], ['bricks', 5.8, 1.8, 1], ['bricks', -6.0, 1.4, 0.9], ['hill', 0.6, 6.8, 0.7], ['tuft', -3.4, 6.2, 0.9]],
+    sheep: [['sheep', -4.2, -4.2, 1], ['sheep', 4.4, -3.0, 0.9], ['sheep', 3.8, 5.6, 0.95], ['tuft', -6.2, 1.0, 1], ['tuft', 0.8, -6.8, 1], ['tuft', -3.0, 6.4, 1], ['tuft', 6.4, 1.2, 0.9], ['tuft', -1.6, -5.4, 0.8]],
+    wheat: [['wheat', -4.4, -4.4, 1], ['wheat', 0.4, -6.6, 0.9], ['wheat', 4.8, -3.8, 1], ['wheat', -6.2, 1.2, 0.95], ['wheat', 6.1, 1.8, 0.95], ['wheat', -3.2, 6.4, 0.85], ['wheat', 3.4, 6.6, 0.85]],
+    ore: [['mtn', -3.2, -3.6, 1.05], ['mtn', 3.8, -4.4, 0.85], ['mtn', 5.8, 2.4, 0.65], ['mtn', -6.0, 2.0, 0.6], ['rock', 0.4, 6.8, 1], ['rock', -3.2, 6.2, 0.8]],
+    desert: [['cactus', -4.0, -4.4, 1], ['cactus', 5.2, 2.4, 0.8], ['rock', 4.4, -4.6, 1], ['rock', -5.6, 2.0, 0.8], ['cactus', -2.4, 6.6, 0.7], ['rock', 2.6, 6.4, 0.7]],
+  };
+  const SYM = {
+    tree: '<ellipse cx=".5" cy=".05" rx="1.4" ry=".45" fill="#000" fill-opacity=".26"/><rect x="-.22" y="-1" width=".44" height="1" fill="#5b3716"/>'
+      + [[-0.75, 1.35, 2.7, '#2f8a3a', '#1a5a22'], [-1.75, 1.05, 3.4, '#37993f', '#1d6526'], [-2.55, 0.75, 4.1, '#47ab4b', '#22702b']]
+        .map(([y, w, t, l, d]) => `<path d="M${-w} ${y}L0 ${-t}V${y}Z" fill="${l}"/><path d="M${w} ${y}L0 ${-t}V${y}Z" fill="${d}"/>`).join(''),
+    hill: '<ellipse cx=".4" cy=".1" rx="2.5" ry=".6" fill="#000" fill-opacity=".26"/><path d="M-2.3 0Q-1.4 -2.4 0 -2.3Q1.3 -2.3 2.3 0Z" fill="#cf6d34"/><path d="M0 -2.3Q1.3 -2.3 2.3 0H.4Q.7 -1.2 0 -2.3Z" fill="#8f3d17"/>'
+      + '<path d="M-1.7 -.7q.8 -.35 1.7 0M-1.1 -1.5q.6 -.25 1.2 0" fill="none" stroke="#f4ab78" stroke-width=".18" opacity=".75"/>',
+    bricks: '<ellipse cx=".3" cy=".1" rx="1.7" ry=".45" fill="#000" fill-opacity=".26"/>'
+      + [[-1.35, -0.5], [-0.45, -0.5], [0.45, -0.5], [-0.9, -1], [0, -1], [-0.45, -1.5]].map(([x, y]) => `<rect x="${x}" y="${y}" width=".88" height=".5" rx=".06" fill="#bd4f24" stroke="#5e2410" stroke-width=".08"/><rect x="${x + 0.06}" y="${y + 0.05}" width=".76" height=".12" fill="#ec8a5a"/>`).join(''),
+    sheep: '<ellipse cx=".2" cy=".08" rx="1.3" ry=".35" fill="#000" fill-opacity=".26"/><path d="M-.6 -.5V0M-.15 -.5V0M.3 -.5V0M.65 -.5V0" stroke="#2b2622" stroke-width=".18"/>'
+      + '<g fill="#fbf8ee" stroke="#c9c2ad" stroke-width=".08"><circle cx="-.6" cy="-.85" r=".45"/><circle cx="-.1" cy="-1.05" r=".5"/><circle cx=".4" cy="-.9" r=".45"/><circle cx="-.2" cy="-.6" r=".45"/><circle cx=".35" cy="-.6" r=".4"/></g>'
+      + '<ellipse cx=".95" cy="-1.05" rx=".32" ry=".27" fill="#2b2622"/>',
+    tuft: '<path d="M-.45 0q0 -.6 -.35 -.95M0 0v-1.05M.45 0q0 -.6 .35 -.95" fill="none" stroke="#3f7a1c" stroke-width=".2" stroke-linecap="round"/>',
+    wheat: '<ellipse cx=".3" cy=".08" rx="1" ry=".3" fill="#000" fill-opacity=".26"/><path d="M0 0L-.6 -2M0 0V-2.3M0 0L.6 -2" stroke="#9c7414" stroke-width=".16"/>'
+      + '<g fill="#f7d14c" stroke="#a37a12" stroke-width=".07"><ellipse cx="-.65" cy="-2.3" rx=".24" ry=".55" transform="rotate(-15 -.65 -2.3)"/><ellipse cx="0" cy="-2.65" rx=".25" ry=".6"/><ellipse cx=".65" cy="-2.3" rx=".24" ry=".55" transform="rotate(15 .65 -2.3)"/></g>'
+      + '<path d="M-.3 -.9h.6" stroke="#7a5a10" stroke-width=".22"/>',
+    mtn: '<ellipse cx=".5" cy=".1" rx="3" ry=".7" fill="#000" fill-opacity=".26"/><path d="M-2.6 0L0 -3.8V0Z" fill="#a3adbd"/><path d="M2.6 0L0 -3.8V0Z" fill="#596374"/>'
+      + '<path d="M-.8 -2.65L0 -3.8L.8 -2.65L.35 -2.85L0 -2.5L-.4 -2.85Z" fill="#f4f6fa"/><path d="M-1.4 -.6l.5-.5.3.2M.7 -1.3l.5.4" stroke="#3a4150" stroke-width=".14" fill="none"/>',
+    cactus: '<ellipse cx=".3" cy=".08" rx="1" ry=".3" fill="#000" fill-opacity=".26"/><path d="M0 -.3V-2.3M0 -1.1H-.7V-1.7M0 -1.4H.65V-2" fill="none" stroke="#4c8a3a" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M-.1 -.4V-2.2" stroke="#86c766" stroke-width=".14" stroke-linecap="round"/>',
+    rock: '<ellipse cx=".2" cy=".05" rx=".95" ry=".25" fill="#000" fill-opacity=".26"/><path d="M-.8 0Q-.7 -.8 0 -.9Q.8 -.8 .8 0Z" fill="#b49a6a"/><path d="M0 -.9Q.8 -.8 .8 0H.2Q.3 -.5 0 -.9Z" fill="#7d6a45"/>',
+  };
+  const TEX = {
+    wood: '<pattern id="tx-wood" width="3" height="2.4" patternUnits="userSpaceOnUse"><circle cx=".7" cy=".6" r=".35" fill="#0c3310" opacity=".35"/><circle cx="2.2" cy="1.8" r=".25" fill="#a6e08a" opacity=".3"/></pattern>',
+    brick: '<pattern id="tx-brick" width="4" height="2" patternUnits="userSpaceOnUse"><path d="M0 1.4q1 -.7 2 0t2 0" fill="none" stroke="#5e2810" stroke-width=".18" opacity=".35"/></pattern>',
+    sheep: '<pattern id="tx-sheep" width="2.6" height="2.2" patternUnits="userSpaceOnUse"><path d="M.5 1.5l.2-.6M.9 1.5l-.1-.7M1.9 .6l.2-.5" stroke="#4a7a1f" stroke-width=".15" opacity=".55"/></pattern>',
+    wheat: '<pattern id="tx-wheat" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><rect width="1.6" height=".5" fill="#a87a10" opacity=".28"/></pattern>',
+    ore: '<pattern id="tx-ore" width="3" height="2.6" patternUnits="userSpaceOnUse"><path d="M.4 .8l.6.3.5-.4M1.8 2l.4-.5.6.2" fill="none" stroke="#2c3240" stroke-width=".16" opacity=".45"/><circle cx="2.4" cy=".6" r=".2" fill="#e4e9f0" opacity=".55"/></pattern>',
+    desert: '<pattern id="tx-desert" width="5" height="2.4" patternUnits="userSpaceOnUse"><path d="M0 1.6q1.25 -1 2.5 0t2.5 0" fill="none" stroke="#a8864c" stroke-width=".2" opacity=".5"/></pattern>',
+  };
+  const lin = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+  const DEFS = '<defs>'
+    + Object.entries(TERRAIN).map(([k, [a, b]]) => `<radialGradient id="g-${k}" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('')
+    + lin('g-bev', [[0, '#fff', 0.6], [0.4, '#fff', 0], [0.6, '#000', 0], [1, '#000', 0.45]])
+    + lin('g-rim', [[0, '#f6e2a8'], [0.5, '#d8b25e'], [1, '#9a7230']])
+    + lin('g-sand', [[0, '#f6e6b4'], [1, '#d7b874']])
+    + lin('g-cliff', [[0, '#a7804a'], [1, '#5a3e1e']])
+    + lin('g-rob', [[0, '#73737f'], [0.45, '#34343c'], [1, '#121216']], 1, 0)
+    + '<radialGradient id="g-robh" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#8a8a96"/><stop offset="1" stop-color="#18181d"/></radialGradient>'
+    + '<radialGradient id="g-sea" cx="50%" cy="45%" r="62%"><stop offset="0" stop-color="#2a8fbf"/><stop offset=".6" stop-color="#14608f"/><stop offset="1" stop-color="#0a3558"/></radialGradient>'
+    + '<radialGradient id="g-glint" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+    + '<radialGradient id="g-tok" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e8d6aa"/></radialGradient>'
+    + '<filter id="f-soft" x="-15%" y="-15%" width="130%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>'
+    + Object.values(TEX).join('')
+    + Object.entries(SYM).map(([k, s]) => `<g id="d-${k}">${s}</g>`).join('')
+    + '</defs>';
+  // the sea, frame, waves and island base never change during a game
+  const BASE = (() => {
+    const outer = frameP(1), inner = frameP(0.955), coast = pathD(COAST);
+    const WAVES = [[-50, -4], [-47.5, 9], [-44, -17], [-42, 21], [-38.5, -27], [48.5, -6], [46.5, 8], [43.5, -19], [41.5, 22], [37.5, 30], [-36, 32], [-22, -42.5], [16, -43], [-12, 43], [22, 43]];
+    return `<path d="${pathD(down(outer, 4).map(([x, y]) => [x + 1, y]))}" class="fr-sh" filter="url(#f-soft)"/>
+      <path d="${pathD(down(outer, 2.6))}" class="fr-side"/><path d="${pathD(outer)}" class="fr-top"/>
+      <path d="${pathD(inner)}" class="sea"/><path d="${pathD(inner)}" class="sea-edge"/>
+      <ellipse cx="-22" cy="-20" rx="22" ry="12" fill="url(#g-glint)" class="glint"/>
+      ${WAVES.map(([x, y], i) => `<path class="wave sync" style="animation-delay:-${(i * 0.83).toFixed(2)}s" d="M${f(x - 1.4)} ${f(y * K)}q.7 -.55 1.4 0t1.4 0"/>`).join('')}
+      <path d="${coast}" transform="translate(.8 ${BD + 1.6})" class="isl-sh" filter="url(#f-soft)"/>
+      <path d="${coast}" class="surf sync"/>
+      <path d="${coast}" transform="translate(0 ${BD})" class="cliff"/><path d="${coast}" class="beach"/>`;
+  })();
+  const tileBody = (h, t) => {
+    const H = HEX[h], top = ptsStr(hexP(H, 0.94)), c = hexP(H, 0.94), side = ptsStr([c[0], c[1], c[2], c[3], ...down([c[3], c[2], c[1], c[0]], TD)]);
+    const flip = h % 2 ? -1 : 1;
+    const decor = DECOR[t.t].map(([s, x, y, k]) => [s, H.x + x * flip, (H.y + y) * K, k]).sort((a, b) => a[2] - b[2])
+      .map(([s, x, y, k]) => `<use href="#d-${s}" transform="translate(${f(x)} ${f(y)})${k !== 1 ? ` scale(${k})` : ''}"/>`).join('');
+    return `<polygon points="${side}" class="side" fill="${TERRAIN[t.t][2]}"/><polygon points="${top}" class="top" fill="url(#g-${t.t})"/>
+      <polygon points="${top}" class="tx" fill="url(#tx-${t.t})"/><polygon points="${top}" class="bev"/><g class="decor">${decor}</g>`;
+  };
+  // number token lying flat on the tile: a thick ivory disc
+  const token = (x, y, n, hot) => {
+    const red = n === 6 || n === 8, k = PIPS[n], dots = Array.from({ length: k }, (_, i) => `<circle cx="${f(x + (i - (k - 1) / 2) * 0.62)}" cy="${f(y + 1.75)}" r=".26"/>`).join('');
+    return `<g class="tok${hot ? ' hot' : ''}${red ? ' red' : ''}"><ellipse cx="${f(x + 0.5)}" cy="${f(y + 1.3)}" rx="3.5" ry="2.5" class="gsh"/>
+      <ellipse cx="${f(x)}" cy="${f(y + 0.7)}" rx="3.3" ry="2.75" class="tok-edge"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="3.3" ry="2.75" class="tok-top"/>
+      <text x="${f(x)}" y="${f(y + 0.95)}" class="tnum">${n}</text><g class="tpips">${dots}</g></g>`;
+  };
+  // houses are drawn as small boxes with a gabled roof, seen from the front-right
+  const DX = 1.1, DY = -0.55;
+  const poly = (pts, cls) => `<path d="${pathD(pts)}" class="${cls}"/>`;
+  const shaded = (pts, cls) => poly(pts, 'pc') + poly(pts, cls);
+  function house(ox, oy, s) {
+    const p = (x, y) => [ox + x * s, oy + y * s], d = ([x, y]) => [x + DX * s, y + DY * s];
+    const BL = p(-1.5, 0.5), BR = p(0.4, 0.5), ER = p(0.4, -1.05), RG = p(-0.55, -2.2), EL = p(-1.5, -1.05);
+    return shaded([EL, RG, d(RG), d(EL)], 'lit') + shaded([BR, d(BR), d(ER), ER], 'dk') + shaded([RG, d(RG), d(ER), ER], 'dk2')
+      + shaded([BL, BR, ER, RG, EL], 'face') + `<rect x="${f(ox - 0.75 * s)}" y="${f(oy - 0.55 * s)}" width="${f(0.5 * s)}" height="${f(1.05 * s)}" class="door"/>`;
+  }
+  function city(s) {
+    const p = (x, y) => [x * s, y * s], d = ([x, y]) => [x + DX * s, y + DY * s];
+    const a = p(-2.1, 0.2), b = p(-0.3, 0.2), c = p(-0.3, -3.1), e = p(-2.1, -3.1);
+    return shaded([b, d(b), d(c), c], 'dk') + shaded([e, c, d(c), d(e)], 'lit') + shaded([a, b, c, e], 'face')
+      + `<rect x="${f(-1.55 * s)}" y="${f(-2.4 * s)}" width="${f(0.45 * s)}" height="${f(0.6 * s)}" class="door"/><rect x="${f(-0.9 * s)}" y="${f(-2.4 * s)}" width="${f(0.45 * s)}" height="${f(0.6 * s)}" class="door"/>`
+      + house(1.05 * s, 0.55 * s, 0.85 * s);
+  }
   // ---- accessibility helpers: describe board locations by neighbouring tiles + compass direction ----
   const TNAME = { wood: 'Lumber', brick: 'Brick', sheep: 'Wool', wheat: 'Grain', ore: 'Ore', desert: 'Desert' };
   const tileName = (st, h) => { const t = st.tiles[h]; return `${TNAME[t.t]}${t.n ? ' ' + t.n : ''}`; };
@@ -594,46 +713,57 @@ const CatanView = (() => {
 
   function board(st, opts) {
     const targets = opts.targets || {};
-    const mode = opts.mode, phase = opts.phase;
-    let svg = '';
-    // sea and harbours
-    st.ports.forEach(pt => {
-      const e = E[pt.e], a = V[e.a], b = V[e.b], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(mx, my), px = mx + mx / d * 6, py = my + my / d * 6;
-      svg += `<line x1="${a.x}" y1="${a.y}" x2="${px}" y2="${py}" class="pier"/><line x1="${b.x}" y1="${b.y}" x2="${px}" y2="${py}" class="pier"/>
-        <g class="port"><circle cx="${px}" cy="${py}" r="3.6"/><text x="${px}" y="${py - 0.3}" class="pt">${pt.type === 'any' ? '?' : ICON[pt.type]}</text><text x="${px}" y="${py + 2.1}" class="pr">${pt.type === 'any' ? '3:1' : '2:1'}</text></g>`;
-    });
-    // tiles
-    st.tiles.forEach((t, h) => {
-      const H = HEX[h], [c1, c2] = TERRAIN[t.t], target = targets.hex && targets.hex.includes(h);
+    const phase = opts.phase;
+    const pv = v => [V[v].x, V[v].y * K];
+    // tiles, back to front
+    const order = HEX.map((_, h) => h).sort((a, b) => HEX[a].y - HEX[b].y || HEX[a].x - HEX[b].x);
+    let tiles = '', toks = '';
+    order.forEach(h => {
+      const t = st.tiles[h], H = HEX[h], target = targets.hex && targets.hex.includes(h), hot = st.prod && st.prod.n === t.n && h !== st.robber;
       const tAttr = target ? ` role="button" tabindex="0" aria-label="${esc(`Move robber to ${hName(st, h)}`)}"` : ` role="img" aria-label="${esc(hName(st, h))}"`;
-      svg += `<g class="tile${target ? ' target' : ''}${st.prod && st.prod.n === t.n && h !== st.robber ? ' hot' : ''}" data-h="${h}"${tAttr}>
-        <polygon points="${hexPts(H)}" fill="url(#g-${t.t})" stroke="#f3e2b5" stroke-width=".6"/>
-        <text x="${H.x}" y="${H.y - 4.2}" class="ticon">${ICON[t.t]}</text>
-        ${t.n ? `<circle cx="${H.x}" cy="${H.y + 1.6}" r="3.3" class="numtok"/><text x="${H.x}" y="${H.y + 2.5}" class="tnum${t.n === 6 || t.n === 8 ? ' red' : ''}">${t.n}</text>
-          <text x="${H.x}" y="${H.y + 4.1}" class="tpips${t.n === 6 || t.n === 8 ? ' red' : ''}">${'•'.repeat(PIPS[t.n])}</text>` : ''}
-        ${h === st.robber ? `<g class="robber"><ellipse cx="${H.x - 5}" cy="${H.y + 4.6}" rx="2.3" ry=".8" class="rshadow"/><path d="M${H.x - 7} ${H.y + 4.4}Q${H.x - 5} ${H.y - 2.2} ${H.x - 3} ${H.y + 4.4}Z"/><circle cx="${H.x - 5}" cy="${H.y - 1.4}" r="1.5"/></g>` : ''}
-      </g>`;
+      tiles += `<g class="tile t-${t.t}${target ? ' target' : ''}${hot ? ' hot' : ''}" data-h="${h}"${tAttr}>${tileBody(h, t)}</g>`;
+      if (t.n) toks += token(H.x, H.y * K, t.n, hot);
     });
-    // roads
+    // harbours: wooden piers out to a token in the sea
+    let ports = '';
+    st.ports.forEach(pt => {
+      const e = E[pt.e], [ax, ay] = pv(e.a), [bx, by] = pv(e.b), mx = (V[e.a].x + V[e.b].x) / 2, my = (V[e.a].y + V[e.b].y) / 2, d = Math.hypot(mx, my);
+      const x = mx + mx / d * 6.2, y = (my + my / d * 6.2) * K, any = pt.type === 'any';
+      const pier = (sx, sy) => `<line x1="${f(sx)}" y1="${f(sy)}" x2="${f(x)}" y2="${f(y)}" class="pier"/><line x1="${f(sx)}" y1="${f(sy - 0.25)}" x2="${f(x)}" y2="${f(y - 0.25)}" class="pier-top"/>`;
+      ports += `<g class="port">${pier(ax, ay)}${pier(bx, by)}<ellipse cx="${f(x + 0.5)}" cy="${f(y + 1.2)}" rx="3.6" ry="2.4" class="gsh"/>
+        <ellipse cx="${f(x)}" cy="${f(y + 0.6)}" rx="3.5" ry="2.9" class="tok-edge"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="3.5" ry="2.9" class="tok-top" style="stroke:${RING[pt.type]}"/>
+        <text x="${f(x)}" y="${f(y - 0.55)}" class="pt">${any ? '?' : ICON[pt.type]}</text><text x="${f(x)}" y="${f(y + 1.85)}" class="pr">${any ? '3:1' : '2:1'}</text></g>`;
+    });
+    // roads: wooden beams with a lit top and a dark side
+    let roads = '';
     Object.entries(st.edge).forEach(([e, o]) => {
-      const { a, b } = E[e], A = V[a], B = V[b], fx = (B.x - A.x) * 0.16, fy = (B.y - A.y) * 0.16;
-      svg += `<line x1="${A.x + fx}" y1="${A.y + fy}" x2="${B.x - fx}" y2="${B.y - fy}" class="road${st.last && st.last.e === +e ? ' fresh' : ''}" style="--pc:${st.players[o].color}" role="img" aria-label="${esc(`${owns(st.players[o])} road, ${eName(st, +e)}`)}"/>`;
+      const { a, b } = E[e], [x1, y1] = pv(a), [x2, y2] = pv(b), fx = (x2 - x1) * 0.17, fy = (y2 - y1) * 0.17;
+      const L = (dx, dy, cls) => `<line x1="${f(x1 + fx + dx)}" y1="${f(y1 + fy + dy)}" x2="${f(x2 - fx + dx)}" y2="${f(y2 - fy + dy)}" class="${cls}"/>`;
+      roads += `<g class="road${st.last && st.last.e === +e ? ' fresh' : ''}" data-at="${e}" style="--pc:${st.players[o].color}" role="img" aria-label="${esc(`${owns(st.players[o])} road, ${eName(st, +e)}`)}">`
+        + L(0.3, 0.95, 'r-sh') + L(0, 0.6, 'r-side') + L(0, 0.6, 'r-side2') + L(0, 0, 'r-top') + L(0, -0.28, 'r-hi') + '</g>';
     });
     (targets.edge || []).forEach(e => {
-      const { a, b } = E[e], A = V[a], B = V[b];
-      svg += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="etarget" data-e="${e}" role="button" tabindex="0" aria-label="${esc(`Place ${phase === 'free-road' ? 'free ' : ''}road on ${eName(st, e)}`)}"/><circle cx="${(A.x + B.x) / 2}" cy="${(A.y + B.y) / 2}" r="1.6" class="edot" data-e="${e}" aria-hidden="true"/>`;
+      const [x1, y1] = pv(E[e].a), [x2, y2] = pv(E[e].b);
+      roads += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" class="etarget" data-e="${e}" role="button" tabindex="0" aria-label="${esc(`Place ${phase === 'free-road' ? 'free ' : ''}road on ${eName(st, e)}`)}"/><circle cx="${f((x1 + x2) / 2)}" cy="${f((y1 + y2) / 2)}" r="1.6" class="edot" data-e="${e}" aria-hidden="true"/>`;
     });
-    // buildings
-    Object.entries(st.vert).forEach(([v, b]) => {
-      const P = V[v], c = st.players[b.o].color;
-      svg += `<path d="${b.city ? cityPath(P.x, P.y, 2.2) : housePath(P.x, P.y, 1.9)}" class="bld${st.last && st.last.v === +v ? ' fresh' : ''}" style="--pc:${c}"${(targets.vert || []).includes(+v) ? ` data-v="${v}" aria-hidden="true"` : ` role="img" aria-label="${esc(`${owns(st.players[b.o])} ${b.city ? 'city' : 'settlement'}, ${vName(st, +v)}`)}"`}/>`;
+    // buildings and the robber, back to front
+    const pieces = Object.entries(st.vert).map(([v, b]) => {
+      const [x, y] = pv(v), tgt = (targets.vert || []).includes(+v);
+      return { y, s: `<g class="bld" data-at="${v}" style="--pc:${st.players[b.o].color}" transform="translate(${f(x)} ${f(y)})"${tgt ? ` data-v="${v}" aria-hidden="true"` : ` role="img" aria-label="${esc(`${owns(st.players[b.o])} ${b.city ? 'city' : 'settlement'}, ${vName(st, +v)}`)}"`}>
+        <g${st.last && st.last.v === +v ? ' class="fresh"' : ''}><ellipse cx="${b.city ? 0.4 : 0.3}" cy=".45" rx="${b.city ? 3.2 : 2.4}" ry=".95" class="gsh"/>${b.city ? city(1) : house(0.1, 0, 1.15)}</g></g>` };
     });
-    (targets.vert || []).forEach(v => { const P = V[v]; 
-      const upgrade = st.vert[v] && !st.vert[v].city;
-      svg += `<circle cx="${P.x}" cy="${P.y}" r="2.3" class="vtarget" data-v="${v}" role="button" tabindex="0" aria-label="${esc(`${upgrade ? 'Upgrade your settlement to a city at' : 'Place settlement at'} ${vName(st, v)}`)}"/>`; });
-    const defs = Object.entries(TERRAIN).map(([k, [a, b]]) => `<radialGradient id="g-${k}" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('');
-    return `<svg class="cat-svg" viewBox="-54 -50 108 100" role="group" aria-label="Island board"><defs>${defs}</defs>
-      <path class="sea" d="M-30 -48 L30 -48 L54 0 L30 48 L-30 48 L-54 0 Z"/>${svg}</svg>`;
+    { const H = HEX[st.robber], x = H.x - 5.2, y = (H.y + 1.2) * K;
+      pieces.push({ y, s: `<g class="robber" data-at="${st.robber}" transform="translate(${f(x)} ${f(y)})" aria-hidden="true"><ellipse cx=".5" cy=".25" rx="2.1" ry=".75" class="gsh"/><ellipse rx="1.6" ry=".6" fill="#16161a"/>
+        <path d="M-1.55 -.1C-1.6 -1.4 -.8 -2.3 -.62 -3.2H.62C.8 -2.3 1.6 -1.4 1.55 -.1Q0 .5 -1.55 -.1Z" fill="url(#g-rob)"/><ellipse cy="-3.25" rx=".95" ry=".35" fill="#2c2c34"/>
+        <circle cy="-4.25" r="1.1" fill="url(#g-robh)"/><path d="M-1 -.6Q-1.1 -1.7 -.45 -2.8" class="rob-hi"/></g>` }); }
+    pieces.sort((a, b) => a.y - b.y);
+    let vt = '';
+    (targets.vert || []).forEach(v => {
+      const [x, y] = pv(v), upgrade = st.vert[v] && !st.vert[v].city;
+      vt += `<circle cx="${f(x)}" cy="${f(y)}" r="2.3" class="vtarget" data-v="${v}" role="button" tabindex="0" aria-label="${esc(`${upgrade ? 'Upgrade your settlement to a city at' : 'Place settlement at'} ${vName(st, v)}`)}"/>`;
+    });
+    return `<svg class="cat-svg" viewBox="-56 -40.5 112 85" role="group" aria-label="Island board">${DEFS}
+      <g aria-hidden="true">${BASE}</g>${tiles}<g class="ports" aria-hidden="true">${ports}</g><g class="toks" aria-hidden="true">${toks}</g>${roads}${pieces.map(p => p.s).join('')}${vt}</svg>`;
   }
 
   const costHTML = c => Object.entries(c).map(([r, n]) => `<i>${ICON[r].repeat(n)}</i>`).join('');
@@ -911,7 +1041,15 @@ function catanFx(name, mine, extra) {
   document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest(SEL); last = t ? keyOf(t) : null; });
   document.addEventListener('pointerdown', () => { last = null; }, true);
   // the screen re-renders after every state change: put keyboard focus back on the same spot if it still exists
+  // The board is re-rendered with innerHTML, which restarts CSS animations. Pin the endless ones (waves, surf, rolling
+  // dice) to the document timeline so they carry on smoothly instead of jumping back to their first frame.
+  const syncAnims = () => {
+    document.querySelectorAll('.cat-svg .sync, .cat-dice.rolling .ludo-die').forEach(n => {
+      if (n.getAnimations) n.getAnimations().forEach(a => { if (a.startTime !== 0) a.startTime = 0; });
+    });
+  };
   new MutationObserver(() => {
+    syncAnims();
     if (!last || (document.activeElement && document.activeElement !== document.body)) return;
     const [k, id] = last, t = document.querySelector(`.cat-svg [role="button"][data-${k}="${id}"]`);
     // the spot is gone (e.g. settlement placed → road spots appear): move to the first spot of the next step
