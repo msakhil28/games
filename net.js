@@ -29,12 +29,12 @@ const Net = (() => {
   }
 
   /* ---------- PeerJS ---------- */
-  function hostPeer(onConn) {
+  function hostPeer(onConn, want) {
     return new Promise((resolve, reject) => {
       if (typeof Peer === 'undefined') return reject(new Error('Multiplayer library failed to load. Check your connection.'));
-      let tries = 0;
+      let tries = 0, wantTries = 0;
       const attempt = () => {
-        const code = newCode();
+        const code = want && wantTries <= 10 ? want : newCode();
         const peer = new Peer(PREFIX + code, peerOpts);
         let opened = false;
         peer.on('open', () => {
@@ -46,7 +46,8 @@ const Net = (() => {
         peer.on('error', e => {
           if (opened) return console.warn('peer error', e.type);
           peer.destroy();
-          if (e.type === 'unavailable-id' && ++tries < 5) attempt();
+          if (e.type === 'unavailable-id' && want && wantTries < 10) { wantTries++; setTimeout(attempt, 1500); }   // the old tab's id lingers for a few seconds after a reload
+          else if (e.type === 'unavailable-id' && ++tries < 5) attempt();
           else reject(new Error(e.type === 'network' || e.type === 'server-error'
             ? 'Could not reach the matchmaking server. Check your internet connection.' : 'Could not create room (' + e.type + ').'));
         });
@@ -89,8 +90,8 @@ const Net = (() => {
       _remoteClosed() { if (closed) return; closed = true; h.close.forEach(f => f()); },
     };
   }
-  function hostLocal(onConn) {
-    const code = newCode();
+  function hostLocal(onConn, want) {
+    const code = want || newCode();
     const bc = new BroadcastChannel('cardroom-' + code);
     const conns = new Map();
     bc.onmessage = ({ data: m }) => {
@@ -128,7 +129,7 @@ const Net = (() => {
 
   return {
     local: LOCAL,
-    host: onConn => (LOCAL ? hostLocal : hostPeer)(onConn),
+    host: (onConn, want) => (LOCAL ? hostLocal : hostPeer)(onConn, want),
     join: code => (LOCAL ? joinLocal : joinPeer)(code.toUpperCase().replace(/[^A-Z0-9]/g, '')),
   };
 })();

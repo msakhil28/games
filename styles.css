@@ -1010,3 +1010,8 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .wins-log li { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
 .wins-log .wl-t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wins-log small { display: block; color: var(--muted); }
 .static-val { font-weight: 600; color: var(--gold, #e8c25a); text-align: right; }
+
+/* update available while in a room */
+.btn.has-update { position: relative; }
+.btn.has-update::after { content: ''; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--bg, #111); }
+.banner.upd { background: transparent; padding: 0; text-align: center; }

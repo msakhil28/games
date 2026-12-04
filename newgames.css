@@ -200,3 +200,7 @@
   .sq-players { justify-content: flex-start; }
   .sq-hand { flex-wrap: wrap; }
 }
+
+.bcard-amt { margin: 6px 0 0; font-weight: 800; font-size: 1.05em; }
+.bcard-amt.pos { color: #2e7d32; } .bcard-amt.neg { color: #c62828; }
+.bcard-who { display: block; margin-top: 4px; opacity: .7; }

@@ -5,6 +5,7 @@ const MP = (() => {
   const myId = idStore.getItem('cardroom.clientId') || ('p-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
   idStore.setItem('cardroom.clientId', myId);
   const SESSION = 'cardroom.session';
+  const HOSTKEY = 'cardroom.host';   // a snapshot of the room we host, so an app update (reload) doesn't lose it
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Store.fmt(n);
 
@@ -18,18 +19,19 @@ const MP = (() => {
   /* ---------- connection lifecycle ---------- */
   const myName = () => (idStore.getItem('cardroom.name') || '').trim();
 
-  async function createRoom() {
-    const name = readName(); if (!name) return;
+  async function createRoom(resume) {
+    const name = resume ? myName() : readName(); if (!name) return;
     intentional = false; error = ''; role = 'host'; status = 'connecting'; render();
-    host = new RoomHost({ id: myId, name }, onState);
+    host = new RoomHost({ id: myId, name }, onState, resume);
     host.onLocalEvent = onEvent;
     try {
       code = await host.open();
       status = 'room';
       sessionStorage.removeItem(SESSION);
+      if (resume) toast(code === resume.code ? 'Room restored — back in the lobby' : 'Couldn’t reuse the old room code — friends need the new one');
       keepAwake();
     } catch (e) {
-      host = null; role = null; status = 'home'; error = e.message;
+      host = null; role = null; status = 'home'; error = e.message; sessionStorage.removeItem(HOSTKEY);
     }
     render();
   }
@@ -101,7 +103,7 @@ const MP = (() => {
     vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
-    sessionStorage.removeItem(SESSION);
+    sessionStorage.removeItem(SESSION); sessionStorage.removeItem(HOSTKEY);
     role = null; view = null; status = 'home'; error = reason || ''; code = '';
     releaseWake();
     closeSheet();
@@ -116,6 +118,7 @@ const MP = (() => {
   /* ---------- incoming ---------- */
   function onState(v) {
     view = v;
+    if (role === 'host' && host && host.code) { try { sessionStorage.setItem(HOSTKEY, JSON.stringify(host.snapshot())); } catch {} }
     vc().setRoster(v.voice || []);
     const g = v.game;
     const myTurn = !!(g && g.you);
@@ -344,7 +347,10 @@ const MP = (() => {
     patch('#mp-status', statusBanner());
   }
 
-  const statusBanner = () => status === 'reconnecting' ? '<div class="banner">Connection lost — reconnecting…</div>' : '';
+  const updAvail = () => !!(window.CardUpdate && window.CardUpdate.available());
+  const statusBanner = () => (status === 'reconnecting' ? '<div class="banner">Connection lost — reconnecting…</div>' : '')
+    + (updAvail() ? '<div class="banner upd"><button class="btn small primary" data-c="update">⬆ New version available — update now</button></div>' : '');
+  window.addEventListener('cr-update', () => { if (el && view && status === 'room') { render(); renderSheet(); } });
 
   function renderGame() {
     const g = view.game;
@@ -359,7 +365,7 @@ const MP = (() => {
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
-      <span class="g-top-r">${vcTopButtons()}<button class="btn small" data-c="sheet">☰ Room</button></span>`);
+      <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
     patch('#mp-status', statusBanner());
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
@@ -730,6 +736,7 @@ const MP = (() => {
     const ranked = [...view.members].sort((a, b) => b.chips - a.chips);
     const html = `<div class="set">
       <h2>Room ${esc(code)}</h2>
+      ${updAvail() ? '<div class="row"><button class="btn primary" data-c="update">⬆ Update app to the new version</button></div><p class="hint small">' + (isHost ? 'As host, updating returns everyone to the lobby for a moment — chips and wins are kept and friends rejoin automatically.' : 'You’ll rejoin this room automatically in a few seconds.') + '</p>' : ''}
       <div class="row wrap"><button class="btn small" data-c="share">Share invite link</button>
         <button class="btn small" data-c="voice" aria-haspopup="dialog">🎙 Voice chat${view.voice?.length ? ` · ${view.voice.length}` : ''}</button></div>
       <h3>Leaderboard</h3>
@@ -827,6 +834,7 @@ const MP = (() => {
     if (c === 'lobby2') { send({ t: 'lobby' }); return; }
     switch (c) {
       case 'create': return createRoom();
+      case 'update': return window.CardUpdate?.run();
       case 'scan': return openScanner();
       case 'join': return joinRoom(el.querySelector('#mp-code').value);
       case 'cancel': return leave('');
@@ -908,6 +916,8 @@ const MP = (() => {
     el.onclick = onClick; el.onchange = onChange; el.oninput = onInput; el.onkeydown = onKey;
     if (opts.code && !role) { prefill = opts.code.toUpperCase(); error = ''; }
     if (!role) {
+      const hs = JSON.parse(sessionStorage.getItem(HOSTKEY) || 'null');
+      if (hs && hs.code && myName()) { render(); createRoom(hs); return; }
       const saved = JSON.parse(sessionStorage.getItem(SESSION) || 'null');
       if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true); return; }
       if (prefill && myName()) { render(); joinRoom(prefill, true); prefill = ''; return; }
@@ -923,5 +933,9 @@ const MP = (() => {
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
     el = null;
   }
-  return { mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code };
+  // for the app's update flow: what to warn about, and a heads-up to friends before a host reloads
+  const updateNote = () => role === 'host' ? 'You’re hosting: updating reloads the app and returns everyone to the lobby for a moment. Chips and wins are kept and friends rejoin automatically. Update now?'
+    : 'Updating reloads the app. You’ll rejoin this room automatically in a few seconds. Update now?';
+  async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
+  return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code };
 })();
