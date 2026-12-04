@@ -20,6 +20,8 @@ function arcadeDecorate() {
  const shelf=document.createElement('section'); shelf.className='arcade-shelves'; shelf.setAttribute('aria-label','Your games');
  const refresh=()=>{
   shelf.replaceChildren();
+  const last=arcadeRead('recent')[0];
+  if(last){const a=document.createElement('a');a.className='arcade-resume';a.href='#'+last;const label=document.createElement('small');label.textContent='JUMP BACK IN';const name=document.createElement('strong');name.textContent=arcadeGames[last];const action=document.createElement('span');action.textContent='Open game ›';a.append(label,name,action);shelf.append(a);}
   for(const [key,label] of [['recent','Recently played'],['favorites','Favorites']]){
    const ids=arcadeRead(key); if(!ids.length)continue;
    const h=document.createElement('h3');h.textContent=label;shelf.append(h);
@@ -35,6 +37,8 @@ function arcadeDecorate() {
   b.onclick=()=>{const ids=arcadeRead('favorites');arcadeWrite('favorites',ids.includes(id)?ids.filter(k=>k!==id):[...ids,id]);paint();refresh();};wrap.append(b);
  }
  view.querySelector('#library-heading').before(shelf);refresh();
+ const search=document.createElement('input');search.type='search';search.className='arcade-search';search.placeholder='Find a game';search.setAttribute('aria-label','Search game library');const status=document.createElement('p');status.className='arcade-search-status';status.setAttribute('role','status');status.hidden=true;const library=view.querySelector('.tiles');library.before(search);library.after(status);
+ search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let count=0;for(const card of library.querySelectorAll('.arcade-game-card')){card.hidden=!card.textContent.toLowerCase().includes(q);if(!card.hidden)count++;}status.hidden=!q;status.textContent=count?count+' matching games':'No matching games';});
 }
 
 
@@ -54,6 +58,7 @@ function route() {
   screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
   if(Object.prototype.hasOwnProperty.call(arcadeGames,screen)) arcadeWrite('recent',[screen,...arcadeRead('recent').filter(k=>k!==screen)].slice(0,9));
   view.onscroll = null;
+  view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
   $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
