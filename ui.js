@@ -172,7 +172,11 @@ const UI = (() => {
       ${head}
       ${y.canRaise ? `<div class="raise-row">
         <div class="quick"><button data-c="q" data-q="half">½ Pot</button><button data-c="q" data-q="pot">Pot</button><button data-c="q" data-q="max">All-in</button></div>
-        <input type="range" id="rs" min="${y.minTo}" max="${y.maxTo}" step="1" value="${raiseTo}" aria-label="Raise amount">
+        <div class="slide-row">
+          <button class="step-btn" data-c="rstep" data-d="-1" aria-label="Decrease raise">−</button>
+          <input type="range" id="rs" min="${y.minTo}" max="${y.maxTo}" step="1" value="${raiseTo}" aria-label="Raise amount">
+          <button class="step-btn" data-c="rstep" data-d="1" aria-label="Increase raise">+</button>
+        </div>
       </div>` : ''}
       <div class="act-row">
         <button class="b b-fold" data-c="pk" data-a="fold">Fold</button>

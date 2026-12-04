@@ -262,11 +262,14 @@ const LudoView = (() => {
       node.classList.toggle('small', n > 1 && !inYard);
       node.classList.toggle('movable', o.pi === st.turn && movable.has(o.ti));
       node.classList.toggle('done', st.players[o.pi].tokens[o.ti].h === 5);
+      // A token hides the ★ / start square it stands on, so mark safe-square tokens with a star of their own.
+      const tkp = st.players[o.pi].tokens[o.ti];
+      node.classList.toggle('on-safe', tkp.t >= 0 && tkp.h < 0 && LUDO.SAFE.has(trackCell(o.pi, tkp.t)));
       node.hidden = st.players[o.pi].kind === 'none';
       const canMove = o.pi === st.turn && movable.has(o.ti);
       node.disabled = !canMove;
       const tk = st.players[o.pi].tokens[o.ti];
-      const where = tk.h === 5 ? 'finished' : tk.h >= 0 ? 'in the home column' : tk.t < 0 ? 'in the yard' : 'on the track';
+      const where = tk.h === 5 ? 'finished' : tk.h >= 0 ? 'in the home column' : tk.t < 0 ? 'in the yard' : LUDO.SAFE.has(trackCell(o.pi, tk.t)) ? 'on a safe square' : 'on the track';
       node.setAttribute('aria-label', `${COLORS[o.pi].name} token ${o.ti + 1}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
     }));
     const badge = pi => {

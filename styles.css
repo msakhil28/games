@@ -867,3 +867,23 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .emote-pop .ep-e { font-size: 56px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
 .emote-pop .ep-n { font-size: .75rem; padding: 2px 10px; border-radius: 99px; background: rgba(10, 10, 10, .8); color: #fff; }
 @keyframes emote-rise { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.6); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -90px) scale(1); } }
+
+/* raise slider with − / + buttons */
+.slide-row { display: flex; align-items: center; gap: 10px; }
+.slide-row input[type=range] { flex: 1; min-width: 0; }
+.step-btn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(242, 201, 92, .45); background: rgba(242, 201, 92, .1); color: var(--gold); font: 700 22px/1 var(--sans); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.step-btn:active { background: rgba(242, 201, 92, .3); transform: scale(.92); }
+
+/* update-available dot on the settings button */
+#gear { position: relative; }
+#gear.has-update::after { content: ''; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #e5303f; border: 2px solid #14110b; box-shadow: 0 0 0 0 rgba(229, 48, 63, .6); animation: upd-pulse 2s infinite; }
+@keyframes upd-pulse { 70% { box-shadow: 0 0 0 7px rgba(229, 48, 63, 0); } 100% { box-shadow: 0 0 0 0 rgba(229, 48, 63, 0); } }
+.cs-update { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.cs-update b { display: block; } .cs-update small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.cs-upd-btn { flex: none; height: 42px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(242, 201, 92, .5); background: rgba(242, 201, 92, .1); color: var(--gold); font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.cs-upd-btn.primary { background: linear-gradient(180deg, #ffe08a, #c88c17); color: #1a1405; border-color: transparent; }
+.cs-upd-btn:disabled { opacity: .6; }
+
+/* token standing on a ★ / start square: show the star on the piece itself (it would otherwise cover the square) */
+.token.on-safe::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: min(2.7vw, 14px); line-height: 1; text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 1px rgba(0, 0, 0, .6); pointer-events: none; }
+.token.on-safe.small::after { font-size: min(1.9vw, 10px); }
