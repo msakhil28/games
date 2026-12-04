@@ -450,9 +450,10 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 
 /* ---------- multiplayer: voice chat ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.g-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-top > span:first-child { min-width: 0; overflow: hidden; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .g-top-r { display: flex; align-items: center; gap: 6px; flex: none; }
-.vc-open { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; }
+.vc-open { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; }
+.vc-open span { font-variant-numeric: tabular-nums; }
 .vc-open svg { width: 16px; height: 16px; flex: none; }
 .vc-open.on { border-color: rgba(95, 227, 154, .55); color: #c9ffe0; }
 .vc-open.vc-any { box-shadow: 0 0 0 2px #5fe39a, 0 0 14px rgba(95, 227, 154, .55); }
@@ -475,18 +476,20 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .vc-join .btn { flex: 1 1 140px; }
 .vc-ctl { display: flex; gap: 8px; align-items: stretch; }
 .vc-ctl .vc-note { flex: 1; margin: 0; align-self: center; }
-.vc-tgl { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 18px; padding: 10px 8px; cursor: pointer; font-size: 22px; color: var(--ink);
+.vc-tgl { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 18px; padding: 10px 8px; cursor: pointer; color: var(--ink);
   background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); }
 .vc-tgl span { font: 700 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; }
 .vc-tgl.off { background: rgba(226, 82, 82, .18); border-color: rgba(226, 82, 82, .5); }
-.vc-tgl.leave { color: #ffb3b3; }
+.vc-tgl svg { width: 28px; height: 28px; }
+.vc-tgl.leave { color: #ff9c9c; }
 .vc-tap { width: 100%; margin-top: 8px; }
 .vc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .vc-list li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .06); }
 .vc-list .avatar { width: 34px; height: 34px; } .vc-list .avatar span { font-size: 14px; }
 .vc-list .nm { flex: 1; min-width: 0; font-weight: 600; display: flex; flex-direction: column; } .vc-list .nm small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .vc-list .nm em { color: var(--muted); font-style: normal; font-size: .85em; }
-.vc-list input[type=range] { width: 78px; accent-color: var(--gold); }
+.vc-list input[type=range] { flex: none; width: 84px; padding: 0; background: none; border: 0; accent-color: var(--gold); }
+.vc-list input[type=range]:disabled { opacity: .35; }
 .vc-pm { min-width: 40px; min-height: 40px; border-radius: 12px; cursor: pointer; font-size: 18px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); }
 .vc-pm.muted { background: rgba(226, 82, 82, .2); border-color: rgba(226, 82, 82, .5); }
 /* speaking ring: the ring's distance follows the voice level (--vl, 0–1, set from the analyser) */

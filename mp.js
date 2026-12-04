@@ -565,6 +565,8 @@ const MP = (() => {
   // Opt-in: nothing touches the microphone until the player taps "Join voice" in the voice panel.
   let voice = null, vcSheet = null, vcTimer = null, vcQueued = false, vcLive = null;
   const MIC = muted => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14.5a3 3 0 0 0 3-3V5.5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18.5 11.5a6.5 6.5 0 0 1-13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>${muted ? '<path d="M4.5 4.5l15 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' : ''}</svg>`;
+  const SPEAKER = off => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/>${off ? '<path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' : '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+  const HANGUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.96.96 0 0 1 0-1.36C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.72c.18.18.29.44.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>';
   const HEADSET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="5" height="7.5" rx="2" fill="currentColor"/><rect x="16" y="13" width="5" height="7.5" rx="2" fill="currentColor"/></svg>';
   function vc() {
     if (!voice) voice = Voice.createClient({
@@ -608,12 +610,12 @@ const MP = (() => {
   }
   function vcTopButtons() {
     const st = vc().status(), n = vcRoster().length;
-    return `${vcMicButton(st)}<button class="btn small vc-open${st.phase === 'on' ? ' on' : ''}" data-c="voice" aria-haspopup="dialog" aria-label="Voice chat${n ? `, ${n} in voice` : ''}">${HEADSET}<span>${n || 'Voice'}</span></button>`;
+    return `${vcMicButton(st)}<button class="btn small vc-open${st.phase === 'on' ? ' on' : ''}" data-c="voice" aria-haspopup="dialog" title="Voice chat" aria-label="Voice chat${n ? `, ${n} in voice` : ''}">${HEADSET}${n ? `<span>${n}</span>` : ''}</button>`;
   }
   function vcCard() {
     const st = vc().status(), n = vcRoster().length;
     const sub = st.phase === 'on' ? (st.listen ? 'You’re listening' : st.muted ? 'You’re muted' : 'You’re live') + ` · ${n} in voice`
-      : n ? `${n} ${n === 1 ? 'person' : 'people'} talking` : 'Talk while you play — optional';
+      : n ? `${n} ${n === 1 ? 'person' : 'people'} in voice` : 'Talk while you play — optional';
     return `<div class="vc-card${st.phase === 'on' ? ' on' : ''}">
       <span class="vc-card-ic">${HEADSET}</span><div class="vc-card-t"><b>Voice chat</b><small>${sub}</small></div>
       ${st.phase === 'on' ? `${vcMicButton(st)}<button class="btn small" data-c="voice" aria-haspopup="dialog">People</button>`
@@ -642,8 +644,8 @@ const MP = (() => {
     const err = st.error ? `<p class="vc-err" role="alert">${esc(Voice.MESSAGES[st.error] || Voice.MESSAGES.failed)}</p>` : '';
     const top = on ? `<div class="vc-ctl">
         ${st.listen ? '<p class="vc-note">🎧 You’re listening only — no microphone.</p>' : vcMicButton(st, true)}
-        <button class="vc-tgl${st.deaf ? ' off' : ''}" data-c="vcdeaf" aria-pressed="${st.deaf}" aria-label="Turn off all voice sound">${st.deaf ? '🔇' : '🔊'}<span>${st.deaf ? 'Sound off' : 'Sound on'}</span></button>
-        <button class="vc-tgl leave" data-c="vcleave">📴<span>Leave voice</span></button>
+        <button class="vc-tgl${st.deaf ? ' off' : ''}" data-c="vcdeaf" aria-pressed="${st.deaf}" aria-label="Turn off all voice sound">${SPEAKER(st.deaf)}<span>${st.deaf ? 'Sound off' : 'Sound on'}</span></button>
+        <button class="vc-tgl leave" data-c="vcleave">${HANGUP}<span>Leave voice</span></button>
       </div>${err}${st.needsTap ? '<button class="btn primary vc-tap" data-c="vctap">🔊 Tap to turn on sound</button>' : ''}`
       : `<p class="vc-intro">Talk with everyone in this room while you play. Your microphone stays <b>off</b> until you tap <b>Join voice</b> — your browser will then ask for permission. Sound goes straight between the phones in this room and is never recorded.</p>
         ${err}
@@ -677,12 +679,12 @@ const MP = (() => {
   // Speaking rings: sample the level meters ~10×/s and paint them straight onto [data-vid] elements (no re-render).
   function vcLoop() {
     const live = voice && voice.phase === 'on' && el;
-    if (live && !vcTimer) vcTimer = setInterval(vcPaint, 100);
+    if (live && !vcTimer) vcTimer = setInterval(vcPaint, 50);
     if (!live && vcTimer) { clearInterval(vcTimer); vcTimer = null; document.querySelectorAll('.vc-speaking').forEach(n => n.classList.remove('vc-speaking')); }
   }
   function vcPaint() {
     if (!voice || voice.phase !== 'on') return vcLoop();
-    const t = performance.now(), dt = Math.min(1000, t - (vcPaint.t || t - 100)); vcPaint.t = t;   // real elapsed time (timers are throttled in the background)
+    const t = performance.now(), dt = Math.min(1000, t - (vcPaint.t || t - 50)); vcPaint.t = t;   // real elapsed time (timers are throttled in the background)
     const lv = voice.tick(dt);
     let any = false;
     document.querySelectorAll('[data-vid]').forEach(n => {

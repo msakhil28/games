@@ -28,12 +28,13 @@ const Voice = (() => {
 
   // Smoothed level + "is speaking" with a fast attack, slow release, hysteresis and a hold time,
   // so the ring doesn't flicker between syllables.
-  function createMeter({ attack = 0.6, release = 0.3, on = 0.03, off = 0.018, hold = 300 } = {}) {
+  function createMeter({ attack = 0.6, release = 0.45, on = 0.04, off = 0.026, hold = 250 } = {}) {
     let level = 0, speaking = false, t = 0, lastLoud = -Infinity;
     return {
       push(x, dt = 100) {
         t += dt;
-        level += (x - level) * (x > level ? attack : release);
+        const k = x > level ? attack : release;                  // per 100 ms, so any sampling rate behaves the same
+        level += (x - level) * (1 - Math.pow(1 - k, dt / 100));
         if (level < 1e-5) level = 0;
         if (level >= on || (speaking && level >= off)) { speaking = true; lastLoud = t; }
         else if (speaking && t - lastLoud >= hold) speaking = false;
@@ -186,7 +187,7 @@ const Voice = (() => {
       if (!ctx || !ms) return null;
       try {
         const src = ctx.createMediaStreamSource(ms), an = ctx.createAnalyser();
-        an.fftSize = 512; src.connect(an);
+        an.fftSize = 4096; src.connect(an);   // ~85 ms window at 48 kHz: with 50 ms sampling no sound is missed
         return { src, an, buf: new Float32Array(an.fftSize), meter: createMeter() };
       } catch { return null; }
     }

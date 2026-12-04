@@ -149,6 +149,10 @@ test('level meter: fast attack, hold, hysteresis and release', () => {
   const q = Voice.createMeter();
   for (let i = 0; i < 30; i++) r = q.push(0.01, 100);   // quiet background noise never counts as speech
   assert.equal(r.speaking, false);
+  // time-based smoothing: two 50 ms samples == one 100 ms sample
+  const m100 = Voice.createMeter(), m50 = Voice.createMeter();
+  m100.push(0.2, 100); m50.push(0.2, 50); m50.push(0.2, 50);
+  assert.ok(Math.abs(m100.level - m50.level) < 1e-9);
   assert.ok(Math.abs(Voice.rms([0.5, -0.5, 0.5, -0.5]) - 0.5) < 1e-9);
   assert.equal(Voice.rms([]), 0);
 });
