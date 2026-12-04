@@ -436,7 +436,7 @@ const MP = (() => {
       if (b.dataset.claim) { send({ t: 'act', a: { type: 'claim', prize: b.dataset.claim } }); return true; }
       const k = b.dataset.k;
       if (k === 'auto') { send({ t: 'act', a: { type: 'auto', on: !g.st.players[g.me]?.auto } }); return true; }
-      if (k === 'voice') { tamVoice = !tamVoice; render(); return true; }
+      if (k === 'voice') { tamVoice = !tamVoice; if (tamVoice && !TamView.enable(g.st)) { tamVoice = false; toast('Your browser can’t read numbers aloud.'); } render(); return true; }
       if (k === 'pause') { send({ t: 'pause', on: !g.paused }); return true; }
       return false;
     }
