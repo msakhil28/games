@@ -684,8 +684,8 @@ const Business = (() => {
   }
   function draw() {
     if (!el || !game) return;
-    el.innerHTML = BizView.html(game.st, { me: 0, info, manage, profile, trade: tradeUi, local: true, rollingFace: rollFace,
-      footer: game.st.over ? '' : '<button class="b b-ghost wide small-b2" data-b="menu">Setup / quit</button>' });
+    UI.setHTML(el, BizView.html(game.st, { me: 0, info, manage, profile, trade: tradeUi, local: true, rollingFace: rollFace,
+      footer: game.st.over ? '' : '<button class="b b-ghost wide small-b2" data-b="menu">Setup / quit</button>' }));
   }
 
   function renderSetup() {
