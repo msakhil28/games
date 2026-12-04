@@ -92,7 +92,7 @@ const UI = (() => {
         const sin = Math.sin(a), cos = Math.cos(a);
         const bx = 50 + (Math.abs(sin) < 0.6 ? 25 : 27) * sq(cos);
         // (side bets sit well below the board and top bets well above it, so a chip never covers a card's number)
-        const by = i === 0 ? 72 : sin < -0.6 ? 50 + 22 * sin : Math.abs(sin) < 0.6 ? 66 + 5 * sin : 50 + 26 * sin;
+        const by = i === 0 ? 72 : sin < -0.6 ? 50 + 22 * sin : Math.abs(sin) < 0.6 ? 69 + 5 * sin : 50 + 26 * sin;
         betsHTML += `<div class="bet-spot" style="left:${pct(bx)};top:${pct(by)}">${chipStack(s.bet, 'sm')}</div>`;
       }
       if (s.dealer) {
