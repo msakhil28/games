@@ -339,8 +339,8 @@ const SeqView = (() => {
   function handCard(c, o) {
     const cls = ['sq-hc'];
     if (o.sel) cls.push('sel'); if (o.dead) cls.push('dead'); if (o.ok) cls.push('ok');
-    const tag = o.dead ? '<i class="sq-tag dead">Dead</i>' : SEQ.twoEyed(c) ? '<i class="sq-tag wild">Wild</i>' : SEQ.oneEyed(c) ? '<i class="sq-tag rem">Remove</i>' : '';
-    const what = o.dead ? ' (dead card)' : SEQ.twoEyed(c) ? ' (wild — any empty space)' : SEQ.oneEyed(c) ? ' (removes an opponent chip)' : '';
+    const tag = o.dead ? '<i class="sq-tag dead">Dead</i>' : SEQ.twoEyed(c) ? '<i class="sq-tag wild"><span>2 eyes</span><span>Wild</span></i>' : SEQ.oneEyed(c) ? '<i class="sq-tag rem"><span>1 eye</span><span>Remove</span></i>' : '';
+    const what = o.dead ? ' (dead card)' : SEQ.twoEyed(c) ? ' (two-eyed Jack — wild, any empty space)' : SEQ.oneEyed(c) ? ' (one-eyed Jack — removes an opponent chip)' : '';
     return `<button class="${cls.join(' ')}" data-hc="${c.i}" aria-pressed="${!!o.sel}" aria-label="${esc(longName(c) + what)}">${UI.card({ r: c.r === 1 ? 14 : c.r, s: c.s }, null, 'md')}${tag}</button>`;
   }
   // o: { me, prompt:{phase,data}|null, sel: card id | null, timer, footer }
@@ -373,8 +373,8 @@ const SeqView = (() => {
       if (!you) act = `<span class="sq-wait">${esc(clean(st.players[st.turn]?.name || ''))} is thinking…</span>`;
       else if (!selCard) act = `<span class="your-turn">Your turn — pick a card${o.timer || ''}</span>`;
       else if (kind === 'place' && SEQ.isDead(st.chips, selCard)) act = `<span class="sq-tip">Dead card — both spaces are taken.</span>${o.prompt.data && o.prompt.data.canExchange ? '<button class="b b-raise small-b2" data-sx="swap">Swap it</button>' : '<span class="sq-tip">One swap per turn.</span>'}`;
-      else if (!tg.size) act = `<span class="sq-tip">${kind === 'remove' ? 'No opponent chip can be removed right now.' : 'Nowhere to play this card.'}</span>`;
-      else act = `<span class="your-turn">${kind === 'remove' ? 'Tap an opponent chip to remove it' : SEQ.twoEyed(selCard) ? 'Wild — tap any empty space' : 'Tap a glowing space'}${o.timer || ''}</span>`;
+      else if (!tg.size) act = `<span class="sq-tip">${kind === 'remove' ? 'One-eyed Jack — no eligible opponent chip right now.' : 'Nowhere to play this card.'}</span>`;
+      else act = `<span class="your-turn">${kind === 'remove' ? 'One-eyed Jack — tap an unprotected opponent chip' : SEQ.twoEyed(selCard) ? 'Two-eyed Jack — wild, tap any empty space' : 'Tap a glowing space'}${o.timer || ''}</span>`;
     }
     const deadSet = new Set(me ? hand.filter(c => SEQ.isDead(st.chips, c)).map(c => c.i) : []);
     const canPlay = c => !!me && SEQ.targets(st.chips, st.seqs, me.team, c).cells.length > 0;
