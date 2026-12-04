@@ -245,6 +245,7 @@ async function fetchVer() {
   } catch { return ''; }   // offline: say nothing
 }
 function paintUpdate() {
+  window.dispatchEvent(new Event('cr-update'));
   $('#gear').classList.toggle('has-update', updateAvailable);
   $('#gear').setAttribute('aria-label', updateAvailable ? 'Settings — update available' : 'Settings');
   if (dlg.open) { const y = dlg.querySelector('.cs-body')?.scrollTop || 0; dlg.innerHTML = settingsHTML(); const b = dlg.querySelector('.cs-body'); if (b) b.scrollTop = y; }
@@ -265,8 +266,9 @@ async function onUpdateClick() {
     if (!updateAvailable) updateMsg = ok ? 'You’re on the latest version ✓' : 'Couldn’t check — are you online?';
     return paintUpdate();
   }
-  if (MP.inRoom() && !await UI.ask('Updating reloads the app, so you’ll leave your current room. Update now?', 'Update')) return;
+  if (MP.inRoom() && !await UI.ask(MP.updateNote(), 'Update')) return;
   updateBusy = true; paintUpdate();
+  if (MP.inRoom()) await MP.prepareUpdate();
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     await reg?.update().catch(() => {});
@@ -274,6 +276,7 @@ async function onUpdateClick() {
   } catch {}
   location.reload();
 }
+window.CardUpdate = { available: () => updateAvailable, run: () => onUpdateClick() };
 fetchVer().then(v => { runningVer = v; checkUpdate(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setInterval(checkUpdate, 15 * 60 * 1000);

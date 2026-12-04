@@ -289,8 +289,14 @@ class BizGame {
         const deck = s.type === 'chance' ? BIZ.CHANCE : BIZ.CHEST;
         const idx = st[s.type].shift(); st[s.type].push(idx);
         const c = deck[idx];
-        this.log(`${s.type === 'chance' ? 'Chance' : 'Community Chest'}: ${c.t}`);
-        st.card = { kind: s.type, text: c.t };
+        // what this card does to the drawer's cash, so the card itself can say it (not just "Insurance premium")
+        let delta = 0, amtTxt = '';
+        if (c.a) { delta = c.a; amtTxt = c.a > 0 ? `You receive ${rs(c.a)}` : `You pay ${rs(-c.a)}`; }
+        else if (c.each) { const n = st.players.filter((q, qi) => qi !== pi && !q.out).length; delta = c.each * n; amtTxt = `You collect ${rs(c.each)} from each player${n > 1 ? ` (${rs(delta)} in all)` : ''}`; }
+        else if (c.repairs) { const cost = BIZ.R.ownedBy(st, pi).reduce((t, j) => t + (st.own[j].h === 4 ? c.repairs[1] : (st.own[j].h || 0) * c.repairs[0]), 0); delta = -cost; amtTxt = cost ? `You pay ${rs(cost)}` : 'No houses or hotels — you pay nothing'; }
+        const them = amtTxt.replace(/^You (\w+)/, (_, v) => p.name + ' ' + ({ receive: 'receives', pay: 'pays', collect: 'collects' }[v] || v));
+        this.log(`${p.name} drew ${s.type === 'chance' ? 'Chance' : 'Community Chest'}: ${c.t}${them ? ' — ' + them : ''}`);
+        st.card = { kind: s.type, text: c.t, who: p.name, pi, amt: amtTxt, them, dir: delta > 0 ? 'pos' : delta < 0 ? 'neg' : '' };
         this.io.fx('card'); this.up(); await this.sleep(p.kind === 'cpu' ? 1500 : 2000);
         st.card = null;
         if (c.a > 0) { p.cash += c.a; this.io.fx('chips'); }
@@ -485,7 +491,7 @@ const BizView = (() => {
         ${opts.local ? '<div class="act-row"><button class="b b-ghost" data-b="menu">Setup</button><button class="b b-raise" data-b="again">Play again</button></div>' : ''}</div>`;
     }
     const decks = '<div class="deck chance"><span>?</span><small>CHANCE</small></div><div class="deck chest"><span>🎁</span><small>COMMUNITY<br>CHEST</small></div>';
-    if (st.card) return `${decks}<div class="bcenter-in"><div class="bcard ${st.card.kind}"><small>${st.card.kind === 'chance' ? 'CHANCE' : 'COMMUNITY CHEST'}</small><div class="bcard-ic">${st.card.kind === 'chance' ? '❓' : '🎁'}</div><p>${esc(st.card.text)}</p></div></div>`;
+    if (st.card) return `${decks}<div class="bcenter-in"><div class="bcard ${st.card.kind}"><small>${st.card.kind === 'chance' ? 'CHANCE' : 'COMMUNITY CHEST'}</small><div class="bcard-ic">${st.card.kind === 'chance' ? '❓' : '🎁'}</div><p>${esc(st.card.text)}</p>${st.card.amt ? `<p class="bcard-amt ${st.card.dir || ''}">${esc(st.card.pi === me ? st.card.amt : st.card.them)}</p>` : ''}<small class="bcard-who">${esc(st.card.who || '')}</small></div></div>`;
     const dice = opts.rollingFace && st.rolling ? opts.rollingFace : st.dice;
     let actions = '';
     const tradeBtn = canTradeNow(st, me) ? '<button class="b b-ghost" data-b="trade">🤝 Trade</button>' : '';

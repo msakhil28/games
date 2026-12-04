@@ -7,7 +7,7 @@ const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little w
 const MAX_MEMBERS = 8;
 
 class RoomHost {
-  constructor(me, onLocalView) {
+  constructor(me, onLocalView, resume) {
     this.me = me;
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
@@ -18,11 +18,28 @@ class RoomHost {
     this.wins = { tally: {}, log: [] };   // who has won what in this room (kept until the room closes)
     this.code = null;
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
+    if (resume) this.restore(resume);
     this.syncBots();
   }
 
+  // The host reloaded (an app update, say): bring the room back as a lobby with the same people, chips, settings and wins.
+  snapshot() {
+    return { v: 1, code: this.code, settings: this.settings, wins: this.wins,
+      members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, chips: m.chips, bot: !!m.bot })),
+      hostChips: this.members[0].chips };
+  }
+  restore(r) {
+    if (!r || r.v !== 1) return;
+    Object.assign(this.settings, r.settings || {});
+    this.wins = r.wins && r.wins.tally && Array.isArray(r.wins.log) ? r.wins : this.wins;
+    this.members[0].chips = r.hostChips ?? this.members[0].chips;
+    for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, online: true }
+      : { id: m.id, name: m.name, chips: m.chips, online: false, conn: null, lastSeen: Date.now() });
+    this.wantCode = r.code;
+  }
+
   async open() {
-    const r = await Net.host(conn => this.accept(conn));
+    const r = await Net.host(conn => this.accept(conn), this.wantCode);
     this.code = r.code;
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
