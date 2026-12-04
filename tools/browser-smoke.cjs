@@ -27,8 +27,18 @@ const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','c
  assert.equal(dock.length,4);
  const vertical=width>=760 && width>height;
  assert.ok(dock.every(r=>r.w>=40 && r.h>=40 && (vertical?Math.abs(r.x-dock[0].x)<3:Math.abs(r.y-dock[0].y)<3)),'dock wraps or clips');
- const portraits=await page.evaluate(()=>['♠','♥','♣','♦'].map(s=>{const d=document.createElement('div');d.innerHTML=UI.card({r:11,s},null,'md');return d.querySelectorAll('.court-art circle').length;}));
- assert.deepEqual(portraits,[1,1,2,2]);
+ const cards=await page.evaluate(async()=>{
+ const ranks=[14,2,3,4,5,6,7,8,9,10,11,12,13], suits=['♠','♥','♣','♦'];
+ const holder=document.createElement('div');
+ holder.innerHTML=suits.flatMap(s=>ranks.map(r=>UI.card({r,s},null,'md'))).join('')+UI.card(null,null,'md');
+ const imgs=[...holder.querySelectorAll('img.traditional-card')];
+ await Promise.all(imgs.map(i=>i.decode()));
+ return imgs.map(i=>({src:i.getAttribute('src'),width:i.naturalWidth}));
+ });
+ assert.equal(cards.length,53);
+ assert.equal(new Set(cards.map(c=>c.src)).size,53);
+ assert.ok(cards.every(c=>c.width>0));
+ for(const suit of ['S','H','C','D'])assert.ok(cards.some(c=>c.src==='cards/'+suit+'-J.svg'));
  await page.locator('#open-settings').click();await page.locator('#settings[open]').waitFor();
  await page.locator('#settings').evaluate(d=>d.close());
  await page.locator('.arcade-search').fill('Ludo');
