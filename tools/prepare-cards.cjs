@@ -9,7 +9,7 @@ const names=[...['S','H','C','D'].flatMap(s=>['A',2,3,4,5,6,7,8,9,10,'J','Q','K'
   const response=await fetch(source+n,{signal:AbortSignal.timeout(30000)});
   if(!response.ok)throw Error(n+' HTTP '+response.status);
   const svg=await response.text();
-  if(!svg.includes('<svg')||!svg.includes('</svg>')||/<script\\b|<foreignObject\\b|\\bonload\\s*=|(?:href|xlink:href)\\s*=\\s*["'](?:https?:|\\/\\/|javascript:)/i.test(svg))throw Error('Invalid card '+n);
+  if(!svg.includes('<svg')||!svg.includes('</svg>')||/<script\b|<foreignObject\b|\bonload\s*=|(?:href|xlink:href)\s*=\s*["'](?:https?:|\/\/|javascript:)/i.test(svg))throw Error('Invalid card '+n);
   await fs.writeFile(path.join('cards',n),svg);
  }));
  console.log('Prepared '+names.length+' local SVG cards');
