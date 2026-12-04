@@ -144,7 +144,12 @@ test('engine: dead card swap once per turn, invalid actions fall back to a legal
   g.deal(); const st = g.st; st.turn = 0;
   const dead = C(2, '♠', 950);
   SEQ.spotsOf(dead).forEach(i => { st.chips[i] = 1; });
+  // the deal is random: make sure no OTHER copy of this face sits in the hand (it would be dead too and break the count below)
+  const sameFace = c => c.r === dead.r && c.s === dead.s;
   st.players[0].hand[0] = dead;
+  st.players[0].hand = st.players[0].hand.filter((c, k) => k === 0 || !sameFace(c));
+  while (st.players[0].hand.length < 7) { const k = st.deck.findIndex(c => !sameFace(c)); st.players[0].hand.push(st.deck.splice(k, 1)[0]); }
+  st.deck = st.deck.filter(c => !sameFace(c));   // …and none can be drawn later in the test either
   assert.deepEqual(g.deadCards(0).map(c => c.i), [950]);
   g.run();
   await until(() => prompts.length === 1);

@@ -92,6 +92,26 @@ peer-to-peer connections; if a friend can't connect on cellular, join the same W
 
 Testing on one computer: open `index.html?transport=local#mp` in several tabs of the same browser.
 
+### Voice chat
+Everyone in a room can talk while they play — in the lobby and in every game. It is **opt-in**: tap **Join voice**
+(lobby card, the 🎧 button next to ☰ Room, or ☰ Room → Voice chat). The panel explains what happens first; the browser
+only asks for the microphone after that tap, and nobody's microphone is ever opened otherwise. No mic, or permission
+blocked? Choose **Listen only** to hear the others without a microphone.
+- Big mute button (also in the game's top bar), **Sound on/off** to silence everyone, and per-person mute + volume
+  (volume sliders are ignored by iOS Safari; per-person mute works everywhere).
+- A green ring around a player's avatar (lobby list, voice panel, poker/blackjack seats) shows who is speaking;
+  🎙 / 🔇 / 🎧 next to names show who is in voice, muted or listening. Joins and leaves are announced to screen readers.
+- Up to 8 people (a full mesh: every pair of phones has its own audio-only, mono connection with echo cancellation,
+  noise suppression and auto gain). Two phones in the same room? Use headphones to avoid echo.
+- Voice ends automatically when you leave or are removed from the room, the host closes it, or you leave the
+  multiplayer screen; dropped connections rejoin voice by themselves after reconnecting.
+
+How it works (`voice.js`): the host keeps the voice roster and relays WebRTC offers/answers/ICE candidates over the
+existing room connections (guests are only connected to the host); the player with the lower id always places the call,
+so two phones never call each other at once. Audio uses the same public STUN/TURN servers PeerJS already uses — no
+extra services. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
+then shows "Can't connect" for that person (the same networks also block the game connection itself).
+
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).
 - Set each computer player's poker chips, set all at once, and choose their re-buy amount when they bust.

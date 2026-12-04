@@ -2,7 +2,8 @@
 // it owns the member list, the chips, the room settings and the game engine, and it sends every
 // member a personalised view (so nobody receives the other players' hidden cards).
 const BOT_NAMES = ['Ace 🤖', 'Bella 🤖', 'Cruz 🤖', 'Dex 🤖', 'Echo 🤖', 'Faye 🤖', 'Gus 🤖'];
-const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉'];
+const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', '👉', '⏰', '👀', '😴'];   // 👉 poke · ⏰ hurry up · 👀 watching · 😴 waiting…
+const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;
 
 class RoomHost {
@@ -15,6 +16,7 @@ class RoomHost {
     this.phase = 'lobby';
     this.engine = null;
     this.code = null;
+    this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
     this.syncBots();
   }
 
@@ -37,7 +39,7 @@ class RoomHost {
     });
     conn.onClose(() => {
       const m = this.member(memberId);
-      if (m && m.conn === conn) { m.conn = null; m.online = false; this.engine?.presence(m.id); this.update(); }
+      if (m && m.conn === conn) { m.conn = null; m.online = false; this.voice.drop(m.id); this.engine?.presence(m.id); this.update(); }
     });
   }
 
@@ -69,7 +71,7 @@ class RoomHost {
     const now = Date.now();
     for (const m of this.members) {
       if (!m.conn) continue;
-      if (now - m.lastSeen > 13000) { const c = m.conn; m.conn = null; m.online = false; c.close(); this.engine?.presence(m.id); this.update(); }
+      if (now - m.lastSeen > 13000) { const c = m.conn; m.conn = null; m.online = false; c.close(); this.voice.drop(m.id); this.engine?.presence(m.id); this.update(); }
       else m.conn.send({ t: 'ping' });
     }
   }
@@ -85,6 +87,13 @@ class RoomHost {
       case 'act': if (this.engine && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
       case 'emote': if (EMOTES.includes(msg.e)) this.event({ t: 'emote', from: id, e: msg.e }); break;
       case 'leave': this.removeMember(id, `${m.name} left`); break;
+      case 'vc': {   // voice chat: roster changes and signalling relay (see voice.js)
+        if (m.bot) break;
+        const r = this.voice.handle(id, msg);
+        r.out.forEach(([to, out]) => this.sendTo(to, out));
+        if (r.changed) this.update();
+        break;
+      }
       default: if (isHost) this.hostCommand(msg);
     }
   }
@@ -160,6 +169,7 @@ class RoomHost {
     if (!m || m.host) return;
     this.engine?.left(id);
     this.members.splice(this.members.indexOf(m), 1);
+    this.voice.drop(id);
     if (m.conn) { const c = m.conn; m.conn = null; setTimeout(() => c.close(), 300); }
     this.toast(note);
     this.update();
@@ -198,6 +208,7 @@ class RoomHost {
       code: this.code, hostId: this.me.id, you: id, phase: this.phase, settings: this.settings,
       members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
       game: this.engine ? this.engine.view(id) : null,
+      voice: this.voice.view(),
     };
   }
   update() { // coalesce many changes into one broadcast
@@ -215,6 +226,10 @@ class RoomHost {
     this.onLocalEvent(e);
   }
   toast(text) { this.event({ t: 'toast', text }); }
+  sendTo(id, msg) {
+    if (id === this.me.id) this.onLocalEvent(msg);
+    else this.member(id)?.conn?.send(msg);
+  }
 
   close() {
     this.closed = true;
