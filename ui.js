@@ -12,16 +12,6 @@ const UI = (() => {
   const slots = new Map();
   const DUR = 520;
   let batch = 0, batchAt = 0;
-  const CARD_SUITS = {'♠':'S','♥':'H','♣':'C','♦':'D'};
-  function cardAsset(c) {
-    if (!c) return 'B-1.svg';
-    const suit = CARD_SUITS[c.s], rank = RANK[c.r] || c.r;
-    if (suit && /^(A|[2-9]|10|J|Q|K)$/.test(String(rank))) return suit+'-'+rank+'.svg';
-    return null;
-  }
-  function cardImage(file, label) {
-    return '<img class="traditional-card" draggable="false" alt="'+esc(label)+'" src="cards/'+file+'">';
-  }
   function card(c, slot, size = 'md') {
     const now = Date.now();
     if (now - batchAt > 60) { batch = 0; batchAt = now; }
@@ -40,13 +30,12 @@ const UI = (() => {
       } else rec.s = face;
       if (rec.anim && now < rec.t0 + DUR) { anim = ' ' + rec.anim; style = ` style="--d:${rec.t0 - now}ms"`; }
     }
-    if (!c) return `<div class="pc back traditional ${size}${anim}"${style}>${cardImage(cardAsset(null), "Face-down card")}</div>`;
+    if (!c) return `<div class="pc back ${size}${anim}"${style}></div>`;
     const red = c.s === '♥' || c.s === '♦' ? ' red' : '';
     const r = RANK[c.r] || c.r;
     const face = c.r >= 11 && c.r <= 13;
-    const file = cardAsset(c);
-    if (file) return `<div class="pc traditional ${size}${red}${anim}${face ? ' face' : ''}"${style}>${cardImage(file, r+" "+c.s)}</div>`;
-    return `<div class="pc ${size}${red}${anim}"${style}><span class="ix">${esc(r)}<i>${esc(c.s)}</i></span><span class="pip">${esc(c.s)}</span><span class="ix bt">${esc(r)}<i>${esc(c.s)}</i></span></div>`;
+    return `<div class="pc ${size}${red}${anim}${face ? ' face' : ''}"${style}>
+      <span class="ix">${r}<i>${c.s}</i></span><span class="pip">${face ? `<em>${r}</em>` : ''}${c.s}</span><span class="ix bt">${r}<i>${c.s}</i></span></div>`;
   }
   const emptyCard = size => `<div class="pc empty ${size || 'md'}"></div>`;
 
