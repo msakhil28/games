@@ -211,7 +211,7 @@ button { font-family: inherit; }
 .total { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 99px; background: rgba(0, 0, 0, .65); color: #fff; font-variant-numeric: tabular-nums; }
 .total.bust { background: #a92b2b; } .total.bj { background: linear-gradient(180deg, #ffe08a, #d9a227); color: var(--gold-ink); }
 .table.bj .table-msg { top: 27%; }
-.spot { position: absolute; transform: translate(-50%, -62%); display: flex; flex-direction: column; align-items: center; z-index: 2; }
+.spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 2; }
 .spot .hands { display: flex; gap: 10px; align-items: flex-end; justify-content: center; }
 .hand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; border-radius: 12px; }
 .hand.active { background: rgba(242, 201, 92, .12); box-shadow: 0 0 0 2px rgba(242, 201, 92, .7); }
