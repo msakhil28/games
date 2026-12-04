@@ -301,7 +301,9 @@ async function onUpdateClick() {
     if (!updateAvailable) updateMsg = ok ? 'You’re on the latest version ✓' : 'Couldn’t check — are you online?';
     return paintUpdate();
   }
+  if (MP.activeMatch()) { updateMsg = 'Update ready — finish the multiplayer match before updating.'; paintUpdate(); return; }
   if (MP.inRoom() && !await UI.ask(MP.updateNote(), 'Update')) return;
+  if (MP.activeMatch()) { updateMsg = 'Update deferred while a match is active.'; paintUpdate(); return; }
   updateBusy = true; paintUpdate();
   if (MP.inRoom()) await MP.prepareUpdate();
   try {
@@ -309,6 +311,7 @@ async function onUpdateClick() {
     await reg?.update().catch(() => {});
     for (const k of await caches.keys()) await caches.delete(k);   // drop the offline copy so nothing stale is served
   } catch {}
+  if (MP.activeMatch()) { updateBusy = false; updateMsg = 'Update deferred while a match is active.'; paintUpdate(); return; }
   location.reload();
 }
 window.CardUpdate = { available: () => updateAvailable, run: () => onUpdateClick() };
