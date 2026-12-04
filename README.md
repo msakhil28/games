@@ -112,6 +112,9 @@ so two phones never call each other at once. Audio uses the same public STUN/TUR
 extra services. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
+### Win history
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom and Sequence log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).
 - Set each computer player's poker chips, set all at once, and choose their re-buy amount when they bust.

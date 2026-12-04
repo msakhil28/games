@@ -15,6 +15,7 @@ class RoomHost {
     this.members = [{ id: me.id, name: me.name, chips: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
+    this.wins = { tally: {}, log: [] };   // who has won what in this room (kept until the room closes)
     this.code = null;
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
     this.syncBots();
@@ -202,6 +203,29 @@ class RoomHost {
     this.syncBots();
   }
 
+  /* ---------- win history ---------- */
+  // winners: [{ id, name }]; every winner (all members of a winning team) gets the win
+  record(game, winners, detail) {
+    if (!winners || !winners.length) return;
+    const w = this.wins;
+    for (const x of winners) { const t = w.tally[x.id] ||= { name: x.name, n: 0 }; t.name = x.name; t.n++; }
+    w.log.unshift({ game, names: winners.map(x => x.name), detail: String(detail || '').slice(0, 80), at: Date.now() });
+    if (w.log.length > 40) w.log.length = 40;
+  }
+  checkEnd() {   // board games report one result when the whole game ends
+    const e = this.engine;
+    if (!e || e.logged || !e.result) return;
+    const r = e.result();
+    if (!r) return;
+    e.logged = true;
+    const NAMES = { ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
+    this.record(NAMES[e.kind] || e.kind, r.winners, r.detail);
+  }
+  winsView() {
+    const board = Object.entries(this.wins.tally).map(([id, t]) => ({ id, name: t.name, n: t.n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    return { board, log: this.wins.log.slice(0, 20) };
+  }
+
   /* ---------- outgoing ---------- */
   viewFor(id) {
     return {
@@ -209,10 +233,13 @@ class RoomHost {
       members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
       game: this.engine ? this.engine.view(id) : null,
       voice: this.voice.view(),
+      wins: this.winsView(),
     };
   }
   update() { // coalesce many changes into one broadcast
-    if (this.pending || this.closed) return;
+    if (this.closed) return;
+    this.checkEnd();
+    if (this.pending) return;
     this.pending = true;
     queueMicrotask(() => {
       this.pending = false;

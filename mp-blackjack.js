@@ -230,6 +230,8 @@ class BlackjackEngine {
       if (net) lines.push(`${p.m.name} ${net > 0 ? '+' : '−'}${Store.fmt(Math.abs(net))}`);
     }
     this.phase = 'over';
+    const ws = this.players.filter(p => p.net > 0);
+    if (ws.length) this.room.record('Blackjack', ws.map(p => ({ id: p.id, name: p.m.name })), ws.length === 1 ? `won ${Store.fmt(ws[0].net)}${ws[0].hands.some(h => BlackjackEngine.isBJ(h)) ? ' with Blackjack' : ''}` : ws.map(p => `${p.m.name} +${Store.fmt(p.net)}`).join(' · '));
     this.msg = (d > 21 ? 'Dealer busts! ' : `Dealer has ${d}. `) + (lines.join(' · ') || 'All pushes.');
   }
 
