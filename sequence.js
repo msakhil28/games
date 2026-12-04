@@ -364,8 +364,9 @@ const SeqView = (() => {
     const ctx = { tg, hint, kind, locked, anim };
     const teamPill = t => `<span class="sq-team t${t}${me && me.team === t ? ' mine' : ''}"><i></i>${st.teams === st.players.length ? esc(st.players.find(q => q.team === t).name) : SEQ.TEAM[t]}${me && me.team === t ? ' (you)' : ''}<b>${st.seqs.filter(q => q.team === t).length}/${st.need}</b></span>`;
     const top = st.discard[st.discard.length - 1];
+    const solo = st.teams === st.players.length;
     const players = st.players.map((p, i) => `<div class="sq-p t${p.team}${st.turn === i && !st.over ? ' turn' : ''}${i === o.me ? ' me' : ''}">
-        <i class="sq-dot"></i><b>${esc(clean(p.name))}${p.kind === 'cpu' ? ' <small>🤖</small>' : ''}</b><small>${i === o.me ? hand.length : p.n ?? p.hand.length} cards</small></div>`).join('');
+        <i class="sq-dot"></i><b>${esc(clean(p.name))}${p.kind === 'cpu' ? ' <small>🤖</small>' : ''}</b><small>${i === o.me ? hand.length : p.n ?? p.hand.length} cards${solo ? ` · ${st.seqs.filter(q => q.team === p.team).length}/${st.need} seq` : ''}</small></div>`).join('');
     // action line
     let act = '';
     if (me && !st.over) {
@@ -380,7 +381,7 @@ const SeqView = (() => {
     return `<div class="seq${you ? ' you' : ''}">
       <div class="sq-side">
         <div class="sq-players">${players}</div>
-        <div class="sq-info"><div class="sq-teams">${Array.from({ length: st.teams }, (_, t) => teamPill(t)).join('')}</div>
+        <div class="sq-info">${solo ? '' : `<div class="sq-teams">${Array.from({ length: st.teams }, (_, t) => teamPill(t)).join('')}</div>`}
           <div class="sq-piles"><span class="sq-deck" aria-label="${st.deckN ?? 0} cards left in the deck"><i></i>${st.deckN ?? 0}</span>${top ? `<span class="sq-disc" aria-label="Last card played: ${esc(longName(top))}">${UI.card({ r: top.r === 1 ? 14 : top.r, s: top.s }, null, 'sm')}</span>` : ''}</div></div>
         <div class="sq-msg" role="status">${esc(clean(st.msg))}</div>
       </div>

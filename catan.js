@@ -768,6 +768,7 @@ const CatanView = (() => {
 
   const costHTML = c => Object.entries(c).map(([r, n]) => `<i>${ICON[r].repeat(n)}</i>`).join('');
   function handHTML(p) {
+    if (!RES.some(r => p.res[r])) return '';
     return `<div class="cat-hand">${RES.map(r => `<span class="rc r-${r}${p.res[r] ? '' : ' zero'}"><b>${ICON[r]}</b><em>${p.res[r]}</em></span>`).join('')}</div>`;
   }
   function playersHTML(st, me) {

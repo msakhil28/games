@@ -305,7 +305,7 @@ const MP = (() => {
     patch('#lb-members', `<h3>Players <small>(${view.members.length}/8)</small></h3>
       <ul class="members">${view.members.map(m => `<li class="${m.online ? '' : 'off'}" data-vid="${esc(m.id)}">
         ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.host ? ' 👑' : ''}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
-        <span class="chips-l">${fmt(m.chips)}</span>
+        ${['poker', 'blackjack'].includes(view.settings.game) ? `<span class="chips-l">${fmt(m.chips)}</span>` : ''}
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
       </li>`).join('')}</ul>`);
     patch('#lb-voice', vcCard());
@@ -733,21 +733,22 @@ const MP = (() => {
   function renderSheet() {
     if (!sheet || !view) return;
     const isHost = view.hostId === myId, g = view.game;
-    const ranked = [...view.members].sort((a, b) => b.chips - a.chips);
+    const chipGame = ['poker', 'blackjack'].includes(view.settings.game);
+    const ranked = chipGame ? [...view.members].sort((a, b) => b.chips - a.chips) : view.members;
     const html = `<div class="set">
       <h2>Room ${esc(code)}</h2>
       ${updAvail() ? '<div class="row"><button class="btn primary" data-c="update">⬆ Update app to the new version</button></div><p class="hint small">' + (isHost ? 'As host, updating returns everyone to the lobby for a moment — chips and wins are kept and friends rejoin automatically.' : 'You’ll rejoin this room automatically in a few seconds.') + '</p>' : ''}
       <div class="row wrap"><button class="btn small" data-c="share">Share invite link</button>
         <button class="btn small" data-c="voice" aria-haspopup="dialog">🎙 Voice chat${view.voice?.length ? ` · ${view.voice.length}` : ''}</button></div>
-      <h3>Leaderboard</h3>
+      <h3>${chipGame ? 'Leaderboard' : 'Players'}</h3>
       <ol class="board-list">${ranked.map((m, i) => `<li class="${m.online ? '' : 'off'}">
-        <span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
+        ${chipGame ? `<span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>` : ''}
         <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}</span>
-        <b>${fmt(m.chips)}</b>
-        ${isHost ? `<div class="give">${[-100, 100, 500, 1000].map(n => `<button data-c="give" data-id="${esc(m.id)}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
+        ${chipGame ? `<b>${fmt(m.chips)}</b>` : ''}
+        ${isHost ? `<div class="give">${(chipGame ? [-100, 100, 500, 1000] : []).map(n => `<button data-c="give" data-id="${esc(m.id)}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
       </li>`).join('')}</ol>
-      ${isHost ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
+      ${isHost && chipGame ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
       ${winsHTML()}
       ${isHost && g ? `<div class="row wrap">
         ${PAUSE_LABEL[g.kind] ? `<button class="btn" data-c="pause">${g.paused ? '▶ Resume' : '⏸ ' + PAUSE_LABEL[g.kind]}</button>` : ''}
