@@ -111,43 +111,68 @@ function settingsHTML() {
   const group = (id, value, placeholder, btn, data, primary) => `<div class="cs-group">
       <span class="cs-cur">$</span><input id="${id}" type="number" inputmode="numeric" min="0" ${value !== '' ? `value="${value}"` : ''} placeholder="${placeholder}">
       <button type="button" class="cs-go${primary ? ' primary' : ''}" ${data}>${btn}</button></div>`;
-  return `<div class="cashier">
-    <header class="cs-head">
-      <div><small>Cashier</small><h2>Money &amp; settings</h2></div>
-      <button type="button" class="cs-close" data-close aria-label="Close">✕</button>
-    </header>
-    <div class="cs-body">
-      <section class="cs-card">
+  const sec = (title, sub) => `<h3 class="cs-sec"><span>${title}</span><small>${sub}</small></h3>`;
+
+  // GAME section: only what the current screen really uses. Money is shared by single-player Poker and Blackjack;
+  // computer opponents are Poker-only. Other games (Ludo, Settlers, Rummy…) choose their options on their own setup
+  // screens, so they get no game section here.
+  const hasMoney = ['poker', 'blackjack', 'menu'].includes(screen), hasBots = ['poker', 'menu'].includes(screen);
+  const gameHead = { poker: ['Poker', 'This game'], blackjack: ['Blackjack', 'This game'], menu: ['Poker & Blackjack', 'Single player, vs computer'] }[screen];
+  const money = `<section class="cs-card">
         <div class="cs-balance"><i class="chip c1000"></i><div><small>Your balance</small><b id="cs-bal">${fmt(s.bank)}</b></div></div>
         <div class="cs-quick">${[100, 500, 1000, 5000].map(n => `<button type="button" data-add="${n}"><i class="chip c${n === 5000 ? 1000 : n}"></i>+${n >= 1000 ? n / 1000 + 'K' : n}</button>`).join('')}</div>
         <label class="cs-field"><span>Add amount</span>${group('custom-add', '', 'e.g. 2500', 'Add', 'data-add="custom"', true)}</label>
         <label class="cs-field"><span>Set balance to</span>${group('set-bank', '', 'exact amount', 'Set', 'data-setbank')}</label>
-      </section>
-
-      <section class="cs-card">
+      </section>`;
+  const bots = `<section class="cs-card">
         <div class="cs-title"><div><h3>Poker opponents</h3><small>Computer players at your table</small></div>
           <span class="cs-step"><button type="button" data-botcount="-1" ${s.botCount <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button><b>${s.botCount}</b><button type="button" data-botcount="1" ${s.botCount >= 6 ? 'disabled' : ''} aria-label="More">+</button></span></div>
         <ul class="cs-bots">${Store.activeBots().map((b, i) => `<li>${UI.avatar(b.name, b.name + 's' + (i + 1), true)}<span class="cs-name">${b.name}<small>${fmt(b.stack)}</small></span>
           ${group('bot' + i, b.stack, '0', 'Set', `data-bot="${i}"`)}</li>`).join('')}</ul>
         <label class="cs-field"><span>Give every opponent</span>${group('all-bots', '', 'chips each', 'Apply', 'data-allbots')}</label>
         <label class="cs-field"><span>Re-buy when broke</span>${group('buyin', s.botBuyIn, '1000', 'Save', 'data-buyin')}</label>
-      </section>
+      </section>`;
+  const reset = `<section class="cs-card cs-danger">
+        <div><b>${hasBots ? 'Reset money &amp; opponents' : 'Reset money'}</b><small>${hasBots ? 'Balance and computer players back to defaults' : 'Balance back to the default'}</small></div>
+        <button type="button" class="cs-reset" data-reset>Reset</button>
+      </section>`;
+  const game = hasMoney ? `${sec(gameHead[0], gameHead[1])}${money}${hasBots ? bots : ''}${reset}` : '';
 
+  // APP section: applies everywhere, whichever game is open.
+  const inGame = ['poker', 'blackjack'].includes(screen);   // that game's settings first; on the menu, app settings first
+  const on = Sfx.enabled();
+  const app = `${sec('App', 'All games')}
+      <section class="cs-card cs-row">
+        <div><b>Sound effects</b><small>${on ? 'On' : 'Off'}</small></div>
+        <button type="button" class="cs-switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-sound aria-label="Sound effects"><i></i></button>
+      </section>
+      <section class="cs-card">
+        <label class="cs-field"><span>Your name · used when playing online</span>
+          <div class="cs-group cs-name-in"><input id="player-name" maxlength="16" autocomplete="nickname" value="${esc(getName())}" placeholder="e.g. Sam"><button type="button" class="cs-go" data-savename>Save</button></div></label>
+        ${nameMsg ? `<small class="cs-note">${esc(nameMsg)}</small>` : ''}
+      </section>
       <section class="cs-card cs-update">
         <div><b>${updateAvailable ? 'New version available' : 'App version'}</b>
           <small>${updateAvailable ? 'Tap Update to get the latest version.' : updateMsg || `Version ${esc(shortVer(runningVer))}`}</small></div>
         <button type="button" class="cs-upd-btn${updateAvailable ? ' primary' : ''}" data-update ${updateBusy ? 'disabled' : ''}>${updateBusy ? 'Checking…' : updateAvailable ? 'Update' : 'Check'}</button>
-      </section>
+      </section>`;
 
-      <section class="cs-card cs-danger">
-        <div><b>Reset everything</b><small>Balance and computer players back to defaults</small></div>
-        <button type="button" class="cs-reset" data-reset>Reset</button>
-      </section>
+  return `<div class="cashier">
+    <header class="cs-head">
+      <div><small>${inGame ? gameHead[0] : screen === 'menu' ? 'Card Room' : title.textContent}</small><h2>Settings</h2></div>
+      <button type="button" class="cs-close" data-close aria-label="Close">✕</button>
+    </header>
+    <div class="cs-body">
+      ${inGame ? game + app : app + game}
     </div>
     <footer class="cs-foot"><button type="button" class="b b-raise big" data-close>Done</button></footer>
   </div>`;
 }
-function openSettings() { dlg.innerHTML = settingsHTML(); if (!dlg.open) dlg.showModal(); }
+// Player name lives where multiplayer reads it (test mode keeps it per tab, like mp.js does).
+const nameStore = () => (typeof Net !== 'undefined' && Net.local) ? sessionStorage : localStorage;
+const getName = () => (nameStore().getItem('cardroom.name') || '').trim();
+let nameMsg = '';
+function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) dlg.showModal(); }
 const num = id => Math.max(0, Math.round(+document.getElementById(id).value || 0));
 dlg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -160,6 +185,12 @@ dlg.addEventListener('click', e => {
   else if ('allbots' in d) { if (document.getElementById('all-bots').value !== '') { const n = num('all-bots'); Store.activeBots().forEach((_, i) => Store.setBotStack(i, n)); } }
   else if ('buyin' in d) { Store.s.botBuyIn = Math.max(10, num('buyin')); Store.changed(); }
   else if ('update' in d) { onUpdateClick(); return; }
+  else if ('sound' in d) { Sfx.toggle(); paintSound(); }
+  else if ('savename' in d) {
+    const v = document.getElementById('player-name').value.trim().slice(0, 16);
+    if (!v) nameMsg = 'Enter a name first.';
+    else { nameStore().setItem('cardroom.name', v); nameMsg = 'Saved ✓ — it applies the next time you join or create a room.'; }
+  }
   else if ('reset' in d) { UI.ask('Reset your money and all computer players to defaults?', 'Reset', true).then(ok => { if (ok) { Store.reset(); if (dlg.open) dlg.innerHTML = settingsHTML(); } }); return; }
   else return;
   if (dlg.open) { const y = dlg.querySelector('.cs-body')?.scrollTop || 0; dlg.innerHTML = settingsHTML(); dlg.querySelector('.cs-body').scrollTop = y; if (bump) dlg.querySelector('#cs-bal').classList.add('bump'); bump = false; }
