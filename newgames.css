@@ -207,3 +207,14 @@
 
 .ctag { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--gc, #aab); }
 .ctag .gd { width: 9px; height: 9px; border-radius: 3px; background: var(--gc, #8893b8); }
+
+/* Keep Jack roles legible without overlapping neighboring cards. */
+.sq-hand { flex-wrap:wrap;gap:12px 5px;padding-bottom:5px;align-items:flex-start; }
+.sq-hc { flex:0 0 auto;min-width:44px;min-height:44px;display:grid;justify-items:center;gap:3px; }
+.sq-tag { position:static;transform:none;display:flex;flex-direction:column;align-items:center;gap:0;padding:2px 4px;letter-spacing:0;line-height:1.2;min-width:38px;border-radius:5px; }
+.sq-tag.wild { background:#245d3b;color:#fff; }
+.sq-tag.rem { background:#932f32;color:#fff; }
+.sq-c.tgt { background:linear-gradient(160deg,#e5ffde,#a0df9d);box-shadow:inset 0 0 0 2px #258647,0 0 6px #41cb6b80;animation:none; }
+.sq-c.rm .sq-chip { animation:none; }
+#view .sq-board-wrap { max-width:100%;min-width:0; }
+@media(orientation:landscape) and (min-aspect-ratio:4/3) { #view .seq { grid-template-columns:minmax(0,1fr) minmax(180px,42%); } #view .sq-board-wrap { width:min(100%,max(120px,calc(var(--app-h,100dvh) - var(--chrome,76px) - 30px)));justify-self:center; } }
