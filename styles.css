@@ -692,6 +692,7 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .cat-svg .tile.hot .top { stroke: #fff3b0; stroke-width: 1.2; }
 .cat-svg .tile.target { cursor: pointer; } .cat-svg .tile.target .top { stroke: #ffe58a; stroke-width: 1.2; animation: tglow 1s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
 @keyframes tglow { to { stroke-width: .3; } }
+.cat-svg .tile.target .bev { stroke: #ffe58a; stroke-width: 1; animation: tglow2 1s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
 /* number tokens and harbours: thick ivory discs lying on the board */
 .cat-svg .tok-edge { fill: #9c7d45; }
 .cat-svg .tok-top { fill: url(#g-tok); stroke: #c9a96a; stroke-width: .3; }
