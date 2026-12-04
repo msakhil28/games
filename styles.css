@@ -883,3 +883,7 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .cs-upd-btn { flex: none; height: 42px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(242, 201, 92, .5); background: rgba(242, 201, 92, .1); color: var(--gold); font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
 .cs-upd-btn.primary { background: linear-gradient(180deg, #ffe08a, #c88c17); color: #1a1405; border-color: transparent; }
 .cs-upd-btn:disabled { opacity: .6; }
+
+/* token standing on a ★ / start square: show the star on the piece itself (it would otherwise cover the square) */
+.token.on-safe::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: min(2.7vw, 14px); line-height: 1; text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 1px rgba(0, 0, 0, .6); pointer-events: none; }
+.token.on-safe.small::after { font-size: min(1.9vw, 10px); }
