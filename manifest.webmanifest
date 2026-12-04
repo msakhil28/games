@@ -1,13 +1,13 @@
 {
-  "name": "Card Room – Poker & Blackjack",
+  "name": "Card Room — Classic Games",
   "short_name": "Card Room",
-  "description": "Texas Hold'em poker against computer players, and Blackjack. Works offline.",
+  "description": "Nine classic card and board games. Play solo offline or online with friends.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0908",
-  "theme_color": "#0a0908",
+  "background_color": "#11151e",
+  "theme_color": "#11151e",
   "icons": [
     {
       "src": "icons/icon-192.png",
