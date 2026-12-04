@@ -381,3 +381,47 @@ body:has(#view.menu) .bar h1 { font-size:20px; font-weight:750; letter-spacing:-
 @media(min-width:900px) and (orientation:landscape) {
  #view.mp .lobby { grid-template-columns:minmax(250px,32%) minmax(0,1fr); }
 }
+
+/* Game-room chrome: keep game objects and board hit targets unchanged. */
+#view:not(.menu) { padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right)); padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+#view :is(.dock,.tam-caller,.tam-over,.rum-hand,.rum-result,.car-team,.sq-dock,.blog,.ludo-setup .opts,.code-box) {
+ background:linear-gradient(155deg,#ffffff12,#ffffff04),#1b2335; border:1px solid #ffffff24; border-radius:22px; box-shadow:inset 0 1px 0 #ffffff24,0 6px 18px #0002;
+ backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+#view :is(.dock,.sq-dock,.rum-hand,.tam-over) { padding:12px; }
+#view :is(.plate,.sq-p,.car-team) { font-variant-numeric:tabular-nums; }
+#view .plate { background:#263149; border-color:#ffffff30; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#view :is(.tam-over,.rum-result,.ludo-results) h3 { font:750 22px/1.2 var(--sans); letter-spacing:-.025em; }
+#view .seg { padding:5px; border-radius:20px; background:#101828; }
+#view .seg button { min-width:0; border-radius:15px; font-family:var(--sans); letter-spacing:0; }
+#view .seg button.on { color:#102341; background:linear-gradient(#f8fbff,#c8dcfa); box-shadow:inset 0 1px 0 #fff,0 3px 9px #0003; }
+#view .opts label { background:#ffffff09; border-radius:16px; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; min-height:44px; }
+#view .stepper button,.cs-step button { background:var(--sp-control),#303a4d; border:1px solid #ffffff30; color:#f5f7ff; box-shadow:var(--sp-ring); }
+#view .mp-home .hero { padding:24px; border-radius:28px; background:radial-gradient(ellipse at 50% 0,#526891,#202b45 80%); filter:none; }
+#view .mp-home .field { min-width:0; }
+#view .lobby > div { background:#202a3b; border-color:#ffffff24; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:inset 0 1px 0 #ffffff20,0 5px 18px #0002; }
+#view .lobby h3 { font-size:14px; letter-spacing:.01em; text-transform:none; }
+#view .lobby .members li { background:#ffffff08; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#view .code-box .code { letter-spacing:.14em; font-variant-numeric:tabular-nums; }
+#view .mp-center { padding-top:clamp(20px,10vh,100px); }
+#view .b:disabled,#view .btn:disabled { opacity:.48; filter:none; }
+@media(min-width:700px) {
+ #view:not(.menu) { padding-inline:calc(var(--sp-edge) + max(env(safe-area-inset-left),env(safe-area-inset-right))); }
+ #view .mp-home { width:min(100%,850px); margin-inline:auto; }
+ #view .mp-game > #g-actions,#view .mp-game > #g-emotes { zoom:1; }
+ #view :is(.tam,.rum) { gap:16px; }
+ #view .tam-tickets { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }
+ #view .tam-board i { padding-block:clamp(5px,1vh,12px); font-size:clamp(12px,1.5vw,18px); }
+ #view .rum-table { padding:20px; }
+ #view .car-foot { width:100%; max-width:none; }
+}
+@media(min-width:760px) and (min-aspect-ratio:1/1) {
+ #view .car-root { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,35%); gap:14px 24px; align-items:start; }
+ #view .car-root .car-board { grid-column:1; grid-row:1 / 4; width:min(100%,max(220px,calc(var(--app-h,100dvh) - 130px))); justify-self:center; }
+ #view .car-root :is(.car-info,.car-ctl) { grid-column:2; min-width:0; }
+ #view .mp-home { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:14px 24px; }
+ #view .mp-home .hero { grid-row:span 2; align-self:stretch; display:grid; grid-auto-flow:column; place-content:center; }
+ #view .mp-home > .hint { align-self:center; }
+ #view .mp-home > :is(.field,.or,.row,.error) { min-width:0; }
+}
+@media(prefers-reduced-transparency:reduce) { #view :is(.plate,.lobby > div,.members li,.dock) { backdrop-filter:none; -webkit-backdrop-filter:none; } }
