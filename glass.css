@@ -436,3 +436,16 @@ html:has(#view.menu) { background:#11151e; }
 .arcade-shelf-row a:active { transform:scale(.97); }
 @media(prefers-reduced-motion:reduce) { .arcade-favorite:active,.arcade-shelf-row a:active { transform:none; } }
 @media(max-width:359px) { #view.menu { --sp-edge:12px; } #view.menu .hero { padding:16px; } #view.menu .tiles { gap:10px; } #view.menu .tile .txt { padding:10px; } .arcade-dock span { font-size:10px; } }
+
+/* Body already reserves safe areas: avoid double-counting them inside the scrolling view. */
+#view.menu,body:has(#view.menu) .bar { padding-inline:var(--sp-edge); }
+#view:not(.menu) { padding-inline:var(--sp-edge); padding-bottom:12px; min-height:0; }
+#view.menu { padding-bottom:100px; }
+.arcade-resume { display:grid; grid-template-columns:1fr auto; gap:5px 12px; padding:16px 18px; border-radius:22px; background:linear-gradient(125deg,#344b74,#202e47); color:#fff; text-decoration:none; border:1px solid #ffffff40; box-shadow:inset 0 1px 0 #ffffff35; }
+.arcade-resume small { grid-column:1/-1; font-size:10px; letter-spacing:.1em; color:#d0def7; font-weight:700; }
+.arcade-resume strong { font-size:19px; }
+.arcade-resume span { align-self:center; font-size:13px; font-weight:600; color:#d0def7; }
+.arcade-search { width:100%; min-width:0; min-height:46px; border-radius:16px; border:1px solid #8599b950; background:var(--arc-surface); color:var(--arc-ink); padding:10px 15px; }
+.arcade-search::placeholder { color:var(--arc-muted); }
+.arcade-search-status { margin:0; color:var(--arc-muted); font-size:13px; }
+@media(min-width:760px) and (min-aspect-ratio:1/1) { #view.menu { grid-template-rows:auto auto auto auto 1fr auto; grid-template-areas:"hero shelves" "hero heading" "hero search" "hero tiles" "hint tiles" ". status"; } .arcade-search { grid-area:search; } .arcade-search-status { grid-area:status; } }
