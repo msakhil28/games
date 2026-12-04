@@ -133,6 +133,12 @@ function settingsHTML() {
         <label class="cs-field"><span>Re-buy when broke</span>${group('buyin', s.botBuyIn, '1000', 'Save', 'data-buyin')}</label>
       </section>
 
+      <section class="cs-card cs-update">
+        <div><b>${updateAvailable ? 'New version available' : 'App version'}</b>
+          <small>${updateAvailable ? 'Tap Update to get the latest version.' : updateMsg || `Version ${esc(shortVer(runningVer))}`}</small></div>
+        <button type="button" class="cs-upd-btn${updateAvailable ? ' primary' : ''}" data-update ${updateBusy ? 'disabled' : ''}>${updateBusy ? 'Checking…' : updateAvailable ? 'Update' : 'Check'}</button>
+      </section>
+
       <section class="cs-card cs-danger">
         <div><b>Reset everything</b><small>Balance and computer players back to defaults</small></div>
         <button type="button" class="cs-reset" data-reset>Reset</button>
@@ -153,6 +159,7 @@ dlg.addEventListener('click', e => {
   else if ('botcount' in d) Store.setBotCount(Store.s.botCount + +d.botcount);
   else if ('allbots' in d) { if (document.getElementById('all-bots').value !== '') { const n = num('all-bots'); Store.activeBots().forEach((_, i) => Store.setBotStack(i, n)); } }
   else if ('buyin' in d) { Store.s.botBuyIn = Math.max(10, num('buyin')); Store.changed(); }
+  else if ('update' in d) { onUpdateClick(); return; }
   else if ('reset' in d) { UI.ask('Reset your money and all computer players to defaults?', 'Reset', true).then(ok => { if (ok) { Store.reset(); if (dlg.open) dlg.innerHTML = settingsHTML(); } }); return; }
   else return;
   if (dlg.open) { const y = dlg.querySelector('.cs-body')?.scrollTop || 0; dlg.innerHTML = settingsHTML(); dlg.querySelector('.cs-body').scrollTop = y; if (bump) dlg.querySelector('#cs-bal').classList.add('bump'); bump = false; }
@@ -185,6 +192,53 @@ function paintSound() {
 soundBtn.onclick = () => { Sfx.toggle(); paintSound(); };
 paintSound();
 
+/* ---------- app updates ---------- */
+// The deploy stamps sw.js with a fresh VERSION. Compare what this page loaded with what the server has now;
+// installed (home-screen) apps can stay open for days, so we re-check on focus and every 15 minutes.
+let runningVer = '', updateAvailable = false, updateBusy = false, updateMsg = '';
+const esc = UI.esc;
+const shortVer = v => (v || '').replace(/^cardroom-/, '') || 'dev';
+async function fetchVer() {
+  try {
+    const r = await fetch('sw.js?v=' + Date.now(), { cache: 'no-store' });
+    const m = r.ok && /const VERSION = '([^']*)'/.exec(await r.text());
+    return m ? m[1] : '';
+  } catch { return ''; }   // offline: say nothing
+}
+function paintUpdate() {
+  $('#gear').classList.toggle('has-update', updateAvailable);
+  $('#gear').setAttribute('aria-label', updateAvailable ? 'Settings — update available' : 'Settings');
+  if (dlg.open) { const y = dlg.querySelector('.cs-body')?.scrollTop || 0; dlg.innerHTML = settingsHTML(); const b = dlg.querySelector('.cs-body'); if (b) b.scrollTop = y; }
+}
+async function checkUpdate() {
+  const v = await fetchVer();
+  if (!v) return false;
+  if (!runningVer) runningVer = v;
+  if (v !== runningVer && !updateAvailable) { updateAvailable = true; paintUpdate(); }
+  return true;
+}
+async function onUpdateClick() {
+  if (updateBusy) return;
+  if (!updateAvailable) {
+    updateBusy = true; updateMsg = ''; paintUpdate();
+    const ok = await checkUpdate();
+    updateBusy = false;
+    if (!updateAvailable) updateMsg = ok ? 'You’re on the latest version ✓' : 'Couldn’t check — are you online?';
+    return paintUpdate();
+  }
+  if (MP.inRoom() && !await UI.ask('Updating reloads the app, so you’ll leave your current room. Update now?', 'Update')) return;
+  updateBusy = true; paintUpdate();
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update().catch(() => {});
+    for (const k of await caches.keys()) await caches.delete(k);   // drop the offline copy so nothing stale is served
+  } catch {}
+  location.reload();
+}
+fetchVer().then(v => { runningVer = v; checkUpdate(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setInterval(checkUpdate, 15 * 60 * 1000);
+
 /* ---------- misc ---------- */
 Store.onBank(() => { $('#bank').textContent = Store.s.bank.toLocaleString('en-US'); });
 $('#bank').textContent = Store.s.bank.toLocaleString('en-US');
@@ -214,7 +268,8 @@ if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded || MP.inRoom()) return;
+    if (!hadController || reloaded) return;
+    if (MP.inRoom()) { updateAvailable = true; paintUpdate(); return; }   // don't kick people out mid-game; the red dot lets them update later
     reloaded = true;
     location.reload();
   });
