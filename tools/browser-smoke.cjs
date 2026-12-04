@@ -25,7 +25,10 @@ const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','c
  await page.goto(url);await page.locator('.arcade-dock').waitFor();
  const dock=await page.locator('.arcade-dock').evaluate(el=>Array.from(el.children).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
  assert.equal(dock.length,4);
- assert.ok(dock.every(r=>Math.abs(r.y-dock[0].y)<3 && r.w>40),'dock wraps or clips');
+ const vertical=width>=760 && width>height;
+ assert.ok(dock.every(r=>r.w>=40 && r.h>=40 && (vertical?Math.abs(r.x-dock[0].x)<3:Math.abs(r.y-dock[0].y)<3)),'dock wraps or clips');
+ const portraits=await page.evaluate(()=>['♠','♥','♣','♦'].map(s=>{const d=document.createElement('div');d.innerHTML=UI.card({r:11,s},null,'md');return d.querySelectorAll('.court-art circle').length;}));
+ assert.deepEqual(portraits,[1,1,2,2]);
  await page.locator('#open-settings').click();await page.locator('#settings[open]').waitFor();
  await page.locator('#settings').evaluate(d=>d.close());
  await page.locator('.arcade-search').fill('Ludo');
