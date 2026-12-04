@@ -592,3 +592,8 @@ body:has(#view.menu) #settings :is(.cs-close,.cs-quick button,.cs-go:not(.primar
  #view.menu .arcade-dock > :is(button,a) { flex:0 0 auto;width:58px;height:58px;min-height:58px;align-self:center; }
 }
 @media(max-width:359px) { #view.menu .tiles {grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+/* Traditional deck images fill existing card footprints without changing game layout. */
+.pc.traditional { overflow:hidden; padding:0; background:#fff; }
+.pc.traditional .traditional-card { display:block; width:100%; height:100%; object-fit:fill; position:absolute; inset:0; pointer-events:none; user-select:none; }
+.pc.back.traditional::before { content:none; }
