@@ -1,19 +1,16 @@
-# Card Room — Arcade + Spatial Glass
+# Card Room — Neutral Spatial Glass / OLED
 
-## Direction
-Artwork-led Apple Arcade-inspired editorial layout with visionOS-inspired floating controls. Original assets only; no Apple branding. Keep the Card Room name and all nine games.
+## Approved direction
+visionOS-inspired neutral smoky glass on a pure OLED black canvas. No blue gradients or neon glow. White and silver edge highlights, restrained depth, readable typography. Game pieces retain their functional colors. This supersedes the earlier Arcade blue palette.
 
-## Materials and tokens
-System font; 24–48px editorial titles, 16px game titles, 12–14px supporting text. Canvas light #eef1f7 / dark #11151e; surface #fff / #202735; ink #172033 / #f7f8fc; secondary #505d71 / #b6bece. Cards 22px, hero 30px, dock 30px. Glass reserved for controls and sheets; opaque artwork and game boards. Use one static backdrop blur layer where practical, with opaque fallback.
+## Materials
+Canvas #000; surface #181818; control #272727; text #f6f6f6; secondary #b5b5b5; edge white at 16% opacity. Primary actions silver with dark text. Red/green reserved for meaningful game actions. Use shared CSS tokens, subtle rim lighting and minimal backdrop blur. Dark-first appearance in this iteration; system light theme requires a separate approved design.
 
-## Layout
-Two-column game library on phones, three from 700px, four from 1000px. Keep friends and active-room entry prominent. Dock offers home, library, friends and settings; hide during play. Respect safe-area insets, rotation, standalone PWA and keyboard input. Touch controls at least 44px. System light/dark for shell; extend to game chrome only after contrast review. Reduced motion and reduced transparency honored.
+## Layout and navigation
+Featured/last opened game with Play Now, actual recently played and favorites, compact game library and search. Three columns on normal phones, two on very narrow phones, adaptive columns and split layout on wide screens. One four-track floating navigation capsule; vector icons, nonwrapping labels, minimum 44px touch targets. Avoid duplicate safe-area padding. Preserve accessible focus, reduced motion and reduced transparency.
 
-## Preservation
-Do not alter game rules, multiplayer protocol, voice, local storage keys or saved progress. Keep route hashes and existing settings handlers. Reuse existing bundled assets and cache list. Do not deploy branch to production.
+## Gameplay and PWA
+Apply neutral shared controls, settings, player panels, multiplayer and charcoal poker felt. Keep original game artwork and functional colors on boards. Preserve route hashes, game logic, localStorage keys, offline precache and multiplayer/voice behavior. No invented players, balances or sample data in production. Existing app icon remains until explicitly redesigned.
 
-## Review gates
-Phase 1: editorial home and dock. Phase 2: original game artwork, recent games, favorites, and settings polish. Phase 3: each game and multiplayer screens, adaptive layouts, PWA metadata and icon review. Test all routes, offline cold start, existing saves, room reconnection, voice opt-in, keyboard navigation, light/dark, reduced motion/transparency, iOS standalone portrait/landscape and tablet. No main merge before approval.
-
-## Responsive polish
-Use equal inline safe-area gutters, 16–32px. On wide screens use the available width and an editorial split layout; keep boards square and use adjacent flexible control panels. Do not use zoom as the primary responsive strategy. Dock selection tracks home/library scroll and settings modal. Use vector icons, semantic glossy control materials, visible keyboard focus, and accessible contrast. Verify on narrow phones, unfolded/foldable viewport sizes, iPad portrait/landscape and desktop; test rotation and all nine games before claiming full validation.
+## Validation
+Run source and cache checks and verify all routes, favorites, search, settings, rotation, offline recovery, multiplayer reconnect and voice. Inspect narrow phones, unfolded screens, iPad portrait/landscape and desktop before declaring visual completion. Do not treat mockups as runtime screenshots. No main merge until approved.
