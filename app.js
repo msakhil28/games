@@ -327,16 +327,74 @@ if ('serviceWorker' in navigator) {
 route();
 
 /* ---------- How to play ---------- */
+const li = arr => `<ul class="how">${arr.map(t => `<li>${t}</li>`).join('')}</ul>`;
+const hands5 = (cs) => `<span class="hand5">${cs.map(([r, s]) => UI.card({ r, s }, null, 'sm')).join('')}</span>`;
+const pokerRanks = () => [
+  ['Royal flush', 'A–K–Q–J–10, all the same suit', [[14, '♠'], [13, '♠'], [12, '♠'], [11, '♠'], [10, '♠']]],
+  ['Straight flush', 'Five in a row, all the same suit', [[9, '♥'], [8, '♥'], [7, '♥'], [6, '♥'], [5, '♥']]],
+  ['Four of a kind', 'Four cards of the same rank', [[13, '♠'], [13, '♥'], [13, '♦'], [13, '♣'], [2, '♠']]],
+  ['Full house', 'Three of a kind + a pair', [[12, '♠'], [12, '♥'], [12, '♦'], [7, '♣'], [7, '♠']]],
+  ['Flush', 'Any five cards of one suit', [[14, '♦'], [10, '♦'], [8, '♦'], [5, '♦'], [3, '♦']]],
+  ['Straight', 'Five in a row, mixed suits (A can be high or low)', [[10, '♣'], [9, '♥'], [8, '♠'], [7, '♦'], [6, '♣']]],
+  ['Three of a kind', 'Three cards of the same rank', [[9, '♠'], [9, '♥'], [9, '♦'], [13, '♣'], [4, '♠']]],
+  ['Two pair', 'Two different pairs', [[11, '♠'], [11, '♥'], [5, '♦'], [5, '♣'], [14, '♠']]],
+  ['Pair', 'Two cards of the same rank', [[10, '♠'], [10, '♦'], [14, '♥'], [8, '♣'], [3, '♠']]],
+  ['High card', 'None of the above — highest card plays', [[14, '♠'], [11, '♥'], [8, '♦'], [6, '♣'], [3, '♠']]]
+].map(([n, d, c], i) => `<div class="rk"><b class="n">${i + 1}</b><div class="t"><b>${n}</b><small>${d}</small></div>${hands5(c)}</div>`).join('');
 const RULES = {
-  poker: ['Texas Hold’em', 'Everyone gets 2 private cards; 5 shared cards come out in three rounds (flop, turn, river). Bet, call, raise or fold each round. Best 5-card hand from your 7 wins the pot — or be the last player who hasn’t folded.'],
-  blackjack: ['Blackjack', 'Get closer to 21 than the dealer without going over. Hit to take a card, Stand to stop, Double to double your bet for one more card. Blackjack pays 3 to 2; the dealer stands on 17.'],
-  ludo: ['Ludo', 'Roll a 6 to bring a token out. Move tokens round the board by the dice; landing on an opponent captures them (unless on a safe star). A 6 gives another roll. First to bring all four tokens home wins.'],
-  business: ['Business', 'Roll, move, and buy the cities you land on. Owning a whole colour group lets you build houses and charge more rent. Pay rent to owners, collect salary passing Start, and trade with others. Last player solvent — or richest when rounds end — wins.'],
-  catan: ['Settlers', 'Build settlements, cities and roads on the island. Each roll pays out resources to nearby buildings. Trade with players, harbours and the bank. First to 10 victory points wins; Longest Road and Largest Army are worth 2 each.'],
-  tambola: ['Tambola', 'Numbers 1–90 are called one by one. Tap a number on your ticket when it’s called. Claim a prize (Early Five, Lines, Full House…) as soon as you complete it — a wrong claim is rejected.'],
-  rummy: ['Rummy', 'Make valid sets (same rank) and runs (same suit in order); you need at least one pure run (no joker). Draw one card, discard one, and declare when all cards are grouped. Others score points for ungrouped cards — lowest total wins.'],
-  carrom: ['Carrom', 'Flick the striker to pocket your colour. Pocket the queen then cover it with one of your own. Pocket your colour again on the same turn to keep your go. Clear your coins first to win.'],
-  sequence: ['Sequence', 'Play a card from your hand and put a chip on a matching space. Make a line of five chips (across, down or diagonal; corners count as free) to score a sequence. Two-eyed jacks are wild; one-eyed jacks remove an opponent’s chip. First side to the target sequences wins.']
+  poker: ['Texas Hold’em', () => `${li([
+    'You get <b>2 private cards</b>. Five shared cards are dealt in stages: <b>flop</b> (3), <b>turn</b> (1), <b>river</b> (1).',
+    'Each round you can <b>fold</b>, <b>check</b>/<b>call</b> or <b>bet/raise</b>. All-in puts every chip in.',
+    'Your hand is the <b>best 5 cards out of your 2 + the 5 shared</b>. Best hand at showdown — or the last player left — wins the pot.',
+    'Ties split the pot. Suits never break ties.'])}
+    <h4>Hand ranking — best to worst</h4><div class="ranks">${pokerRanks()}</div>`],
+  blackjack: ['Blackjack', () => li([
+    'Beat the dealer by getting closer to <b>21</b> without going over (bust).',
+    'Cards: 2–10 face value · J, Q, K = 10 · Ace = 1 or 11.',
+    '<b>Hit</b> takes a card, <b>Stand</b> stops, <b>Double</b> doubles your bet for exactly one more card.',
+    'A two-card 21 is <b>Blackjack</b> and pays <b>3 to 2</b>. A win pays 1 to 1; a tie returns your bet.',
+    'The dealer must draw to 16 and stands on 17.'])],
+  ludo: ['Ludo', () => li([
+    'Roll a <b>6</b> to bring a token out of your yard onto the start square.',
+    'Move a token by the number rolled. A <b>6</b> gives you another roll.',
+    'Landing on an opponent’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe star</b> square.',
+    'You need the exact number to reach the home triangle.',
+    'First player to bring <b>all four tokens home</b> wins.'])],
+  business: ['Business', () => li([
+    'Roll the dice and move. Land on an unowned city or utility to <b>buy it</b>; otherwise it can’t be bought by others.',
+    'When you land on someone’s property you pay <b>rent</b>. Own every city of a colour to charge more and <b>build houses</b> (4 houses = a hotel).',
+    'Passing <b>Start</b> pays your salary. <b>Chance</b> and <b>Community Chest</b> cards can pay or cost you money. Tax squares and the Club cost money.',
+    '<b>Jail</b>: you pay a fine and miss a turn. Three doubles in a row sends you to jail.',
+    'You can <b>mortgage</b> property for cash and <b>trade</b> properties and money with other players.',
+    'If you can’t pay, you’re bankrupt. Last player standing — or the richest when the rounds end — wins.'])],
+  catan: ['Settlers', () => li([
+    'Place settlements and roads on the island. Each hex has a number; when that number is rolled, adjacent buildings collect that resource.',
+    'Spend resources to build <b>roads, settlements (1 point), cities (2 points)</b> or buy development cards.',
+    'Trade with other players, with the bank (4:1) or through harbours (3:1 / 2:1).',
+    'A <b>7</b> moves the robber and makes players with more than 7 cards discard half.',
+    '<b>Longest Road</b> and <b>Largest Army</b> are worth 2 points each. First to <b>10 victory points</b> wins.'])],
+  tambola: ['Tambola', () => li([
+    'Each player has a ticket of 15 numbers (from 1–90). Numbers are called one at a time.',
+    'Tap a number on your ticket when it is called.',
+    'Claim a prize as soon as you complete it: <b>Early Five</b>, <b>Top/Middle/Bottom line</b>, <b>Corners</b>, <b>Full House</b>.',
+    'A wrong claim is rejected, so check before you tap. Each prize is won once — first valid claim wins.'])],
+  rummy: ['Rummy', () => li([
+    'Each player gets 13 cards. On your turn <b>draw</b> one card (stock or discard pile), then <b>discard</b> one.',
+    'Group cards into <b>sets</b> (same rank, different suits) and <b>runs</b> (same suit, in order). Jokers and the wild-joker rank can fill gaps.',
+    'You need at least <b>one pure run</b> (no joker) and one more run before a hand is valid.',
+    'Declare when every card is grouped. Opponents score points for ungrouped cards (face cards and Aces = 10). <b>Lowest total wins.</b>'])],
+  carrom: ['Carrom', () => li([
+    'Place the striker on your baseline, aim, and flick to pocket your coins (white or black).',
+    'Pocket one of your coins to <b>keep your turn</b>. Pocketing an opponent’s coin gives it to them.',
+    'The <b>queen</b> must be pocketed and then <b>covered</b> by pocketing one of your own coins on the same turn.',
+    'Pocketing the striker is a foul — you return a coin.',
+    'First to clear all their coins (after covering the queen) wins the board.'])],
+  sequence: ['Sequence', () => li([
+    'Play a card from your hand and put your chip on a matching space on the board. Draw a new card.',
+    'Make <b>five chips in a row</b> (across, down or diagonal) for a <b>sequence</b>. The four corners count as free chips for everyone.',
+    '<b>Two-eyed Jacks</b> are wild — place a chip anywhere empty. <b>One-eyed Jacks</b> remove an opponent’s chip (not one in a finished sequence).',
+    'If both spaces for a card are taken it’s a <b>dead card</b> — swap it once per turn.',
+    'Teams play opposite each other. First side to the target number of sequences wins.'])]
 };
 const helpDlg = document.createElement('dialog');
 helpDlg.id = 'help-dlg'; helpDlg.setAttribute('closedby', 'any'); helpDlg.setAttribute('aria-label', 'How to play');
@@ -344,8 +402,8 @@ document.body.appendChild(helpDlg);
 helpDlg.addEventListener('click', e => { if (e.target.closest('[data-close]')) helpDlg.close(); });
 $('#help').onclick = () => {
   const k = screen === 'mp' ? (MP.gameKind && MP.gameKind()) : screen, r = RULES[k];
-  helpDlg.innerHTML = `<div class="set"><h2>How to play</h2>${r ? `<h3>${esc(r[0])}</h3><p class="how">${esc(r[1])}</p>`
-    : `<p class="how">Create or join a room, then the host picks a game. Tap ? again in the room to see its rules.</p>`}
+  helpDlg.innerHTML = `<div class="set help"><h2>How to play</h2>${r ? `<h3>${esc(r[0])}</h3>${r[1]()}`
+    : `<p class="how-p">Create or join a room, then the host picks a game. Tap ⓘ again to see its rules.</p>`}
     <div class="row end"><button type="button" class="btn primary" data-close>Got it</button></div></div>`;
   helpDlg.showModal();
 };
