@@ -177,7 +177,7 @@ const MP = (() => {
       const kind = view?.game?.kind;
       if (el && view?.phase !== 'lobby' && kind !== 'poker' && kind !== 'blackjack') {
         const pop = document.createElement('div');
-        pop.className = 'emote-pop';
+        pop.className = 'emote-pop' + (NUDGE_EMOTES.includes(e.e) ? ' nudge' : '');
         pop.innerHTML = `<span class="ep-e">${esc(e.e)}</span><span class="ep-n">${esc(member(e.from)?.name || '')}</span>`;
         document.body.appendChild(pop);
         setTimeout(() => pop.remove(), 2600);
@@ -237,7 +237,7 @@ const MP = (() => {
     return deadlines[name];
   }
   const secsLeft = d => d ? `<span class="secs" data-until="${d.until}"></span>` : '';
-  const bubble = id => { const e = emotes[id]; return e && e.until > Date.now() ? `<span class="emote-bubble">${e.e}</span>` : ''; };
+  const bubble = id => { const e = emotes[id]; return e && e.until > Date.now() ? `<span class="emote-bubble${UI.nudgeCls(e.e)}">${e.e}</span>` : ''; };
 
   /* ---------- rendering ---------- */
   function patch(sel, html) {

@@ -62,6 +62,8 @@ const UI = (() => {
 
   /* ---------- poker table ---------- */
   // model: { hand, seats:[{id,name,chips,cards,bet,folded,allIn,dealer,turn,status,handName,won,me,bot,offline,emote,timer}], board, pot, msg, sub }
+  // poke / hurry-up / watching / waiting emotes (NUDGE_EMOTES lives in mp-host.js) wobble to get attention
+  const nudgeCls = e => (typeof NUDGE_EMOTES !== 'undefined' && NUDGE_EMOTES.includes(e)) ? ' nudge' : '';
   function pokerTable(m) {
     const meIdx = Math.max(0, m.seats.findIndex(s => s.me));
     const order = m.seats.slice(meIdx).concat(m.seats.slice(0, meIdx));
@@ -77,7 +79,7 @@ const UI = (() => {
       const cards = s.cards.map((c, j) => card(c, `${m.hand}:${s.id}:${j}`, s.me ? 'lg' : 'sm')).join('');
       const tag = s.won ? `<div class="won">+${fmt(s.won)}</div>` : '';
       seatsHTML += `<div class="${cls}" data-vid="${esc(s.id)}" style="left:clamp(48px,${pct(x)},calc(100% - 48px));top:${pct(y)}">
-        ${s.emote ? `<span class="emote-bubble">${s.emote}</span>` : ''}
+        ${s.emote ? `<span class="emote-bubble${nudgeCls(s.emote)}">${s.emote}</span>` : ''}
         <div class="hole">${cards}</div>
         <div class="who">
           <div class="pod">${avatar(s.name, s.name + s.id, s.bot)}${ring(s.timer)}</div>
@@ -89,7 +91,8 @@ const UI = (() => {
         // keep bets off the board: top seats bet just above it, side seats just below it
         const sin = Math.sin(a), cos = Math.cos(a);
         const bx = 50 + (Math.abs(sin) < 0.6 ? 25 : 27) * sq(cos);
-        const by = i === 0 ? 72 : sin < -0.6 ? 50 + 19 * sin : Math.abs(sin) < 0.6 ? 59 + 6 * sin : 50 + 26 * sin;
+        // (side bets sit well below the board and top bets well above it, so a chip never covers a card's number)
+        const by = i === 0 ? 72 : sin < -0.6 ? 50 + 22 * sin : Math.abs(sin) < 0.6 ? 66 + 5 * sin : 50 + 26 * sin;
         betsHTML += `<div class="bet-spot" style="left:${pct(bx)};top:${pct(by)}">${chipStack(s.bet, 'sm')}</div>`;
       }
       if (s.dealer) {
@@ -134,7 +137,7 @@ const UI = (() => {
       }).join('');
       const circleBet = s.hands.length ? s.hands.reduce((t, h) => t + h.bet, 0) : s.bet;
       return `<div class="spot${s.me ? ' me' : ''}${s.turn ? ' turn' : ''}${s.offline ? ' offline' : ''}" data-vid="${esc(s.id)}" style="left:clamp(48px,${pct(x)},calc(100% - 48px));top:${pct(y)}">
-        ${s.emote ? `<span class="emote-bubble">${s.emote}</span>` : ''}
+        ${s.emote ? `<span class="emote-bubble${nudgeCls(s.emote)}">${s.emote}</span>` : ''}
         <div class="hands">${hands}</div>
         <div class="circle">${circleBet ? chipStack(circleBet, 'sm') + `<span class="betamt">${fmt(circleBet)}</span>` : ''}</div>
         <div class="plate">${avatar(s.name, s.id, s.bot)}<b>${esc(s.name)}</b><span>${fmt(s.chips)}</span>${ring(s.timer)}</div>
@@ -239,5 +242,5 @@ const UI = (() => {
     });
   }
 
-  return { ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst };
+  return { nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst };
 })();
