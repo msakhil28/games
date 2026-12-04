@@ -1,0 +1,104 @@
+/* ================= Glass theme — iOS-style frosted surfaces =================
+   Loaded last: restyles surfaces, buttons and sheets; game boards keep their own art. */
+:root {
+  --ios-blue: #0a84ff; --ios-blue2: #5e5ce6;
+  --g-fill: rgba(255, 255, 255, .08); --g-fill2: rgba(255, 255, 255, .14);
+  --g-stroke: rgba(255, 255, 255, .18); --g-hi: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .04);
+  --g-shadow: 0 10px 34px rgba(0, 0, 0, .38);
+  --glass: rgba(22, 28, 26, .55); --line: rgba(255, 255, 255, .14);
+  --serif: -apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  --sans: -apple-system, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+html { background: #070b14; }
+body {
+  background:
+    radial-gradient(60% 40% at 12% 0%, rgba(94, 92, 230, .38), transparent 70%),
+    radial-gradient(55% 40% at 95% 12%, rgba(10, 132, 255, .30), transparent 70%),
+    radial-gradient(70% 50% at 50% 108%, rgba(48, 209, 138, .28), transparent 70%),
+    linear-gradient(180deg, #0b1020, #070b14);
+  background-attachment: fixed;
+}
+/* header: translucent nav bar */
+.bar { background: rgba(20, 26, 40, .5); backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border-bottom: 1px solid var(--g-stroke); }
+.bar h1 { font-weight: 700; letter-spacing: -.01em; font-size: 1.1rem;
+  background: none; color: #fff; -webkit-text-fill-color: #fff; }
+.icon-btn { color: #fff; background: var(--g-fill); border: 1px solid var(--g-stroke); box-shadow: var(--g-hi); }
+.icon-btn:active { background: var(--g-fill2); transform: scale(.94); }
+.bank { background: var(--g-fill); border: 1px solid var(--g-stroke); box-shadow: var(--g-hi); color: #ffd666;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* buttons: flat, pill, soft glass */
+.b, .btn { border-radius: 16px; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 15px;
+  box-shadow: var(--g-hi), 0 4px 14px rgba(0, 0, 0, .25); transition: transform .12s cubic-bezier(.3, 1.4, .5, 1), filter .15s, background .15s; }
+.b:active:not(:disabled), .btn:active:not(:disabled) { transform: scale(.96); box-shadow: var(--g-hi); filter: brightness(1.1); }
+.b-ghost, .btn { background: var(--g-fill); border: 1px solid var(--g-stroke);
+  backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%); }
+.b-raise, .btn.primary { background: linear-gradient(180deg, #3d9bff, var(--ios-blue) 60%, #0066d6); color: #fff; border: 1px solid rgba(255, 255, 255, .3); }
+.b-call { background: linear-gradient(180deg, #4ad991, #22a866); border: 1px solid rgba(255, 255, 255, .28); }
+.b-fold, .btn.danger { background: linear-gradient(180deg, #ff6961, #e0352b); border: 1px solid rgba(255, 255, 255, .28); }
+.btn.has-update::after { border-color: rgba(20, 26, 40, .9); }
+
+/* home tiles, lobby cards, lists: frosted cards */
+.tile, .code-box, .lobby > div, .wins, .members li, .board-list li, .opts label {
+  background: var(--g-fill); border: 1px solid var(--g-stroke); box-shadow: var(--g-hi), var(--g-shadow);
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); }
+.tile { border-radius: 26px; background: linear-gradient(120deg, hsl(var(--acc) / .22), rgba(255, 255, 255, .05) 60%), rgba(255, 255, 255, .05); }
+.tile .txt b { font-family: var(--serif); font-weight: 700; letter-spacing: -.01em; }
+.code-box { border-radius: 26px; }
+.lobby > div { border-radius: 22px; padding: 14px; }
+.members li, .board-list li, .opts label { box-shadow: var(--g-hi); border-radius: 16px; }
+.code { background: none; color: #fff; -webkit-text-fill-color: #fff; font-family: var(--serif); font-weight: 700; letter-spacing: .22em; text-shadow: 0 2px 18px rgba(10, 132, 255, .6); }
+.lobby h3, .set h3 { font-weight: 600; letter-spacing: .06em; }
+.chips-l, .board-list li > b { color: #ffd666; }
+.qr { width: 112px; height: 112px; border-radius: 16px; }   /* smaller so the game picker and Start stay on screen */
+
+/* segmented control */
+.seg { background: rgba(255, 255, 255, .08); border: 1px solid var(--g-stroke); border-radius: 16px; box-shadow: var(--g-hi); }
+.seg button { font-family: var(--sans); font-weight: 600; border-radius: 12px; transition: background .2s, transform .12s; }
+.seg button.on { background: rgba(255, 255, 255, .92); color: #0b1020; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+
+/* sheets & dialogs: iOS modal glass */
+dialog { background: rgba(28, 34, 52, .62); border: 1px solid var(--g-stroke); border-radius: 30px;
+  backdrop-filter: blur(40px) saturate(190%); -webkit-backdrop-filter: blur(40px) saturate(190%);
+  box-shadow: var(--g-hi), 0 30px 90px rgba(0, 0, 0, .6); }
+dialog::backdrop { background: rgba(5, 8, 16, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.set h2 { font-family: var(--serif); font-weight: 700; color: #fff; letter-spacing: -.01em; }
+.set input, .mp input:not([type=checkbox]):not([type=range]), .mp select { background: rgba(255, 255, 255, .09); border: 1px solid var(--g-stroke); border-radius: 14px; }
+.set input:focus, .mp input:focus, .mp select:focus { outline: 2px solid rgba(10, 132, 255, .7); }
+.opts input[type=checkbox], .set input[type=checkbox] { accent-color: var(--ios-blue); }
+
+/* toasts and banners */
+.toast { background: rgba(30, 36, 54, .7); border: 1px solid var(--g-stroke); border-radius: 18px; box-shadow: var(--g-hi), var(--g-shadow);
+  backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%); }
+.banner { background: rgba(255, 69, 58, .3); border: 1px solid rgba(255, 105, 97, .5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.banner.upd { background: rgba(10, 132, 255, .3); border-color: rgba(64, 156, 255, .6); }
+#view { scrollbar-width: none; } #view::-webkit-scrollbar { display: none; }
+.hint { color: rgba(255, 255, 255, .6); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .bar, .tile, .code-box, .lobby > div, dialog, .toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: #1a2036; }
+}
+
+/* ---- home hero, tiles, in-game chrome, cashier ---- */
+.wordmark { font-family: var(--serif); font-style: normal; font-weight: 800; letter-spacing: -.03em;
+  background: linear-gradient(180deg, #fff, #b9c8ff 70%, #8fa4ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(94, 92, 230, .55)); }
+.tagline { letter-spacing: .12em; color: rgba(255, 255, 255, .6); }
+.tiles { gap: 12px; border: 0; }
+.tile { border: 1px solid var(--g-stroke); padding: 14px 16px 14px 12px; }
+.tile:active { transform: scale(.975); }
+.tile .txt small { color: rgba(255, 255, 255, .62); }
+.tile .go { color: rgba(255, 255, 255, .55); }
+.dock, .plate, .tag { background: rgba(24, 30, 46, .55); border: 1px solid var(--g-stroke); box-shadow: var(--g-hi);
+  backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%); }
+.dock { border-radius: 24px; } .plate { border-radius: 16px; } .tag { border-radius: 99px; letter-spacing: .02em; }
+.tag.hand { background: linear-gradient(180deg, #ffe08a, #f2b83a); color: #2b1d00; border: 0; }
+.avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5), 0 6px 14px rgba(0, 0, 0, .5); }
+.avatar span { font-family: var(--sans); font-weight: 700; }
+.cs-card { background: var(--g-fill); border: 1px solid var(--g-stroke); border-radius: 18px; box-shadow: var(--g-hi); }
+.cs-head h2, .cs-balance b, .cs-step b { font-family: var(--serif); color: #fff; }
+.cs-quick button, .cs-close, .cs-reset { border-radius: 12px; background: var(--g-fill); border: 1px solid var(--g-stroke); color: #fff; }
+.cs-go.primary { background: linear-gradient(180deg, #3d9bff, var(--ios-blue)); color: #fff; }
+#settings { border-radius: 30px; }
+@media (max-width: 520px) { #settings { border-radius: 30px 30px 0 0; } }
