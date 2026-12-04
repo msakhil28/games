@@ -425,3 +425,14 @@ body:has(#view.menu) .bar h1 { font-size:20px; font-weight:750; letter-spacing:-
  #view .mp-home > :is(.field,.or,.row,.error) { min-width:0; }
 }
 @media(prefers-reduced-transparency:reduce) { #view :is(.plate,.lobby > div,.members li,.dock) { backdrop-filter:none; -webkit-backdrop-filter:none; } }
+
+/* Final shell accessibility and motion refinement. */
+html:has(#view.menu) { background:#11151e; }
+@media(prefers-color-scheme:light) { html:has(#view.menu) { background:#eef1f7; } }
+#view.menu .arcade-game-card .tile { transition:transform .18s ease,box-shadow .18s ease; }
+@media(hover:hover) and (pointer:fine) { #view.menu .arcade-game-card:hover .tile { box-shadow:0 9px 24px #0003; } }
+.arcade-favorite:active { transform:scale(.93); }
+.arcade-favorite:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.arcade-shelf-row a:active { transform:scale(.97); }
+@media(prefers-reduced-motion:reduce) { .arcade-favorite:active,.arcade-shelf-row a:active { transform:none; } }
+@media(max-width:359px) { #view.menu { --sp-edge:12px; } #view.menu .hero { padding:16px; } #view.menu .tiles { gap:10px; } #view.menu .tile .txt { padding:10px; } .arcade-dock span { font-size:10px; } }
