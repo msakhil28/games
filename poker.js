@@ -142,6 +142,13 @@ const Poker = (() => {
       Store.setBotCount(Store.s.botCount + (b.dataset.a === 'bots+' ? 1 : -1));
       return;
     }
+    if (b.dataset.c === 'rstep' && pending) {
+      const maxTo = h.bet + h.stack, minTo = Math.min(currentBet + minRaise, maxTo);
+      raiseTo = Math.max(minTo, Math.min(maxTo, (raiseTo || minTo) + (+b.dataset.d) * BB));
+      const rs = el.querySelector('#rs');
+      if (rs) { rs.value = raiseTo; el.querySelector('#rv').textContent = Store.fmt(raiseTo); }
+      return;
+    }
     if (b.dataset.q && pending) {
       const maxTo = h.bet + h.stack, minTo = Math.min(currentBet + minRaise, maxTo);
       const v = b.dataset.q === 'max' ? maxTo : Math.round((b.dataset.q === 'half' ? 0.5 : 1) * (pot + (currentBet - h.bet)) + currentBet);

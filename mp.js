@@ -306,6 +306,7 @@ const MP = (() => {
         ${gm === 'poker' || gm === 'blackjack' ? `<label>Starting chips ${opt('startChips', [500, 1000, 2000, 5000, 10000], s.startChips, fmt)}</label>` : ''}
         ${poker ? `
           <label>Blinds ${opt('bb', [10, 20, 50, 100, 200], s.bb, v => `${fmt(v / 2)} / ${fmt(v)}`)}</label>${bots}
+          <label>Pause between hands ${opt('handPause', [5, 8, 12, 20], s.handPause || 8, v => v + ' sec')}</label>
           <label class="check"><input type="checkbox" data-set="blindsUp" ${s.blindsUp ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Tournament mode: blinds double every 10 hands</label>` : ''}
         ${gm === 'blackjack' ? `<label>Minimum bet ${opt('minBet', [5, 10, 25, 50, 100], s.minBet, fmt)}</label>` : ''}
         ${gm === 'ludo' ? `${bots}<label class="check"><input type="checkbox" data-set="ludoKill" ${s.ludoKill === true ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Must capture before entering home</label>` : ''}
@@ -679,6 +680,13 @@ const MP = (() => {
       case 'lobby': closeSheet(); UI.ask('End this game and return everyone to the lobby? Chips are kept.', 'End game').then(ok => { if (ok) send({ t: 'lobby' }); }); return;
       case 'emote': return send({ t: 'emote', e: b.dataset.e });
       case 'pk': return send({ t: 'act', a: { type: b.dataset.a, to: raiseTo } });
+      case 'rstep': {
+        const y = g?.you; if (!y) return;
+        raiseTo = Math.max(y.minTo, Math.min(y.maxTo, (raiseTo || y.minTo) + (+b.dataset.d) * (g.bb || 1)));
+        const rs = el.querySelector('#rs'); if (rs) rs.value = raiseTo;
+        const rv = el.querySelector('#rv'); if (rv) rv.textContent = fmt(raiseTo);
+        return;
+      }
       case 'q': {
         const y = g?.you; if (!y) return;
         const v = b.dataset.q === 'max' ? y.maxTo : Math.round((b.dataset.q === 'half' ? 0.5 : 1) * (y.pot + y.toCall) + y.currentBet);

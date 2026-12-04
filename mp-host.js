@@ -10,7 +10,7 @@ class RoomHost {
     this.me = me;
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
-    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 2, timer: 0, blindsUp: false, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1 };
+    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 2, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1 };
     this.members = [{ id: me.id, name: me.name, chips: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
@@ -105,6 +105,7 @@ class RoomHost {
         if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; }); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
         if (p.bots >= 0) { s.bots = Math.min(6, Math.round(p.bots)); this.syncBots(); }
+        if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
         if (p.timer >= 0) s.timer = Math.round(p.timer);
         if (typeof p.blindsUp === 'boolean') s.blindsUp = p.blindsUp;
         if (p.minBet > 0) s.minBet = Math.round(p.minBet);

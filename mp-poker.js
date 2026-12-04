@@ -40,7 +40,7 @@ class PokerEngine {
       while (g === this.gen) {
         if (this.paused) { this.phase = 'paused'; this.msg = 'Paused by the host.'; this.update(); await this.wait(g, 1000); continue; }
         const played = await this.playHand(g);
-        if (played) { this.nextAt = Date.now() + 6000; this.update(); await this.wait(g, 6000); this.nextAt = null; }
+        if (played) { const ms = (this.room.settings.handPause || 8) * 1000; this.nextAt = Date.now() + ms; this.update(); await this.wait(g, ms); this.nextAt = null; }
         else await this.wait(g, 1500);
       }
     } catch (e) { if (e !== ABORT_MP) { console.error(e); this.msg = 'Something went wrong — the host can go back to the lobby and restart.'; this.update(); } }
