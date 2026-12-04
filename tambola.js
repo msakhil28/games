@@ -202,16 +202,31 @@ const TamView = (() => {
   }
   // read the number out loud (optional)
   let lastSpoken = 0;
-  function announce(st, on) {
-    if (!on || !st.last || st.last === lastSpoken || !('speechSynthesis' in window)) { if (st.last) lastSpoken = st.last; return; }
-    lastSpoken = st.last;
+  let utter = null;   // keep a reference: some browsers drop an utterance that gets garbage-collected mid-speech
+  function say(text) {
+    const ss = window.speechSynthesis; if (!ss) return false;
     try {
-      const n = st.last, say = `${TAM.NICK[n] ? TAM.NICK[n] + '. ' : ''}${n > 9 ? String(n).split('').join(' ') + '. ' : ''}${n}`;
-      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(say); u.rate = 0.9; speechSynthesis.speak(u);
-    } catch {}
+      if (ss.speaking || ss.pending) ss.cancel();
+      ss.resume && ss.resume();
+      const u = utter = new SpeechSynthesisUtterance(text); u.rate = 0.9; u.volume = 1; u.lang = u.lang || 'en-IN';
+      const v = ss.getVoices && ss.getVoices().find(x => /^en(-|_)IN/i.test(x.lang)) || null; if (v) u.voice = v;
+      ss.speak(u); return true;
+    } catch { return false; }
+  }
+  const phrase = n => `${TAM.NICK[n] ? TAM.NICK[n] + '. ' : ''}${n > 9 ? String(n).split('').join(' ') + '. ' : ''}${n}`;
+  function announce(st, on) {
+    if (!on || !st.last || st.last === lastSpoken) { if (st.last) lastSpoken = st.last; return; }
+    lastSpoken = st.last;
+    setTimeout(() => say(phrase(st.last)), 60);   // (cancel() then speak() in the same tick can swallow the utterance in Chrome)
+  }
+  // Called straight from the tap that turns Announce on: browsers only allow speech after a tap, so say something right here.
+  function enable(st) {
+    lastSpoken = st && st.last || 0;
+    if (!('speechSynthesis' in window)) return false;
+    return say(st && st.last ? 'Announcer on. Last number ' + phrase(st.last) : 'Announcer on');
   }
   const reset = () => { lastSpoken = 0; };
-  return { html, announce, reset };
+  return { html, announce, reset, enable, supported: () => 'speechSynthesis' in window };
 })();
 
 /* ======================================================================================= */
@@ -277,7 +292,7 @@ const Tambola = (() => {
     if (b.dataset.tn) { const n = +b.dataset.tn; if (game.st.called.includes(n)) { game.mark(0, n); Sfx.chip(); } return; }
     if (b.dataset.claim) { const r = game.claim(0, b.dataset.claim); if (r === 'late') toastMsg('Too late — that prize is taken.'); return; }
     if (k === 'auto') return game.setAuto(0, !game.st.players[0].auto);
-    if (k === 'voice') { voice = !voice; if (voice) TamView.reset(); draw(); return; }
+    if (k === 'voice') { voice = !voice; if (voice && !TamView.enable(game.st)) { voice = false; toastMsg('Your browser can’t read numbers aloud.'); } draw(); return; }
     if (k === 'pause') { game.st.paused = !game.st.paused; return game.up(); }
     if (k === 'again') return start();
     if (k === 'menu') { const go = () => { game.stop(); save(); game = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); }
