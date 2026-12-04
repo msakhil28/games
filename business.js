@@ -43,7 +43,7 @@ const BIZ = (() => {
   ];
   const GROUPS = ['#8d5524', '#4fb3e0', '#d63384', '#f39c12', '#e74c3c', '#e6b800', '#27ae60', '#2747a8'];
   const GNAME = ['Brown', 'Sky blue', 'Pink', 'Orange', 'Red', 'Yellow', 'Green', 'Blue'];
-  const PCOL = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00'];
+  const PCOL = ['#ff453a', '#0a84ff', '#30d158', '#ffd60a', '#bf5af2', '#ff9f0a'];
   const SALARY = 1500, JAIL_FINE = 500, CLUB = 200, REST = 200;
   const CHANCE = [
     { t: 'Won a lottery prize', a: 2500 }, { t: 'Go to Jail!', jail: true }, { t: 'Advance to Start', to: 0 },
@@ -134,7 +134,7 @@ class BizGame {
 
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(BizGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
-  log(text) { const st = this.st; st.msg = text; st.log.unshift(text); st.log.length = Math.min(st.log.length, 8); }
+  log(text) { const st = this.st; st.msg = text; st.log.unshift(text); st.log.length = Math.min(st.log.length, 40); }
   stop() { this.gen++; }
 
   /* money */
@@ -437,12 +437,13 @@ const BizView = (() => {
     const s = SQ[i], [r, c] = cellRC(i), o = st.own[i];
     const pawns = st.players.map(p => (!p.out && p.pos === i ? `<i class="pawn" style="--pc:${p.color}"></i>` : '')).join('');
     const houses = o && o.h ? `<span class="houses">${o.h === 4 ? '<em class="hotel"></em>' : '<em></em>'.repeat(o.h)}</span>` : '';
-    const owner = o ? `<span class="flag${o.m ? ' mort' : ''}"></span>` : '';
+    const ini = o ? ([...String(st.players[o.o].name).replace(/[^\p{L}\p{N} ]/gu, '').trim()][0] || '?').toUpperCase() : '';
+    const owner = o ? `<span class="obadge${o.m ? ' mort' : ''}" aria-hidden="true">${esc(ini)}</span>` : '';
     const here = !st.over && st.players[st.turn] && st.players[st.turn].pos === i;
     const stamp = st.stamp && st.stamp.i === i ? `<span class="stamp" style="--sc:${st.stamp.color}">${esc(st.stamp.text)}</span>` : '';
     const label = s.type === 'chest' ? 'Chest' : s.name;
     const vars = [s.type === 'city' ? `--gc:${GROUPS[s.g]}` : '', o ? `--oc:${st.players[o.o].color}` : ''].filter(Boolean).join(';');
-    return `<button class="bsq ${side(i)} t-${s.type}${here ? ' here' : ''}${o ? ' owned' : ''}" style="grid-area:${r + 1}/${c + 1};${vars}" data-sq="${i}" aria-label="${esc(s.name)}">
+    return `<button class="bsq ${side(i)} t-${s.type}${here ? ' here' : ''}${o ? ' owned' : ''}" style="grid-area:${r + 1}/${c + 1};${vars}" data-sq="${i}" aria-label="${esc(s.name)}${o ? ', owned by ' + esc(st.players[o.o].name) + (o.m ? ' (mortgaged)' : '') : ''}">
       ${s.type === 'city' ? '<span class="band"></span>' : ''}<span class="ic">${s.icon}</span><span class="nm">${esc(label)}</span>${s.price ? `<span class="pr">${short(s.price)}</span>` : ''}
       ${houses}${owner}<span class="pawns">${pawns}</span>${stamp}</button>`;
   }
@@ -647,7 +648,8 @@ const BizView = (() => {
         <div class="bcenter"><div class="mandala"></div>${SKYLINE}${centerHTML(st, opts)}</div>
       </div>
       <div class="bplayers">${playersHTML(st, opts.me)}</div>
-      <div class="blog">${st.log.slice(0, 3).map(t => `<div>${esc(t)}</div>`).join('')}</div>
+      <section class="blog" aria-label="Game log"><h4>Game log</h4>
+        <div class="blog-list" role="log">${st.log.slice(0, 40).map(t => `<div>${esc(t)}</div>`).join('') || '<div class="none">Nothing yet — roll the dice!</div>'}</div></section>
       ${opts.footer || ''}
     </div>`;
   }
