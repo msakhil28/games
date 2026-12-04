@@ -178,3 +178,50 @@ ul.how b { color: #fff; }
 .rk .t b { display: block; font-size: 14px; } .rk .t small { color: var(--muted); font-size: 11.5px; line-height: 1.3; display: block; }
 .hand5 { grid-column: 2; display: flex; gap: 3px; margin-top: 4px; }
 .hand5 .pc.sm { --w: 34px; }
+
+/* ---- Fixes from iPad screenshots ---- */
+/* Settings (wide, two columns): section headings span the full row so they don't leave tall empty cells */
+#settings .cs-body .cs-sec { grid-column: 1 / -1; margin: 10px 4px 0; }
+#settings .cs-body .cs-sec:first-child { margin-top: 0; }
+/* Lobby: empty containers must not render as empty glass bars */
+.lobby > div:empty, #mp-status:empty, #lb-voice:empty, #lb-wins:empty { display: none !important; }
+
+/* ================= Responsive scaling =================
+   Menus, lobby and sheets are authored in phone-sized px. On tablets and desktops scale them up
+   (game boards already size themselves from the viewport, so they are left alone). */
+.menu { align-content: safe center; }
+@media (min-width: 700px) and (min-height: 600px) {
+  .bar { zoom: 1.15; }
+  #view.menu { zoom: 1.15; }
+  #view[data-kind="home"], #view[data-kind="lobby"], #view[data-kind="wait"] { zoom: 1.25; }
+  dialog:not(#settings) { zoom: 1.15; }
+}
+@media (min-width: 1300px) and (min-height: 880px) {
+  .bar { zoom: 1.3; }
+  #view.menu { zoom: 1.35; }
+  #view[data-kind="home"], #view[data-kind="lobby"], #view[data-kind="wait"] { zoom: 1.45; }
+  dialog:not(#settings) { zoom: 1.3; }
+}
+/* Settings (wide): two columns; headings and the name card span both, dense packing leaves no gaps */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  #settings .cs-body { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; align-items: start; column-gap: 14px; }
+  #settings .cs-body .cs-sec { grid-column: 1 / -1; margin: 6px 4px 0; }
+  #settings .cs-body .cs-sec:first-child { margin-top: 0; }
+  #settings .cs-body .cs-card:has(.cs-name-in), #settings .cs-body .cs-danger { grid-column: 1 / -1; }
+}
+
+/* ================= iOS: never zoom on input focus =================
+   iOS Safari zooms the page when a focused field's font-size is under 16px. */
+input, select, textarea, [contenteditable] { font-size: 16px !important; }
+#settings .cs-body > * { min-width: 0; }
+
+/* ================= Responsive: in-game chrome on tablets / desktop =================
+   Boards size themselves from the viewport; players, docks, logs and side panels are phone-sized px, so scale them. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .seat, .dock, .bplayers, .blog, .sq-side, .cat-players, .cat-dock, .ludo-players, .ludo-dock, .rum-opps, .tam-side,
+  .mp-game > #g-actions, .mp-game > #g-emotes { zoom: 1.2; }
+}
+@media (min-width: 1300px) and (min-height: 880px) {
+  .seat, .dock, .bplayers, .blog, .sq-side, .cat-players, .cat-dock, .ludo-players, .ludo-dock, .rum-opps, .tam-side,
+  .mp-game > #g-actions, .mp-game > #g-emotes { zoom: 1.4; }
+}
