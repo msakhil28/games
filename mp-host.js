@@ -22,20 +22,35 @@ class RoomHost {
     this.syncBots();
   }
 
-  // The host reloaded (an app update, say): bring the room back as a lobby with the same people, chips, settings and wins.
+  // Only engines with explicit resumable state machines are restored here.
   snapshot() {
-    return { v: 1, code: this.code, settings: this.settings, wins: this.wins,
+    const supported = ['sequence','rummy','carrom','tambola'];
+    const game = supported.includes(this.phase) && this.engine?.game
+      ? { kind: this.phase, state: this.engine.game.st, logged: !!this.engine.logged, turnKey: this.engine.turnKey || 0 } : null;
+    return { v: 2, code: this.code, settings: this.settings, wins: this.wins,
       members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, chips: m.chips, bot: !!m.bot })),
-      hostChips: this.members[0].chips };
+      hostChips: this.members[0].chips, game };
   }
   restore(r) {
-    if (!r || r.v !== 1) return;
+    if (!r || ![1,2].includes(r.v)) return;
     Object.assign(this.settings, r.settings || {});
     this.wins = r.wins && r.wins.tally && Array.isArray(r.wins.log) ? r.wins : this.wins;
     this.members[0].chips = r.hostChips ?? this.members[0].chips;
     for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, online: true }
       : { id: m.id, name: m.name, chips: m.chips, online: false, conn: null, lastSeen: Date.now() });
     this.wantCode = r.code;
+    const g = r.game;
+    if (!g || !g.state || !Array.isArray(g.state.players)) return;
+    const factories = { sequence: [SequenceRoomEngine, SequenceGame], rummy: [RummyRoomEngine,RummyGame], carrom:[CarromRoomEngine,CarromGame], tambola:[TambolaRoomEngine,TambolaGame] };
+    if (!Object.prototype.hasOwnProperty.call(factories,g.kind)) return;
+    const [Engine, Game] = factories[g.kind];
+    const engine = new Engine(this);
+    engine.game = Game.restore(JSON.parse(JSON.stringify(g.state)), engine.game.io);
+    engine.logged = !!g.logged;
+    engine.turnKey = Number(g.turnKey) || 0;
+    this.phase = g.kind;
+    this.engine = engine;
+    this.recovering = true;
   }
 
   async open() {
@@ -44,6 +59,18 @@ class RoomHost {
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
     this.update();
+    if (this.recovering) {
+      const resume = () => {
+        if (!this.recovering || !this.engine) return;
+        this.recovering = false;
+        clearTimeout(this.recoveryTimer);
+        if (!this.engine.game.st.over) this.engine.start();
+        this.update();
+      };
+      this.resumeRecovered = resume;
+      this.recoveryTimer = setTimeout(resume, 30000);
+      if (this.members.every(m => m.online || m.bot)) resume();
+    }
     return this.code;
   }
 
@@ -81,6 +108,7 @@ class RoomHost {
     Object.assign(m, { name, conn, online: true, lastSeen: Date.now() });
     conn.send({ t: 'welcome', id, code: this.code });
     this.engine?.presence(id);
+    if (this.recovering && this.members.every(m => m.online || m.bot)) this.resumeRecovered?.();
     this.update();
     return id;
   }
@@ -214,6 +242,7 @@ class RoomHost {
   }
   stopGame() {
     if (!this.engine) return;
+    clearTimeout(this.recoveryTimer); this.recovering = false;
     this.engine.stop();
     this.engine = null;
     this.phase = 'lobby';
