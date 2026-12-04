@@ -1009,3 +1009,4 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .wins-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 32vh; overflow-y: auto; }
 .wins-log li { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
 .wins-log .wl-t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wins-log small { display: block; color: var(--muted); }
+.static-val { font-weight: 600; color: var(--gold, #e8c25a); text-align: right; }
