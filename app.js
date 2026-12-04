@@ -12,6 +12,31 @@ const $ = s => document.querySelector(s);
 })();
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
+const arcadeGames = {poker:'Texas Hold’em',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
+function arcadeRead(key) { try { const v=JSON.parse(localStorage.getItem('cardroom.arcade.'+key)||'[]'); return Array.isArray(v)?[...new Set(v.filter(k=>Object.prototype.hasOwnProperty.call(arcadeGames,k)))]:[]; } catch { return []; } }
+function arcadeWrite(key,v) { try { localStorage.setItem('cardroom.arcade.'+key,JSON.stringify(v)); } catch {} }
+function arcadeDecorate() {
+ const tiles=[...view.querySelectorAll('.tiles a.tile')];
+ const shelf=document.createElement('section'); shelf.className='arcade-shelves'; shelf.setAttribute('aria-label','Your games');
+ const refresh=()=>{
+  shelf.replaceChildren();
+  for(const [key,label] of [['recent','Recently played'],['favorites','Favorites']]){
+   const ids=arcadeRead(key); if(!ids.length)continue;
+   const h=document.createElement('h3');h.textContent=label;shelf.append(h);
+   const row=document.createElement('div');row.className='arcade-shelf-row';
+   for(const id of ids.slice(0,6)){const a=document.createElement('a');a.href='#'+id;a.textContent=arcadeGames[id];row.append(a);}shelf.append(row);
+  }
+  shelf.hidden=!shelf.childElementCount;
+ };
+ for(const tile of tiles){const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
+  const wrap=document.createElement('div');wrap.className='arcade-game-card';tile.before(wrap);wrap.append(tile);
+  const b=document.createElement('button');b.type='button';b.className='arcade-favorite';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z"/></svg>';
+  const paint=()=>{const on=arcadeRead('favorites').includes(id);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Remove from favorites: ':'Add to favorites: ')+arcadeGames[id]);};paint();
+  b.onclick=()=>{const ids=arcadeRead('favorites');arcadeWrite('favorites',ids.includes(id)?ids.filter(k=>k!==id):[...ids,id]);paint();refresh();};wrap.append(b);
+ }
+ view.querySelector('#library-heading').before(shelf);refresh();
+}
+
 
 function route() {
   let name = location.hash.slice(1), joinCode = '';
@@ -27,6 +52,8 @@ function route() {
   if (screen === 'carrom') Carrom.unmount();
   if (screen === 'sequence') Sequence.unmount();
   screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
+  if(Object.prototype.hasOwnProperty.call(arcadeGames,screen)) arcadeWrite('recent',[screen,...arcadeRead('recent').filter(k=>k!==screen)].slice(0,9));
+  view.onscroll = null;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
   $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
@@ -73,14 +100,14 @@ function route() {
       </nav>
       <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><button type="button" id="arcade-library"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Library</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 4 3 3 3-1 2 3 3-2 3 1 3-4-2-3 1-3-3-3-3 1-2-4z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
+    arcadeDecorate();
     const selectDock = id => view.querySelectorAll('.arcade-dock button').forEach(b => { if (b.id === id) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
     const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    let menuTab = 'arcade-home';
-    const switchMenuTab = id => { menuTab = id; selectDock(id); };
+    const switchMenuTab = id => selectDock(id);
     $('#open-settings').onclick = openSettings;
     $('#arcade-home').onclick = () => { switchMenuTab('arcade-home'); view.scrollTo({top:0,behavior:motion()}); };
-    $('#arcade-library').onclick = () => { switchMenuTab('arcade-library'); $('#library-heading').scrollIntoView({block:'start',behavior:motion()}); };
-    view.onscroll = () => { if (screen !== 'menu' || dlg.open) return; const heading = $('#library-heading'); if (!heading) return; switchMenuTab(view.scrollTop > 20 && heading.getBoundingClientRect().top <= view.getBoundingClientRect().top + 32 ? 'arcade-library' : 'arcade-home'); };
+    $('#arcade-library').onclick = () => { $('#library-heading').scrollIntoView({block:'start',behavior:'auto'}); switchMenuTab('arcade-library'); };
+    view.onscroll = () => { if (screen !== 'menu' || dlg.open) return; const heading = $('#library-heading'); if (!heading) return; if (view.scrollTop > 20 && heading.getBoundingClientRect().top <= view.getBoundingClientRect().top + 32) switchMenuTab('arcade-library'); else if (view.scrollTop < 5 && heading.getBoundingClientRect().top > view.getBoundingClientRect().top + 32) switchMenuTab('arcade-home'); };
 
     showInstallHint();
   } else if (screen === 'tambola') {
