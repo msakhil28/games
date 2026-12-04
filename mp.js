@@ -326,7 +326,7 @@ const MP = (() => {
         ${gm === 'tambola' ? `${bots}<label>Tickets each ${opt('tamTickets', [1, 2, 3], s.tamTickets)}</label>
           <label>Calling speed ${opt('tamSpeed', [3, 5, 8, 12], s.tamSpeed, v => ({ 3: 'Fast', 5: 'Normal', 8: 'Relaxed', 12: 'Slow' }[v]))}</label>` : ''}
         ${gm === 'rummy' ? `${bots}<label>Deals ${opt('rumDeals', [1, 2, 3, 5], s.rumDeals, v => v + (v > 1 ? ' (lowest total wins)' : ''))}</label>` : ''}
-        ${gm === 'sequence' ? `${bots}<label>Teams with 6 players ${opt('seqTeams', [2, 3], s.seqTeams || 2, v => v === 2 ? '2 teams of 3' : '3 teams of 2')}</label>` : ''}
+        ${gm === 'sequence' ? `${bots}${n === 6 ? `<label>Teams ${opt('seqTeams', [2, 3], s.seqTeams || 2, v => v === 2 ? '2 teams of 3' : '3 teams of 2')}</label>` : `<label>Format <b class="static-val">${({ 2: '1 vs 1', 3: 'Everyone for themselves (3 players)', 4: '2 teams of 2' })[n] || 'Needs 2, 3, 4 or 6 players'}</b></label>`}` : ''}
         ${gm === 'carrom' ? `${bots}<label>Computer skill ${opt('carLevel', [0, 1, 2], s.carLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label>` : ''}
         ${gm === 'business' ? `<label>Starting money ${opt('bizCash', [10000, 15000, 20000, 30000], s.bizCash, v => '₹' + v.toLocaleString('en-IN'))}</label>
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}

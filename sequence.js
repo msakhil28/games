@@ -176,7 +176,7 @@ class SequenceGame {
   stop() { this.gen++; }
   P(pi) { return this.st.players[pi]; }
   board() { const st = this.st; return { chips: st.chips, seqs: st.seqs, need: st.need }; }
-  teamName(t) { return SEQ.TEAM[t]; }
+  teamName(t) { const st = this.st, solo = st.teams === st.players.length, p = solo && st.players.find(q => q.team === t); return p ? p.name : SEQ.TEAM[t]; }
   teamSeqs(t) { return this.st.seqs.filter(q => q.team === t).length; }
 
   async ask(pi, phase, data) {
@@ -362,7 +362,7 @@ const SeqView = (() => {
       const age = Date.now() - seenMove.at; if (age < 600) anim = Math.max(1, age);
     }
     const ctx = { tg, hint, kind, locked, anim };
-    const teamPill = t => `<span class="sq-team t${t}${me && me.team === t ? ' mine' : ''}"><i></i>${SEQ.TEAM[t]}${me && me.team === t ? ' (you)' : ''}<b>${st.seqs.filter(q => q.team === t).length}/${st.need}</b></span>`;
+    const teamPill = t => `<span class="sq-team t${t}${me && me.team === t ? ' mine' : ''}"><i></i>${st.teams === st.players.length ? esc(st.players.find(q => q.team === t).name) : SEQ.TEAM[t]}${me && me.team === t ? ' (you)' : ''}<b>${st.seqs.filter(q => q.team === t).length}/${st.need}</b></span>`;
     const top = st.discard[st.discard.length - 1];
     const players = st.players.map((p, i) => `<div class="sq-p t${p.team}${st.turn === i && !st.over ? ' turn' : ''}${i === o.me ? ' me' : ''}">
         <i class="sq-dot"></i><b>${esc(clean(p.name))}${p.kind === 'cpu' ? ' <small>🤖</small>' : ''}</b><small>${i === o.me ? hand.length : p.n ?? p.hand.length} cards</small></div>`).join('');
