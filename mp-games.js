@@ -62,6 +62,7 @@ class LudoRoomEngine extends BoardRoomEngine {
     this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true }, this.io());
   }
   auto(p) { return p.phase === 'pick' ? this.game.aiPick(p.pi, p.moves).ti : 'roll'; }
+  result() { const st = this.game.st; if (!st.over) return null; const w = st.players.find(p => p.rank === 1); return w ? { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}` } : null; }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi) return;
@@ -80,6 +81,7 @@ class BusinessRoomEngine extends BoardRoomEngine {
     }, this.io());
   }
   auto(p) { return p.phase === 'roll' ? 'roll' : p.phase === 'buy' ? 'skip' : 'end'; }
+  result() { const st = this.game.st; if (!st.over) return null; const w = st.players.find(p => p.rank === 1); return w ? { winners: [{ id: w.id, name: w.name }], detail: `${st.why || 'won'}${w.finalWorth ? ' · worth ' + Store.fmt(w.finalWorth) : ''}` } : null; }
   stop() { clearTimeout(this.offerTimer); super.stop(); }
   act(id, a) {
     const pi = this.seatOf(id); if (pi < 0) return;
@@ -125,6 +127,7 @@ class CatanRoomEngine {
   }
   resolve(pi, v) { const p = this.pend[pi]; if (!p) return; clearTimeout(p.timer); delete this.pend[pi]; p.res(v); this.room.update(); }
   start() { this.game.run(); }
+  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const w = st.players[st.winner]; return { winners: [{ id: w.id, name: w.name }], detail: `${CAT.R.vp(st, st.winner)} victory points` }; }
   stop() { this.game.stop(); Object.values(this.pend).forEach(p => clearTimeout(p.timer)); this.pend = {}; }
   act(id, a) { const pi = this.seatOf(id); if (pi >= 0 && this.pend[pi]) this.resolve(pi, a); }
   presence(id) { const pi = this.seatOf(id); if (pi >= 0 && this.pend[pi]) { this.arm(pi); this.room.update(); } }
@@ -152,6 +155,12 @@ class TambolaRoomEngine {
       fx: (name, pi) => room.event({ t: 'fx', name: name === 'number' ? 'dice' : name === 'prize' ? 'tprize' : name === 'bogus' ? 'tbogus' : 'tover', who: pi >= 0 ? this.game.st.players[pi]?.id : null }),
     });
   }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const top = Math.max(...st.players.map(p => p.won.length)); if (!top) return null;
+    const ws = st.players.filter(p => p.won.length === top);
+    return { winners: ws.map(p => ({ id: p.id, name: p.name })), detail: `${top} prize${top > 1 ? 's' : ''}` };
+  }
   get paused() { return this.game.st.paused; }
   set paused(v) { this.game.st.paused = !!v; this.game.up(); }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
@@ -178,6 +187,7 @@ class RummyRoomEngine extends BoardRoomEngine {
     this.game = new RummyGame({ players: room.members.slice(0, 6).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })), deals: room.settings.rumDeals || 1 }, this.io());
   }
   auto(p) { return this.game.auto(p.pi, p.phase); }
+  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const w = st.players[st.winner]; return { winners: [{ id: w.id, name: w.name }], detail: `lowest score · ${w.score} pts` }; }
   act(id, a) {
     const pi = this.seatOf(id); if (pi < 0) return;
     if (a.type === 'arrange') { this.game.arrange(pi, a); return; }
@@ -214,6 +224,7 @@ class CarromRoomEngine extends BoardRoomEngine {
     };
   }
   auto(p) { return this.game.auto(p.pi); }
+  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const ws = st.players.filter(q => q.team === st.winner); return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: `${st.points} point${st.points === 1 ? '' : 's'}` }; }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi || a.type !== 'shoot') return;
@@ -246,6 +257,7 @@ class SequenceRoomEngine extends BoardRoomEngine {
     };
   }
   auto(p) { return this.game.auto(p.pi); }
+  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const ws = st.players.filter(q => q.team === st.winner); return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: ws.length > 1 ? 'team win' : 'won' }; }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi || !a || !['play', 'dead'].includes(a.type)) return;

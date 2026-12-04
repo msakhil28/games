@@ -1000,3 +1000,12 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .emote-pop.nudge .ep-e { animation: nudge-wobble .5s ease-in-out 3; transform-origin: 50% 80%; }
 @keyframes nudge-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg) scale(1.1); } 75% { transform: rotate(14deg) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .emote-pop.nudge .ep-e { animation: none; } }
+
+/* win history */
+.wins-board { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.wins-chip { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: .9rem; }
+.wins-chip.me { outline: 1px solid var(--gold, #e8c25a); }
+.wins-chip b { margin-left: 4px; color: var(--gold, #e8c25a); }
+.wins-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 32vh; overflow-y: auto; }
+.wins-log li { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.wins-log .wl-t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wins-log small { display: block; color: var(--muted); }

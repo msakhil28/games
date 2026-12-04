@@ -290,6 +290,7 @@ const MP = (() => {
       <div id="lb-code" class="code-box"></div>
       <div id="lb-members"></div>
       <div id="lb-voice"></div>
+      <div id="lb-wins"></div>
       <div id="lb-settings"></div>
       <div id="lb-buttons"></div>
     </div><div id="mp-status"></div>`);
@@ -305,6 +306,7 @@ const MP = (() => {
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
       </li>`).join('')}</ul>`);
     patch('#lb-voice', vcCard());
+    patch('#lb-wins', view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
     const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
     const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
@@ -713,6 +715,15 @@ const MP = (() => {
     sheet.showModal();
   }
   function closeSheet() { if (sheet?.open) sheet.close(); }
+  const GAME_ICON = { Poker: '♠', Blackjack: '♥', Ludo: '🎲', Business: '🏙️', Settlers: '🏝️', Tambola: '🎱', Rummy: '🃏', Carrom: '🎯', Sequence: '🔵' };
+  function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago'; }
+  function winsHTML() {
+    const w = view?.wins; if (!w || !w.log.length) return '<h3>Wins</h3><p class="hint small">No wins yet — the winner of each hand or game shows up here.</p>';
+    return `<h3>Wins</h3>
+      <div class="wins-board">${w.board.map((b, i) => `<span class="wins-chip${b.id === myId ? ' me' : ''}">${['🥇', '🥈', '🥉'][i] || ''} ${esc(b.name)} <b>${b.n}</b></span>`).join('')}</div>
+      <ul class="wins-log">${w.log.map(l => `<li><span class="wl-g" aria-hidden="true">${GAME_ICON[l.game] || '🏆'}</span>
+        <span class="wl-t"><b>${l.names.map(esc).join(' &amp; ')}</b> ${esc(l.detail || 'won')}<small>${esc(l.game)} · ${ago(l.at)}</small></span></li>`).join('')}</ul>`;
+  }
   function renderSheet() {
     if (!sheet || !view) return;
     const isHost = view.hostId === myId, g = view.game;
@@ -730,6 +741,7 @@ const MP = (() => {
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
       </li>`).join('')}</ol>
       ${isHost ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
+      ${winsHTML()}
       ${isHost && g ? `<div class="row wrap">
         ${PAUSE_LABEL[g.kind] ? `<button class="btn" data-c="pause">${g.paused ? '▶ Resume' : '⏸ ' + PAUSE_LABEL[g.kind]}</button>` : ''}
         <button class="btn" data-c="lobby">Back to lobby / switch game</button></div>` : ''}
