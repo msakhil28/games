@@ -436,3 +436,85 @@ html:has(#view.menu) { background:#11151e; }
 .arcade-shelf-row a:active { transform:scale(.97); }
 @media(prefers-reduced-motion:reduce) { .arcade-favorite:active,.arcade-shelf-row a:active { transform:none; } }
 @media(max-width:359px) { #view.menu { --sp-edge:12px; } #view.menu .hero { padding:16px; } #view.menu .tiles { gap:10px; } #view.menu .tile .txt { padding:10px; } .arcade-dock span { font-size:10px; } }
+
+/* Approved visual direction: neutral visionOS glass + OLED minimal.
+   One material family, no colored chrome. Gameplay colors remain semantic. */
+:root {
+ --sp-edge:clamp(14px,2.2vw,30px);
+ --n-glass:linear-gradient(155deg,#ffffff1b 0%,#ffffff07 42%,#ffffff0b 100%),#181818;
+ --n-control:linear-gradient(180deg,#414141,#272727 45%,#202020);
+ --n-primary:linear-gradient(180deg,#dedede,#bdbdbd);
+ --n-border:#ffffff29; --n-ink:#f6f6f6; --n-muted:#b5b5b5;
+ --n-rim:inset 0 1px 0 #ffffff30,inset 0 -1px 0 #ffffff0b,0 5px 15px #0003;
+ --ink:var(--n-ink); --muted:var(--n-muted); --g-fill:#ffffff0b; --g-fill2:#ffffff19; --g-stroke:var(--n-border);
+ --sp-control:linear-gradient(180deg,#ffffff18,#ffffff05); --sp-primary:var(--n-primary);
+ --sp-ring:var(--n-rim); --glass:#191919; --line:var(--n-border);
+ color-scheme:dark;
+}
+html,body,html:has(#view.menu),body:has(#view.menu) { background:#000; }
+body { color:var(--n-ink); }
+.bar,body:has(#view.menu) .bar { background:#000; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; zoom:1; padding:8px var(--sp-edge); gap:8px; }
+.bar h1,body:has(#view.menu) .bar h1 { color:#f6f6f6; -webkit-text-fill-color:#f6f6f6; font:750 clamp(18px,4vw,28px)/1.15 var(--sans); letter-spacing:-.035em; }
+body:has(#view.menu) .bar .icon-btn,.bar .icon-btn { appearance:none; width:44px;height:44px; border-radius:50%; color:#f6f6f6; background:var(--n-control); border:1px solid var(--n-border); box-shadow:var(--n-rim); }
+.bar .icon-btn svg { width:22px;height:22px; }
+.bar .bank,body:has(#view.menu) .bar .bank { color:#f6f6f6;background:var(--n-glass);border-color:var(--n-border); }
+#view.menu { --arc-ink:var(--n-ink); --arc-muted:var(--n-muted); --arc-surface:#191919; --arc-selected:#fff; --arc-dock:#202020; padding:8px var(--sp-edge) 100px; gap:16px; width:100%; max-width:none; min-height:0; zoom:1; }
+#view.menu .hero { background:radial-gradient(ellipse at 90% 15%,#555 0%,transparent 65%),linear-gradient(135deg,#282828,#121212); min-height:190px; padding:20px; border-radius:28px; border:1px solid #ffffff40; box-shadow:var(--n-rim); }
+#view.menu .hero .fan { flex:0 0 36%;height:110px; align-self:center; }
+#view.menu .hero .fan .pc { --w:clamp(46px,11vw,80px); filter:drop-shadow(0 9px 8px #0008); }
+#view.menu .hero .fan .pc:first-child { transform:rotate(-15deg) translateX(-13px); }
+#view.menu .hero .fan .pc:last-child { transform:rotate(12deg) translateX(12px); }
+#view.menu .wordmark { font-size:clamp(24px,5vw,44px); color:#fff; }
+#view.menu .tagline { color:#ccc;font-size:13px;line-height:1.4; }
+.arcade-kicker { display:inline-block; color:#eee; background:#ffffff14; border-radius:99px; padding:5px 9px; font-size:11px; letter-spacing:0; }
+.spatial-play { display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 16px;margin-top:14px;border-radius:99px;background:var(--n-control);border:1px solid #ffffff40;color:#fff;text-decoration:none;font:650 14px var(--sans);box-shadow:var(--n-rim); }
+#view.menu .arcade-heading,.arcade-shelves h3 { font-weight:720; letter-spacing:-.025em; }
+.arcade-shelves h3 { font-size:20px; }
+.arcade-shelf-row a { background:var(--n-glass);border:1px solid var(--n-border);border-radius:15px;box-shadow:var(--n-rim); }
+.arcade-search { background:var(--n-glass);color:#fff;border:1px solid var(--n-border);border-radius:16px;width:100%;min-height:44px;padding:10px 14px; }
+.arcade-search::placeholder { color:#aaa; }
+.arcade-search-status { color:var(--n-muted);font-size:13px;margin:0; }
+#view.menu .tiles { grid-template-columns:repeat(3,minmax(0,1fr));gap:10px; }
+#view.menu .tile,#view.menu .arcade-game-card .tile { background:var(--n-glass);border:1px solid var(--n-border);border-radius:20px;box-shadow:var(--n-rim); }
+#view.menu .arcade-game-card .tile .art { background:transparent; aspect-ratio:auto; height:76px;min-height:76px; }
+#view.menu .arcade-game-card .tile .art::before,#view.menu .arcade-game-card .tile .art::after { content:none; }
+#view.menu .arcade-game-card .tile .art .pc { --w:36px; }
+#view.menu .arcade-game-card .tile .biz-art { font-size:32px; }
+#view.menu .arcade-game-card .tile .txt { padding:0 5px 13px;text-align:center; }
+#view.menu .arcade-game-card .tile .txt b { font:650 12px/1.3 var(--sans);letter-spacing:-.02em; overflow-wrap:normal; }
+#view.menu .arcade-game-card .tile .txt small { display:none; }
+#view.menu .tiles > .tile:first-child .art { background:transparent; }
+#view.menu .tiles > .tile:first-child { min-height:76px; }
+.arcade-favorite { width:44px;height:44px;top:0;right:0;border:0;background:transparent;box-shadow:none;color:#aaa; }
+.arcade-favorite svg { width:15px;height:15px; }
+.arcade-favorite[aria-pressed=true] { color:#fff; }
+#view.menu .arcade-dock { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:0;padding:4px;width:min(440px,calc(100% - 24px - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))));border-radius:34px;background:rgba(42,42,42,.85);border:1px solid #ffffff40;box-shadow:0 8px 24px #0007,inset 0 1px 0 #ffffff30;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px); }
+#view.menu .arcade-dock > :is(button,a) { appearance:none;-webkit-appearance:none;display:grid;grid-template-rows:24px 14px;justify-items:center;align-content:center;align-items:center;gap:4px;width:100%;min-width:0;height:58px;min-height:58px;margin:0;padding:0 2px;border:0;border-radius:29px;background:transparent;box-shadow:none;filter:none;transform:none;color:#ddd;text-decoration:none; }
+#view.menu .arcade-dock > :is(button,a)::before,#view.menu .arcade-dock > :is(button,a)::after { content:none; }
+#view.menu .arcade-dock > :is(button,a)[aria-current=true] { background:#ffffff20;color:white;box-shadow:inset 0 1px 0 #ffffff20; }
+#view.menu .arcade-dock svg { width:24px;height:24px;display:block;overflow:visible;stroke-width:1.8; }
+#view.menu .arcade-dock span { display:block;font:600 11px/14px var(--sans);letter-spacing:0;white-space:nowrap; }
+#view:not(.menu) { padding-inline:var(--sp-edge);padding-bottom:12px;min-height:0; }
+#view :is(.dock,.tam-caller,.tam-over,.rum-hand,.rum-result,.car-team,.sq-dock,.blog,.ludo-setup .opts,.code-box,.plate,.lobby > div,.members li,.opts label) { background:var(--n-glass);border-color:var(--n-border);box-shadow:var(--n-rim);backdrop-filter:none;-webkit-backdrop-filter:none; }
+#view .seg,#view .mp-home .hero { background:var(--n-glass);border-color:var(--n-border); }
+#view .seg button.on { background:var(--n-primary);color:#121212;box-shadow:none; }
+#view .stepper button,.cs-step button,.b-ghost,.btn:not(.primary):not(.danger),.cs-go:not(.primary),.cs-upd-btn:not(.primary),.cs-close,.cs-quick button { background:var(--n-control);color:#fff;border:1px solid var(--n-border);box-shadow:var(--n-rim); }
+.b-raise,.btn.primary,.cs-go.primary,.cs-upd-btn.primary { background:var(--n-primary);color:#171717;border:1px solid #ffffff55;box-shadow:var(--n-rim); }
+.b-call { background:linear-gradient(#317747,#205234);color:#fff; }
+.b-fold,.btn.danger { background:linear-gradient(#743737,#502020);color:#fff; }
+dialog,#settings,body:has(#view.menu) #settings { background:#222;color:#f6f6f6;--ink:#f6f6f6;--muted:#b5b5b5;border:1px solid var(--n-border); }
+.cs-card,body:has(#view.menu) #settings .cs-card { background:#ffffff09;border-color:var(--n-border); }
+body:has(#view.menu) #settings :is(.cs-head h2,.cs-balance b,.cs-step b,input) { color:#f6f6f6; }
+body:has(#view.menu) #settings :is(.cs-close,.cs-quick button,.cs-go:not(.primary),.cs-upd-btn:not(.primary)) { background:var(--n-control);color:#fff;border-color:var(--n-border); }
+#view .rail { background:linear-gradient(145deg,#4b4b4b,#141414 50%,#363636);box-shadow:0 8px 28px #0009,inset 0 1px 1px #ffffff50; }
+#view .rail::after { border-color:#ffffff50; }
+#view .felt { background:radial-gradient(ellipse at 50% 25%,#333,#171717 80%); }
+#view .pot-label { color:#fff;background:var(--n-glass); }
+#view .seat.turn .avatar { box-shadow:0 0 0 2px #e8e8e8,0 0 12px #ffffff45; }
+#view .pc.face { background:linear-gradient(155deg,#fff,#e7e7e7); }
+@media(min-width:700px) { #view.menu .tiles {grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;} #view.menu .arcade-game-card .tile .art {height:96px;} #view.menu .arcade-game-card .tile .txt b {font-size:15px;} }
+@media(min-width:760px) and (min-aspect-ratio:1/1) { #view.menu {grid-template-columns:minmax(210px,.8fr) minmax(0,2fr);grid-template-rows:auto auto auto 1fr auto auto;grid-template-areas:"hero shelves" "hero heading" "hero search" "hero tiles" "hint tiles" ". status";} .arcade-search{grid-area:search}.arcade-search-status{grid-area:status} #view.menu .hero{min-height:clamp(230px,50vh,440px);} }
+@media(max-width:359px) { #view.menu .tiles{grid-template-columns:repeat(2,minmax(0,1fr));} #view.menu .hero{padding:14px;} }
+@media(orientation:landscape) and (max-height:550px) { #view.menu .arcade-dock > :is(button,a){height:48px;min-height:48px;grid-template-rows:20px 13px;gap:2px;} #view.menu .arcade-dock svg{width:20px;height:20px;} }
+@media(prefers-reduced-transparency:reduce) { #view.menu .arcade-dock {background:#252525;backdrop-filter:none;-webkit-backdrop-filter:none;} }
+@media(prefers-reduced-motion:reduce) { #view.menu :is(.tile,.arcade-dock *, .spatial-play) {transition:none!important;animation:none!important;} }

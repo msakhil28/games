@@ -35,6 +35,7 @@ function arcadeDecorate() {
   b.onclick=()=>{const ids=arcadeRead('favorites');arcadeWrite('favorites',ids.includes(id)?ids.filter(k=>k!==id):[...ids,id]);paint();refresh();};wrap.append(b);
  }
  view.querySelector('#library-heading').before(shelf);refresh();
+ const search=document.createElement('input');search.type='search';search.className='arcade-search';search.placeholder='Find a game';search.setAttribute('aria-label','Search game library');const library=view.querySelector('.tiles');library.before(search);const status=document.createElement('p');status.className='arcade-search-status';status.setAttribute('role','status');status.hidden=true;library.after(status);search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let count=0;for(const card of library.querySelectorAll('.arcade-game-card')){card.hidden=!card.textContent.toLowerCase().includes(q);if(!card.hidden)count++;}status.hidden=!q;status.textContent=count?count+' matching games':'No matching games';});
 }
 
 
@@ -54,6 +55,7 @@ function route() {
   screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
   if(Object.prototype.hasOwnProperty.call(arcadeGames,screen)) arcadeWrite('recent',[screen,...arcadeRead('recent').filter(k=>k!==screen)].slice(0,9));
   view.onscroll = null;
+  view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
   $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
@@ -61,10 +63,12 @@ function route() {
     title.textContent = 'Card Room';
     view.className = 'menu';
     const C = (r, s) => UI.card({ r, s }, null, 'lg');
+    const featured = arcadeRead('recent')[0] || 'poker';
+    const featuredRecent = arcadeRead('recent').length > 0;
     view.innerHTML = `
       <section class="hero">
-        <div class="fan">${C(14, '♠')}${C(13, '♥')}${C(12, '♣')}${C(11, '♦')}</div>
-        <div class="arcade-intro"><p class="arcade-kicker">YOUR PERSONAL ARCADE</p><h2 class="wordmark">Play your way.</h2><p class="tagline">Classic games. Great company.</p></div>
+        <div class="fan" aria-hidden="true">${C(14, '♠')}${C(14, '♥')}</div>
+        <div class="arcade-intro"><p class="arcade-kicker">${featuredRecent ? "Continue Playing" : "Featured game"}</p><h2 class="wordmark">${arcadeGames[featured]}</h2><p class="tagline">${featuredRecent ? "Jump back into your game" : "Classic games. Great company."}</p><a class="spatial-play" href="#${featured}">▶ &nbsp; Play Now</a></div>
       </section>
       <h2 class="arcade-heading" id="library-heading">Game library</h2><nav class="tiles" aria-labelledby="library-heading">
         ${MP.inRoom()
@@ -98,7 +102,7 @@ function route() {
           <div class="art"><span class="sq-art"><i class="sq-chip t0"></i><i class="sq-chip t1"></i><i class="sq-chip t2"></i></span></div>
           <div class="txt"><b>Sequence</b><small>Cards &amp; chips · five in a row, solo or in teams</small></div><span class="go">›</span></a>
       </nav>
-      <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><button type="button" id="arcade-library"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Library</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 4 3 3 3-1 2 3 3-2 3 1 3-4-2-3 1-3-3-3-3 1-2-4z"/></svg><span>Settings</span></button></nav>
+      <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><button type="button" id="arcade-library"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Library</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 3.1 1.9 1.1 3-1 2 3.5-2.4 2.1v2.4l2.4 2.1-2 3.5-3-1-1.9 1.1L14 22h-4l-.6-3.1-1.9-1.1-3 1-2-3.5 2.4-2.1v-2.4L2.5 8.7l2-3.5 3 1 1.9-1.1z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
     arcadeDecorate();
     const selectDock = id => view.querySelectorAll('.arcade-dock button').forEach(b => { if (b.id === id) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
