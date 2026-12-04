@@ -574,6 +574,7 @@ const MP = (() => {
     });
     return voice;
   }
+  if (Net.local) window.__voice = () => voice;   // test mode only: lets browser tests read the voice client
   function vcReset() { if (voice) { voice.leave(); voice = null; } vcSheet?.close(); vcLoop(); }
   function vcChanged() {
     if (vcQueued) return;
@@ -630,8 +631,8 @@ const MP = (() => {
       vcSheet.addEventListener('input', onInput);
     }
     vcSheet._html = null;
-    renderVoice();
     vcSheet.showModal();
+    renderVoice();
   }
   function renderVoice() {
     if (!vcSheet?.open || !view) return;
@@ -681,7 +682,8 @@ const MP = (() => {
   }
   function vcPaint() {
     if (!voice || voice.phase !== 'on') return vcLoop();
-    const lv = voice.tick(100);
+    const t = performance.now(), dt = Math.min(1000, t - (vcPaint.t || t - 100)); vcPaint.t = t;   // real elapsed time (timers are throttled in the background)
+    const lv = voice.tick(dt);
     let any = false;
     document.querySelectorAll('[data-vid]').forEach(n => {
       const l = lv[n.dataset.vid], on = !!(l && l.speaking);
