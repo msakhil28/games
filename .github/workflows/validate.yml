@@ -20,3 +20,5 @@ jobs:
           for f in *.js; do node --check "$f" || exit 1; done
       - name: Validate manifest
         run: node -e "const m=JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8')); if(m.display!=='standalone'||!m.icons.length) process.exit(1)"
+      - name: Run existing gameplay and voice regression tests
+        run: node --test tests/*.test.js
