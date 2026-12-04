@@ -31,16 +31,15 @@ function route() {
   $('#help').hidden = screen === 'menu';
   $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
   if (screen === 'menu') {
-    title.textContent = '';
+    title.textContent = 'Card Room';
     view.className = 'menu';
     const C = (r, s) => UI.card({ r, s }, null, 'lg');
     view.innerHTML = `
       <section class="hero">
         <div class="fan">${C(14, '♠')}${C(13, '♥')}${C(12, '♣')}${C(11, '♦')}</div>
-        <h2 class="wordmark">Card Room</h2>
-        <p class="tagline">Casino night, in your pocket</p>
+        <div class="arcade-intro"><p class="arcade-kicker">YOUR PERSONAL ARCADE</p><h2 class="wordmark">Play your way.</h2><p class="tagline">Classic games. Great company.</p></div>
       </section>
-      <nav class="tiles">
+      <h2 class="arcade-heading" id="library-heading">Game library</h2><nav class="tiles" aria-labelledby="library-heading">
         ${MP.inRoom()
           ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
           : `<a class="tile t-friends" href="#mp"><div class="art">${UI.chipStack(600, 'art')}</div><div class="txt"><b>Play with friends</b><small>Private table · join from any phone</small></div><span class="go">›</span></a>`}
@@ -72,9 +71,11 @@ function route() {
           <div class="art"><span class="sq-art"><i class="sq-chip t0"></i><i class="sq-chip t1"></i><i class="sq-chip t2"></i></span></div>
           <div class="txt"><b>Sequence</b><small>Cards &amp; chips · five in a row, solo or in teams</small></div><span class="go">›</span></a>
       </nav>
-      <button class="b b-ghost wide" id="open-settings">Cashier · add money & settings</button>
+      <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home">⌂ <span>Home</span></button><button type="button" id="arcade-library">▦ <span>Library</span></button><a href="#mp">♧ <span>Friends</span></a><button type="button" id="open-settings">⚙ <span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
     $('#open-settings').onclick = openSettings;
+    $('#arcade-home').onclick = () => view.scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    $('#arcade-library').onclick = () => $('#library-heading').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     showInstallHint();
   } else if (screen === 'tambola') {
     title.textContent = 'Tambola';
