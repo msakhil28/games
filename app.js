@@ -62,14 +62,10 @@ function route() {
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
-    const C = (r, s) => UI.card({ r, s }, null, 'lg');
     const featured = arcadeRead('recent')[0] || 'poker';
     const featuredRecent = arcadeRead('recent').length > 0;
     view.innerHTML = `
-      <section class="hero">
-        <div class="fan" aria-hidden="true">${C(14, '♠')}${C(14, '♥')}</div>
-        <div class="arcade-intro"><p class="arcade-kicker">${featuredRecent ? "Continue Playing" : "Featured game"}</p><h2 class="wordmark">${arcadeGames[featured]}</h2><p class="tagline">${featuredRecent ? "Jump back into your game" : "Classic games. Great company."}</p><a class="spatial-play" href="#${featured}">▶ &nbsp; Play Now</a></div>
-      </section>
+      <section class="launcher-welcome"><div><p class="arcade-kicker">YOUR GAME ROOM</p><h2>Pick a game.</h2></div>${featuredRecent ? `<a class="spatial-play" href="#${featured}">Resume ${arcadeGames[featured]} ›</a>` : ''}</section>
       <h2 class="arcade-heading" id="library-heading">Game library</h2><nav class="tiles" aria-labelledby="library-heading">
         ${MP.inRoom()
           ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
