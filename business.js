@@ -42,6 +42,7 @@ const BIZ = (() => {
     { type: 'city', name: 'Mumbai', g: 7, price: 8500, icon: '🎬' },
   ];
   const GROUPS = ['#8d5524', '#4fb3e0', '#d63384', '#f39c12', '#e74c3c', '#e6b800', '#27ae60', '#2747a8'];
+  const GNAME = ['Brown', 'Sky blue', 'Pink', 'Orange', 'Red', 'Yellow', 'Green', 'Blue'];
   const PCOL = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00'];
   const SALARY = 1500, JAIL_FINE = 500, CLUB = 200, REST = 200;
   const CHANCE = [
@@ -112,7 +113,7 @@ const BIZ = (() => {
       return diceTotal * (R.countType(st, o.o, 'utility') === 2 ? 250 : 100);
     },
   };
-  return { SQ, GROUPS, PCOL, SALARY, JAIL_FINE, CLUB, REST, CHANCE, CHEST, rs, r50, isProp, houseCost, groupOf, unmortgageCost, tradeInterest, R };
+  return { SQ, GROUPS, GNAME, PCOL, SALARY, JAIL_FINE, CLUB, REST, CHANCE, CHEST, rs, r50, isProp, houseCost, groupOf, unmortgageCost, tradeInterest, R };
 })();
 
 /* ======================================================================================= */
@@ -508,6 +509,8 @@ const BizView = (() => {
     </div>`;
   }
 
+  // "● Orange" / "● Railway" / "● Utility" — so you can tell which colour set a property belongs to without guessing from a tiny icon
+  const ctag = s => s.type === 'city' ? `<span class="ctag" style="--gc:${GROUPS[s.g]}"><i class="gd" style="background:${GROUPS[s.g]}"></i>${BIZ.GNAME[s.g]}</span>` : `<span class="ctag"><i class="gd" style="background:#8893b8"></i>${s.type === 'transport' ? 'Transport' : 'Utility'}</span>`;
   function manageHTML(st, pi) {
     const p = st.players[pi], mine = R.ownedBy(st, pi).sort((a, b) => a - b), can = st.turn === pi && ['end', 'again'].includes(st.phase);
     return `<div class="bmanage"><div class="bm-head"><b>My properties</b><span>${rs(p.cash)}</span><button class="x" data-b="close" aria-label="Close">✕</button></div>
@@ -515,7 +518,7 @@ const BizView = (() => {
       ${mine.length ? mine.map(i => {
         const s = SQ[i], o = st.own[i];
         return `<div class="bm-row"><span class="bm-ic" style="${s.type === 'city' ? `--gc:${GROUPS[s.g]}` : ''}">${s.icon}</span>
-          <span class="bm-name">${esc(s.name)}<small>${o.m ? 'mortgaged' : o.h === 4 ? '🏨 hotel' : o.h ? '🏠'.repeat(o.h) : s.type === 'city' && R.ownsGroup(st, pi, s.g) ? '★ full set' : ''}</small></span>
+          <span class="bm-name">${esc(s.name)}<small>${ctag(s)}${o.m ? ' · mortgaged' : o.h === 4 ? ' · 🏨 hotel' : o.h ? ' · ' + '🏠'.repeat(o.h) : s.type === 'city' && R.ownsGroup(st, pi, s.g) ? ' · ★ full set' : ''}</small></span>
           ${can && R.canBuild(st, pi, i) ? `<button data-m="build:${i}" ${p.cash < BIZ.houseCost(i) ? 'disabled' : ''}>+ ${o.h === 3 ? 'Hotel' : 'House'} ${rs(BIZ.houseCost(i))}</button>` : ''}
           ${can && R.canSell(st, pi, i) ? `<button data-m="sell:${i}">Sell</button>` : ''}
           ${can ? (o.m ? `<button data-m="unmortgage:${i}" ${p.cash < BIZ.unmortgageCost(i) ? 'disabled' : ''}>Unmortgage ${rs(BIZ.unmortgageCost(i))}</button>`
@@ -529,7 +532,7 @@ const BizView = (() => {
   const canTradeNow = (st, me) => me >= 0 && !st.over && st.turn === me && !st.offer && ['roll', 'end', 'again'].includes(st.phase)
     && st.players.some((q, i) => i !== me && !q.out);
   const STEP = 500;
-  const propList = (st, pi, ids) => ids.map(i => `<span class="tp"><i class="gd" style="--gc:${SQ[i].type === 'city' ? GROUPS[SQ[i].g] : '#8893b8'}"></i>${esc(SQ[i].name)}${st.own[i] && st.own[i].m ? ' <small>(mortgaged)</small>' : ''}</span>`).join('');
+  const propList = (st, pi, ids) => ids.map(i => `<span class="tp"><i class="gd" style="--gc:${SQ[i].type === 'city' ? GROUPS[SQ[i].g] : '#8893b8'}"></i>${esc(SQ[i].name)}${SQ[i].type === 'city' ? ` <small class="ctag" style="--gc:${GROUPS[SQ[i].g]}">${BIZ.GNAME[SQ[i].g]}</small>` : ''}${st.own[i] && st.own[i].m ? ' <small>(mortgaged)</small>' : ''}</span>`).join('');
   const sideHTML = (st, pi, side) => (side.p.length ? propList(st, pi, side.p) : '') + (side.c ? `<span class="tp cash">${rs(side.c)}</span>` : '') || '<span class="tp">nothing</span>';
   const fees = (st, side) => side.p.filter(i => st.own[i] && st.own[i].m).reduce((n, i) => n + BIZ.tradeInterest(i), 0);
 
@@ -561,7 +564,7 @@ const BizView = (() => {
         const s = SQ[i], o = st.own[i], ok = R.tradable(st, pi, i), on = chosen.includes(i);
         return `<button class="trow${on ? ' on' : ''}" data-t="${key}:${i}" ${ok ? '' : 'disabled'}>
           <i class="gd" style="--gc:${s.type === 'city' ? GROUPS[s.g] : '#8893b8'}"></i><span>${esc(s.name)}</span>
-          <small>${rs(s.price)}${o.m ? ' · mortgaged' : ''}${!ok ? ' · has buildings' : ''}</small></button>`;
+          <small>${ctag(s)} · ${rs(s.price)}${o.m ? ' · mortgaged' : ''}${!ok ? ' · has buildings' : ''}</small></button>`;
       }).join('') : '<p class="muted small">No property</p>';
     };
     const cash = (key, v, max) => `<span class="tcash"><button data-t="${key}:-1" ${v <= 0 ? 'disabled' : ''}>−</button><b>${rs(v)}</b><button data-t="${key}:1" ${v + STEP > max ? 'disabled' : ''}>+</button></span>`;
@@ -621,7 +624,7 @@ const BizView = (() => {
       ${mine.length ? mine.map(i => {
         const s = SQ[i], o = st.own[i];
         return `<div class="bm-row"><span class="bm-ic" style="${s.type === 'city' ? `--gc:${GROUPS[s.g]}` : ''}">${s.icon}</span>
-          <span class="bm-name">${esc(s.name)}<small>${rs(s.price)} · rent ${o.m ? 'none' : rs(R.rentFor(st, i, 7))}${o.m ? ' · mortgaged' : o.h === 4 ? ' · 🏨 hotel' : o.h ? ' · ' + '🏠'.repeat(o.h) : s.type === 'city' && R.ownsGroup(st, pi, s.g) ? ' · ★ full set' : ''}</small></span></div>`;
+          <span class="bm-name">${esc(s.name)}<small>${ctag(s)} · ${rs(s.price)} · rent ${o.m ? 'none' : rs(R.rentFor(st, i, 7))}${o.m ? ' · mortgaged' : o.h === 4 ? ' · 🏨 hotel' : o.h ? ' · ' + '🏠'.repeat(o.h) : s.type === 'city' && R.ownsGroup(st, pi, s.g) ? ' · ★ full set' : ''}</small></span></div>`;
       }).join('') : '<p class="muted small">No property yet.</p>'}
     </div>`;
   }
