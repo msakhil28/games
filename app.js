@@ -71,11 +71,17 @@ function route() {
           <div class="art"><span class="sq-art"><i class="sq-chip t0"></i><i class="sq-chip t1"></i><i class="sq-chip t2"></i></span></div>
           <div class="txt"><b>Sequence</b><small>Cards &amp; chips · five in a row, solo or in teams</small></div><span class="go">›</span></a>
       </nav>
-      <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home">⌂ <span>Home</span></button><button type="button" id="arcade-library">▦ <span>Library</span></button><a href="#mp">♧ <span>Friends</span></a><button type="button" id="open-settings">⚙ <span>Settings</span></button></nav>
+      <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><button type="button" id="arcade-library"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Library</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 4 3 3 3-1 2 3 3-2 3 1 3-4-2-3 1-3-3-3-3 1-2-4z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
+    const selectDock = id => view.querySelectorAll('.arcade-dock button').forEach(b => { if (b.id === id) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
+    const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    let menuTab = 'arcade-home';
+    const switchMenuTab = id => { menuTab = id; selectDock(id); };
     $('#open-settings').onclick = openSettings;
-    $('#arcade-home').onclick = () => view.scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-    $('#arcade-library').onclick = () => $('#library-heading').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    $('#arcade-home').onclick = () => { switchMenuTab('arcade-home'); view.scrollTo({top:0,behavior:motion()}); };
+    $('#arcade-library').onclick = () => { switchMenuTab('arcade-library'); $('#library-heading').scrollIntoView({block:'start',behavior:motion()}); };
+    view.onscroll = () => { if (screen !== 'menu' || dlg.open) return; const heading = $('#library-heading'); if (!heading) return; switchMenuTab(view.scrollTop > 20 && heading.getBoundingClientRect().top <= view.getBoundingClientRect().top + 32 ? 'arcade-library' : 'arcade-home'); };
+
     showInstallHint();
   } else if (screen === 'tambola') {
     title.textContent = 'Tambola';
@@ -182,7 +188,7 @@ function settingsHTML() {
 const nameStore = () => (typeof Net !== 'undefined' && Net.local) ? sessionStorage : localStorage;
 const getName = () => (nameStore().getItem('cardroom.name') || '').trim();
 let nameMsg = '';
-function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) dlg.showModal(); }
+function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) { dlg.showModal(); const current = view.querySelector('.arcade-dock [aria-current]'); const settings = $('#open-settings'); if (settings) { current?.removeAttribute('aria-current'); settings.setAttribute('aria-current','true'); dlg.addEventListener('close', () => { settings.removeAttribute('aria-current'); if (current?.isConnected) current.setAttribute('aria-current','true'); }, {once:true}); } } }
 const num = id => Math.max(0, Math.round(+document.getElementById(id).value || 0));
 dlg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
