@@ -2,7 +2,8 @@
 // it owns the member list, the chips, the room settings and the game engine, and it sends every
 // member a personalised view (so nobody receives the other players' hidden cards).
 const BOT_NAMES = ['Ace 🤖', 'Bella 🤖', 'Cruz 🤖', 'Dex 🤖', 'Echo 🤖', 'Faye 🤖', 'Gus 🤖'];
-const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉'];
+const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', '👉', '⏰', '👀', '😴'];   // 👉 poke · ⏰ hurry up · 👀 watching · 😴 waiting…
+const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;
 
 class RoomHost {
