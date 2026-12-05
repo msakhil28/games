@@ -935,9 +935,10 @@ const MP = (() => {
     el = null;
   }
   // for the app's update flow: what to warn about, and a heads-up to friends before a host reloads
+  const activeMatch = () => !!(view && view.phase !== 'lobby' && view.game);
   const updateNote = () => role === 'host' ? 'You’re hosting: updating reloads the app and returns everyone to the lobby for a moment. Chips and wins are kept and friends rejoin automatically. Update now?'
     : 'Updating reloads the app. You’ll rejoin this room automatically in a few seconds. Update now?';
   async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
-  return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,
+  return { activeMatch, updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,
     gameKind: () => (view && (view.game ? view.game.kind : view.settings && view.settings.game)) || null };
 })();
