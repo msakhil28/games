@@ -51,8 +51,8 @@ const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','c
  const cell=root.querySelector('.ludo-grid .lc[style="grid-area:'+(r+1)+'/'+(c+1)+'"]');
  if(!cell)throw Error('Missing square '+r+','+c);
  const a=node.getBoundingClientRect(),b=cell.getBoundingClientRect();
- max.x=Math.max(max.x,Math.abs(a.x+a.width/2-b.x-b.width/2));
- max.y=Math.max(max.y,Math.abs(a.y+a.height/2-b.y-b.height/2));
+ const dx=Math.abs(a.x+a.width/2-b.x-b.width/2),dy=Math.abs(a.y+a.height/2-b.y-b.height/2);if((dx>1||dy>1)&&(max.bad=max.bad||[]).length<8)max.bad.push({p:pi,r,c,dx:+dx.toFixed(1),dy:+dy.toFixed(1),cell:[+b.x.toFixed(1),+b.y.toFixed(1),+b.width.toFixed(1),+b.height.toFixed(1)],tok:[+a.x.toFixed(1),+a.y.toFixed(1),+a.width.toFixed(1)]});max.x=Math.max(max.x,dx);
+ max.y=Math.max(max.y,dy);
  max.count++;
  };
  // Disable transitions only for deterministic geometry measurement.
