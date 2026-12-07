@@ -572,3 +572,25 @@ body:has(#view.menu) #settings :is(.cs-close,.cs-quick button,.cs-go:not(.primar
  .poker .board { gap:3px; }
  .poker .board .pc.md { --w:34px; }
 }
+
+/* Soft graphite palette (from the "Ask Claude" reference): #191919 canvas, #1c1c1c bars with a #434343 hairline,
+   #373737 raised controls, #464646 selected, #888/#959595 secondary, near-white (#efefef) primary action. */
+:root {
+ --g-canvas:#191919; --g-bar:#1c1c1c; --g-line:#434343; --g-raised:#373737; --g-selected:#464646;
+ --g-icon:#888; --g-text2:#959595; --g-primary:#efefef;
+ --n-glass:#1c1c1c; --n-control:#373737; --n-primary:#efefef;
+ --n-border:#434343; --n-ink:#f2f2f2; --n-muted:#959595;
+ --n-rim:inset 0 1px 0 #ffffff14,0 2px 8px #0003;
+ --glass:#1c1c1c; --line:#434343; --g-fill:#ffffff0a; --g-fill2:#ffffff14;
+}
+html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas); }
+#view.menu { --arc-surface:var(--g-bar); --arc-dock:var(--g-raised); --arc-selected:#fff; --arc-muted:var(--g-text2); }
+#view.menu .tile,#view.menu .arcade-game-card .tile { background:var(--g-bar); border:1px solid var(--g-line); box-shadow:none; }
+#view.menu .hero { background:var(--g-bar); border-color:var(--g-line); box-shadow:none; }
+.arcade-dock { background:var(--g-raised); border:1px solid var(--g-line); }
+.arcade-dock button,.arcade-dock a { color:var(--g-icon); }
+.arcade-dock [aria-current="true"] { color:#fff; background:var(--g-selected); border-color:transparent; box-shadow:none; }
+.bar .icon-btn,body:has(#view.menu) .bar .icon-btn { background:var(--g-raised); border-color:transparent; box-shadow:none; color:#f2f2f2; }
+.bar .bank,body:has(#view.menu) .bar .bank { background:var(--g-bar); border-color:var(--g-line); }
+.spatial-play { background:var(--g-primary); color:#191919; border-color:transparent; }
+.bar,body:has(#view.menu) .bar { background:var(--g-canvas); }
