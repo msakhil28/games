@@ -29,9 +29,6 @@ const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','c
  assert.ok(dock.every(r=>r.w>=40 && r.h>=40 && (vertical?Math.abs(r.x-dock[0].x)<3:Math.abs(r.y-dock[0].y)<3)),'dock wraps or clips');
  await page.locator('#open-settings').click();await page.locator('#settings[open]').waitFor();
  await page.locator('#settings').evaluate(d=>d.close());
- await page.locator('.arcade-search').fill('Ludo');
- assert.equal(await page.locator('.arcade-game-card:visible').count(),1);
- await page.locator('.arcade-search').fill('');
  for(const route of routes){
  await page.evaluate(r=>location.hash=r,route);
  await page.waitForFunction(()=>!document.querySelector('#view').classList.contains('menu'));

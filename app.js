@@ -13,29 +13,11 @@ const $ = s => document.querySelector(s);
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
 const arcadeGames = {poker:'Texas Hold’em',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
-function arcadeRead(key) { try { const v=JSON.parse(localStorage.getItem('cardroom.arcade.'+key)||'[]'); return Array.isArray(v)?[...new Set(v.filter(k=>Object.prototype.hasOwnProperty.call(arcadeGames,k)))]:[]; } catch { return []; } }
-function arcadeWrite(key,v) { try { localStorage.setItem('cardroom.arcade.'+key,JSON.stringify(v)); } catch {} }
 function arcadeDecorate() {
- const tiles=[...view.querySelectorAll('.tiles a.tile')];
- const shelf=document.createElement('section'); shelf.className='arcade-shelves'; shelf.setAttribute('aria-label','Your games');
- const refresh=()=>{
-  shelf.replaceChildren();
-  for(const [key,label] of [['recent','Recently played'],['favorites','Favorites']]){
-   const ids=arcadeRead(key); if(!ids.length)continue;
-   const h=document.createElement('h3');h.textContent=label;shelf.append(h);
-   const row=document.createElement('div');row.className='arcade-shelf-row';
-   for(const id of ids.slice(0,6)){const a=document.createElement('a');a.href='#'+id;a.textContent=arcadeGames[id];row.append(a);}shelf.append(row);
-  }
-  shelf.hidden=!shelf.childElementCount;
- };
- for(const tile of tiles){const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
+ for(const tile of view.querySelectorAll('.tiles a.tile')){
+  const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
   const wrap=document.createElement('div');wrap.className='arcade-game-card';tile.before(wrap);wrap.append(tile);
-  const b=document.createElement('button');b.type='button';b.className='arcade-favorite';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z"/></svg>';
-  const paint=()=>{const on=arcadeRead('favorites').includes(id);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Remove from favorites: ':'Add to favorites: ')+arcadeGames[id]);};paint();
-  b.onclick=()=>{const ids=arcadeRead('favorites');arcadeWrite('favorites',ids.includes(id)?ids.filter(k=>k!==id):[...ids,id]);paint();refresh();};wrap.append(b);
  }
- view.querySelector('#library-heading').before(shelf);refresh();
- const search=document.createElement('input');search.type='search';search.className='arcade-search';search.placeholder='Find a game';search.setAttribute('aria-label','Search game library');const library=view.querySelector('.tiles');library.before(search);const status=document.createElement('p');status.className='arcade-search-status';status.setAttribute('role','status');status.hidden=true;library.after(status);search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let count=0;for(const card of library.querySelectorAll('.arcade-game-card')){card.hidden=!card.textContent.toLowerCase().includes(q);if(!card.hidden)count++;}status.hidden=!q;status.textContent=count?count+' matching games':'No matching games';});
 }
 
 
@@ -53,7 +35,6 @@ function route() {
   if (screen === 'carrom') Carrom.unmount();
   if (screen === 'sequence') Sequence.unmount();
   screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
-  if(Object.prototype.hasOwnProperty.call(arcadeGames,screen)) arcadeWrite('recent',[screen,...arcadeRead('recent').filter(k=>k!==screen)].slice(0,9));
   view.onscroll = null;
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
@@ -62,10 +43,8 @@ function route() {
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
-    const featured = arcadeRead('recent')[0] || 'poker';
-    const featuredRecent = arcadeRead('recent').length > 0;
     view.innerHTML = `
-      <section class="launcher-welcome"><div><p class="arcade-kicker">YOUR GAME ROOM</p><h2>Pick a game.</h2></div>${featuredRecent ? `<a class="spatial-play" href="#${featured}">Resume ${arcadeGames[featured]} ›</a>` : ''}</section>
+      <section class="launcher-welcome"><div><p class="arcade-kicker">YOUR GAME ROOM</p><h2>Pick a game.</h2></div></section>
       <h2 class="arcade-heading" id="library-heading">Game library</h2><nav class="tiles" aria-labelledby="library-heading">
         ${MP.inRoom()
           ? `<a class="tile t-live" href="#mp"><div class="art"><span class="live-dot"></span></div><div class="txt"><b>Back to room ${MP.code()}</b><small>Your friends are waiting</small></div><span class="go">›</span></a>`
