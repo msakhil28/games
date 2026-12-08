@@ -406,7 +406,7 @@ const MP = (() => {
           <small>${fit.range} players · ${fit.ok ? `fits the ${n} in this room` : esc(fit.reason)}</small></div></div>`}`);
     patch('#lb-code', `<button class="qr-btn" data-c="qr" aria-label="Show a bigger QR code"><span class="qr">${qrSvg()}</span><span class="qr-zoom" aria-hidden="true">Tap to enlarge</span></button>
       <div class="inv-t"><small>Room code · tap to copy</small>
-        <button class="code" data-c="copy" aria-label="Room code ${esc(code.split('').join(' '))}. Tap to copy">${esc(code)}</button>
+        <button class="code" data-c="copy" aria-label="Room code ${esc(code.split('').join(' '))}. Tap to copy"><span class="code-txt">${esc(code)}</span>${[...code].map(c => `<i aria-hidden="true">${esc(c)}</i>`).join('')}</button>
         <span class="copied${copied ? ' on' : ''}" aria-hidden="true">${copied ? '✓ Copied' : ''}</span>
         <small>Friends scan the QR or type the code in “Play with friends”.</small>
         <button class="btn small" data-c="share">Share invite link</button></div>`);
