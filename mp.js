@@ -98,7 +98,7 @@ const MP = (() => {
   }
 
   function leave(reason) {
-    intentional = true;
+    intentional = true; wasMyTurn = false; turnAttention(false);
     clearTimeout(retry); clearInterval(watchdog);
     vcReset();
     if (host) { host.close(); host = null; }
@@ -122,7 +122,8 @@ const MP = (() => {
     vc().setRoster(v.voice || []);
     const g = v.game;
     const myTurn = !!(g && g.you);
-    if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); }
+    if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); UI.announce('Your turn'); }
+    turnAttention(myTurn);
     if (g && (g.kind === 'poker' || g.kind === 'blackjack')) {
       if (g.msg !== lastMsg) {
         if (/ calls | raises | bets | all-in|doubles/.test(g.msg)) Sfx.chips();
@@ -150,6 +151,21 @@ const MP = (() => {
       if (g.st.rolling) rollAnim = setInterval(() => { rollFace = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; render(); }, 80);
     }
     render();
+  }
+  // While it's your turn: the tab title and app badge say so (even from another tab) and the screen edge glows briefly.
+  let attn = false, baseTitle = null;
+  function turnAttention(on) {
+    if (on === attn) return;
+    attn = on;
+    if (baseTitle === null) baseTitle = document.title;
+    document.title = on ? '● Your turn - Card Room' : baseTitle;
+    try { const r = on ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.(); r?.catch?.(() => {}); } catch {}
+    if (on) {
+      const gl = document.createElement('div');
+      gl.className = 'turn-glow'; gl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(gl);
+      setTimeout(() => gl.remove(), 1700);
+    }
   }
   let rollAnim = null, rollFace = [1, 1], bizInfo = null, bizManage = false, bizProfile = null, bizTrade = { t: null };
   function onEvent(e) {
@@ -190,6 +206,7 @@ const MP = (() => {
     }
   }
   function toast(text) {
+    UI.announce(text);
     const t = { text, id: Math.random() };
     toasts.push(t); toasts = toasts.slice(-2);
     renderToasts();
@@ -309,7 +326,7 @@ const MP = (() => {
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
       </li>`).join('')}</ul>`);
     patch('#lb-voice', vcCard());
-    patch('#lb-wins', view.wins?.log.length ? winsHTML() : '');
+    patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
     const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
     const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
@@ -360,13 +377,14 @@ const MP = (() => {
       <div id="g-main"></div>
       <div id="g-actions" class="p-actions"></div>
       <div id="g-emotes" class="emote-bar"></div>
+      <div id="g-over"></div>
     </div>`);
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
-    patch('#mp-status', statusBanner());
+    patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
     else if (g.kind === 'ludo') renderLudo(g);
@@ -377,36 +395,89 @@ const MP = (() => {
     else if (g.kind === 'sequence') renderSequence(g);
     else renderBusiness(g);
     patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}">${e}</button>`).join(''));
+    renderOver();
+  }
+
+  /* ---------- turn strip, watcher banner, game-over sheet ---------- */
+  // Who is on turn right now (null when nobody is, e.g. between hands or in Tambola).
+  function turnInfo(g) {
+    if (g.kind === 'poker') {
+      const s = g.phase === 'play' && g.seats.find(x => x.turn);
+      return s ? { id: s.id, name: member(s.id)?.name, bot: member(s.id)?.bot, mine: !!g.you, rem: g.turnRemaining } : null;
+    }
+    if (g.kind === 'blackjack') {
+      if (g.phase === 'betting') return { info: g.canBet ? 'Place your bet' : 'Waiting for everyone to bet', rem: g.betRemaining, key: 'b' + g.round };
+      if (g.phase === 'dealer') return { info: 'The dealer is playing' };
+      const m = g.phase === 'play' && g.turn && member(g.turn.id);
+      return m ? { id: m.id, name: m.name, bot: m.bot, mine: !!g.you, rem: g.turnRemaining } : null;
+    }
+    const st = g.st, p = st && !st.over && st.turn >= 0 ? st.players[st.turn] : null;
+    if (!p) return g.you ? { mine: true, rem: g.turnRemaining } : null;
+    return { id: p.id, name: p.name, bot: p.kind === 'cpu', mine: !!g.you, rem: g.turnRemaining };
+  }
+  function turnStripHTML(g) {
+    const t = turnInfo(g);
+    if (!t) { delete deadlines.strip; return ''; }
+    const d = deadline('strip', g.timerSeq + ':' + g.turnKey + (t.key || ''), t.rem ?? null, g.timerTotal);
+    return UI.turnStrip({ ...t, timer: d });
+  }
+  const WATCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
+  function watchNote(g) {
+    let txt = '';
+    if (g.kind === 'poker') { const s = g.seats.find(x => x.id === myId), m = member(myId); if (g.phase === 'play' && s && !s.inHand && m && m.chips > 0) txt = 'You’ll be dealt in next hand.'; }
+    else if (g.kind === 'blackjack') { const p = g.players.find(x => x.id === myId); if (p && !p.inRound && ['play', 'dealer'].includes(g.phase)) txt = 'You’ll be dealt in next round.'; }
+    else if (g.me < 0) txt = 'You’re watching — you’ll join in the next game.';
+    return txt ? `<div class="watch-banner" role="note"><span class="eye">${WATCH_ICON}</span>${txt}</div>` : '';
+  }
+  let goHidden = 0, goSeen = 0;
+  function scoreCard(extra) { return UI.scoreMini(view.wins?.table, myName(), {}, extra || ''); }
+  function renderOver() {
+    const o = view.over;
+    if (!o) { goHidden = 0; goSeen = 0; return patch('#g-over', ''); }
+    const isHost = view.hostId === myId;
+    const names = o.winners.map(w => w.name.replace(/🤖/g, '').trim());
+    const mine = o.winners.some(w => w.id === myId), team = o.winners.length > 1;
+    const title = o.draw ? 'It’s a draw' : mine ? (team ? 'Your team wins!' : 'You win!') : `${names.join(' & ')} ${names.length > 1 ? 'win' : 'wins'}!`;
+    if (goSeen !== o.seq) { goSeen = o.seq; UI.announce(`Game over. ${title}`); }
+    if (goHidden === o.seq) return patch('#g-over', '<button class="go-pill b b-raise" data-c="goopen">🏆 Results</button>');
+    const guests = view.members.filter(m => !m.bot && !m.host);
+    const rd = guests.filter(m => o.ready.includes(m.id)).map(m => m.name);
+    const status = guests.length ? (rd.length ? `${rd.map(esc).join(', ')} ready - ${rd.length} of ${guests.length}` : `Nobody is ready yet - 0 of ${guests.length}`) : '';
+    const iReady = o.ready.includes(myId);
+    const actions = (isHost
+      ? '<button class="b b-raise big" data-c="rematch">Play again</button><button class="b b-ghost" data-c="lobby2">Pick another game</button>'
+      : iReady ? '<button class="b b-ghost big" disabled>Ready ✓ — waiting for the host</button>' : '<button class="b b-raise big" data-c="ready">Ready for another round</button>')
+      + '<button class="b b-ghost small-b2" data-c="goclose">View the board</button>';
+    patch('#g-over', `<div class="go-ov" data-seq="${o.seq}"><div class="go-back" data-c="goclose"></div>${UI.gameOver({
+      title, sub: `${o.game}${o.detail && !o.draw ? ' · ' + o.detail : ''}`, draw: o.draw,
+      standings: o.ranking.map(r => ({ ...r, me: r.id === myId, gain: o.deltas[r.name] })),
+      score: scoreCard(), status, actions })}</div>`);
   }
 
   /* ---------- Ludo & Business ---------- */
-  function boardTimer(g) {
-    const d = deadline('turn', g.timerSeq + ':' + g.turnKey, g.you ? g.turnRemaining : null, g.timerTotal);
-    return d ? ` <span class="bt-timer">⏱ ${secsLeft(d)}</span>` : '';
-  }
+  // The countdown now lives in the shared turn strip (visible to everyone), so the games' own lines no longer repeat it.
+  function boardTimer() { return ''; }
   function renderLudo(g) {
     const main = el.querySelector('#g-main');
     if (!main.querySelector('.ludo-board')) { LudoView.mount(main); main._html = null; }
-    LudoView.update(main, g.st, { me: g.me, face: rollFace[0], timer: boardTimer(g), results: LudoView.resultsHTML(g.st, view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '<p class="waiting">The host can start another game.</p>') });
+    LudoView.update(main, g.st, { me: g.me, face: rollFace[0], timer: boardTimer(g), results: LudoView.resultsHTML(g.st) });
     patch('#g-actions', '');
   }
   function renderBusiness(g) {
     if (g.me < 0) { bizManage = false; bizTrade.t = null; }
-    patch('#g-main', BizView.html(g.st, { me: g.me, info: bizInfo, manage: bizManage, profile: bizProfile, trade: bizTrade, rollingFace: rollFace, timer: boardTimer(g),
-      footer: g.st.over && view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '' }));
+    patch('#g-main', BizView.html(g.st, { me: g.me, info: bizInfo, manage: bizManage, profile: bizProfile, trade: bizTrade, rollingFace: rollFace, timer: boardTimer(g), footer: '' }));
     patch('#g-actions', '');
   }
   let catUi = {};
   function renderCatan(g) {
     if (!g.prompt || g.prompt.phase !== 'main') catUi.mode = catUi.trade = catUi.pickRes = null;
     if (!g.prompt || g.prompt.phase !== 'discard') catUi.discard = null; else catUi.discard = catUi.discard || {};
-    patch('#g-main', CatanView.html(g.st, { me: g.me, prompt: g.prompt, ...catUi, rollingFace: rollFace, timer: boardTimer(g),
-      footer: g.st.over && view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '' }));
+    patch('#g-main', CatanView.html(g.st, { me: g.me, prompt: g.prompt, ...catUi, rollingFace: rollFace, timer: boardTimer(g), footer: '' }));
     patch('#g-actions', '');
   }
   /* ---------- Tambola, Rummy, Carrom ---------- */
   let tamVoice = false, tamPrev = 0, rumUi = { sel: new Set() }, carView = null;
-  const backBtn = g => g.st.over && view.hostId === myId ? '<button class="b b-raise big" data-c="lobby2">Back to lobby</button>' : g.st.over ? '<p class="waiting">The host can start another game.</p>' : '';
+  const backBtn = () => '';   // the shared game-over sheet (renderOver) carries rematch / ready / pick-another-game
   function renderTambola(g) {
     TamView.announce(g.st, tamVoice);
     const fresh = g.st.last !== tamPrev; tamPrev = g.st.last;
@@ -515,7 +586,7 @@ const MP = (() => {
     } else {
       const s = g.seats.find(x => x.id === myId), me = member(myId);
       const turnSeat = g.seats.find(x => x.turn);
-      const txt = g.phase === 'play' && s?.inHand && !s.folded ? (turnSeat ? `${esc(member(turnSeat.id)?.name)} is thinking…` : '…')
+      const txt = g.phase === 'play' && s?.inHand && !s.folded ? (turnSeat ? `Waiting for ${esc(member(turnSeat.id)?.name)} to act.` : 'Waiting for the next player to act.')
         : me && me.chips <= 0 ? 'You’re out of chips — ask the host for a top-up (☰ Room).'
           : g.phase === 'play' ? 'You’ll be dealt in next hand.' : g.phase === 'over' ? 'Next hand coming up…' : esc(g.msg);
       act = `<div class="dock quiet"><span>${txt}</span></div>`;
@@ -743,12 +814,13 @@ const MP = (() => {
       <h3>${chipGame ? 'Leaderboard' : 'Players'}</h3>
       <ol class="board-list">${ranked.map((m, i) => `<li class="${m.online ? '' : 'off'}">
         ${chipGame ? `<span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>` : ''}
-        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}</span>
+        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}${view.watching?.includes(m.id) ? ` <span class="eye" role="img" aria-label="watching this game" title="Watching — joins the next game">${WATCH_ICON}</span>` : ''}</span>
         ${chipGame ? `<b>${fmt(m.chips)}</b>` : ''}
         ${isHost ? `<div class="give">${(chipGame ? [-100, 100, 500, 1000] : []).map(n => `<button data-c="give" data-id="${esc(m.id)}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
       </li>`).join('')}</ol>
       ${isHost && chipGame ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
+      ${scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '')}
       ${winsHTML()}
       ${isHost && g ? `<div class="row wrap">
         ${PAUSE_LABEL[g.kind] ? `<button class="btn" data-c="pause">${g.paused ? '▶ Resume' : '⏸ ' + PAUSE_LABEL[g.kind]}</button>` : ''}
@@ -833,6 +905,11 @@ const MP = (() => {
     const c = b.dataset.c, g = view?.game;
     if (!c && boardClick(b)) return;
     if (c === 'lobby2') { send({ t: 'lobby' }); return; }
+    if (c === 'rematch') { send({ t: 'rematch' }); return; }
+    if (c === 'ready') { send({ t: 'ready' }); return; }
+    if (c === 'goclose') { goHidden = view?.over?.seq || 0; renderOver(); return; }
+    if (c === 'goopen') { goHidden = 0; renderOver(); return; }
+    if (c === 'resetboard') { UI.ask('Reset the scoreboard? Everyone’s points and wins go back to zero.', 'Reset', true).then(ok => { if (ok) send({ t: 'resetboard' }); }); return; }
     switch (c) {
       case 'create': return createRoom();
       case 'update': return window.CardUpdate?.run();
@@ -926,6 +1003,7 @@ const MP = (() => {
     render();
   }
   function unmount() {
+    turnAttention(false); wasMyTurn = false;
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();
