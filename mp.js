@@ -121,7 +121,7 @@ const MP = (() => {
     if (role === 'host' && host && host.code) { try { sessionStorage.setItem(HOSTKEY, JSON.stringify(host.snapshot())); } catch {} }
     vc().setRoster(v.voice || []);
     const g = v.game;
-    const myTurn = !!(g && g.you);
+    const myTurn = !!(g && g.you && !(g.st && g.st.over));
     if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); UI.announce('Your turn'); }
     turnAttention(myTurn);
     if (g && (g.kind === 'poker' || g.kind === 'blackjack')) {
@@ -412,6 +412,7 @@ const MP = (() => {
       return m ? { id: m.id, name: m.name, bot: m.bot, mine: !!g.you, rem: g.turnRemaining } : null;
     }
     const st = g.st, p = st && !st.over && st.turn >= 0 ? st.players[st.turn] : null;
+    if (st && st.over) return null;
     if (!p) return g.you ? { mine: true, rem: g.turnRemaining } : null;
     return { id: p.id, name: p.name, bot: p.kind === 'cpu', mine: !!g.you, rem: g.turnRemaining };
   }
@@ -448,7 +449,7 @@ const MP = (() => {
       ? '<button class="b b-raise big" data-c="rematch">Play again</button><button class="b b-ghost" data-c="lobby2">Pick another game</button>'
       : iReady ? '<button class="b b-ghost big" disabled>Ready ✓ — waiting for the host</button>' : '<button class="b b-raise big" data-c="ready">Ready for another round</button>')
       + '<button class="b b-ghost small-b2" data-c="goclose">View the board</button>';
-    patch('#g-over', `<div class="go-ov" data-seq="${o.seq}"><div class="go-back" data-c="goclose"></div>${UI.gameOver({
+    patch('#g-over', `<div class="go-ov" data-seq="${o.seq}"><button class="go-back" data-c="goclose" tabindex="-1" aria-hidden="true"></button>${UI.gameOver({
       title, sub: `${o.game}${o.detail && !o.draw ? ' · ' + o.detail : ''}`, draw: o.draw,
       standings: o.ranking.map(r => ({ ...r, me: r.id === myId, gain: o.deltas[r.name] })),
       score: scoreCard(), status, actions })}</div>`);

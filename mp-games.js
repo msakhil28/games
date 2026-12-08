@@ -89,10 +89,10 @@ class BusinessRoomEngine extends BoardRoomEngine {
   auto(p) { return p.phase === 'roll' ? 'roll' : p.phase === 'buy' ? 'skip' : 'end'; }
   result() {
     const st = this.game.st; if (!st.over) return null;
-    const order = [...st.players].sort((a, b) => a.rank - b.rank), w = order[0];
+    const rs = n => '₹' + Math.round(n).toLocaleString('en-IN'), order = [...st.players].sort((a, b) => a.rank - b.rank), w = order[0];
     if (!w || w.rank !== 1) return null;
-    return { winners: [{ id: w.id, name: w.name }], detail: `${st.why || 'won'}${w.finalWorth ? ' · worth ' + Store.fmt(w.finalWorth) : ''}`,
-      ranking: order.map(p => ({ id: p.id, name: p.name, place: p.rank, detail: p.out ? 'bankrupt' : `worth ${Store.fmt(p.finalWorth || 0)}` })) };
+    return { winners: [{ id: w.id, name: w.name }], detail: `${st.why || 'won'}${w.finalWorth ? ' · worth ' + rs(w.finalWorth) : ''}`,
+      ranking: order.map(p => ({ id: p.id, name: p.name, place: p.rank, detail: p.out ? 'bankrupt' : `worth ${rs(p.finalWorth || 0)}` })) };
   }
   stop() { clearTimeout(this.offerTimer); super.stop(); }
   act(id, a) {

@@ -668,7 +668,7 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 /* game-over sheet */
 #g-over:empty { display: none; }
 .go-ov { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
-.go-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.go-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); border: 0; padding: 0; border-radius: 0; min-height: 0; }
 .go-card { position: relative; width: min(100%, 460px); max-height: 92dvh; overflow: auto; display: flex; flex-direction: column; gap: 10px;
   padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #1d1d1f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .5); }
 @media (min-width: 560px) { .go-ov { align-items: center; } .go-card { border-radius: 22px; border-bottom: 1px solid rgba(255, 255, 255, .12); max-height: 90dvh; } }
@@ -696,3 +696,17 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 .go-status { margin: 0; text-align: center; font-size: 13px; color: #cfd8ff; }
 .go-act { display: grid; gap: 8px; } .go-act .b { width: 100%; }
 .go-pill { position: fixed; z-index: 25; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); padding: 10px 18px; border-radius: 99px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+
+/* Sequence end banner: its "won" modifier collided with the Poker winnings tag (.won is absolutely positioned) and the banner floated over the header. */
+.sq-result.won { position: static; top: auto; white-space: normal; text-shadow: none; font: inherit; color: inherit; }
+
+/* Blackjack: the round message and the "next round in" countdown stay above the hands and their Win / Lose stamps instead of being covered by them. */
+.table.bj .table-msg { z-index: 6; pointer-events: none; }
+.table.bj .result { z-index: 3; }
+.table.bj .table-msg span, .table.bj .table-msg small { box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.table.bj .result { top: 64%; }
+
+/* The turn strip adds one row above the board: take it out of the height the boards may use. */
+#view[data-kind^="game-"]:has(.turn-strip) { --chrome: 168px; }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) { #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 222px; } }
+@media (orientation: landscape) and (max-height: 560px) { #view[data-kind^="game-"]:has(.turn-strip) { --chrome: 142px; } #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 194px; } .turn-strip { min-height: 30px; padding-block: 3px; } }
