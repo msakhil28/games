@@ -594,3 +594,33 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 .bar .bank,body:has(#view.menu) .bar .bank { background:var(--g-bar); border-color:var(--g-line); }
 .spatial-play { background:var(--g-primary); color:#191919; border-color:transparent; }
 .bar,body:has(#view.menu) .bar { background:var(--g-canvas); }
+
+/* Wide landscape (iPad, Duo spanned, phones on their side): keep the game board clear of the reaction bar.
+   The grid column must be allowed to shrink (min-width:0), the board gets a larger chrome allowance, and any
+   page that is still taller than the space (Tambola ticket + number board) scrolls inside its own area. */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .mp-game > #g-main { min-width: 0; overflow-x: hidden; overflow-y: auto; }
+  #view[data-kind="game-ludo"], #view[data-kind="game-business"], #view[data-kind="game-catan"] { --chrome: 178px; }
+  #view[data-kind="game-tambola"] .tam { max-width: 720px; margin-inline: auto; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #view[data-kind="game-ludo"], #view[data-kind="game-business"], #view[data-kind="game-catan"] { --chrome: 150px; }
+}
+
+/* Blackjack on narrow phones: with 4–7 players the name plates are wider than the gap between seats.
+   Stack name over chips and drop the tiny avatar so neighbouring seats no longer cover each other. */
+@media (max-width: 520px) {
+  .table.bj .spot:not(.me) .plate { flex-direction: column; gap: 0; padding: 3px 8px; border-radius: 12px; align-items: center; line-height: 1.15; }
+  .table.bj .spot:not(.me) .plate .avatar { display: none; }
+  .table.bj .spot:not(.me) .plate b { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .table.bj .spot:not(.me) .plate span { font-size: 10.5px; }
+  .table.bj .spot:not(.me) .hands { gap: 4px; }
+}
+
+/* Portrait tablets: the reaction bar was capped at 420px and sat in the left half of the screen. */
+@media (orientation: portrait) {
+  #view[data-kind="game-tambola"] .mp-game > #g-emotes, #view[data-kind="game-rummy"] .mp-game > #g-emotes,
+  #view[data-kind="game-carrom"] .mp-game > #g-emotes, #view[data-kind="game-sequence"] .mp-game > #g-emotes,
+  #view[data-kind="game-ludo"] .mp-game > #g-emotes, #view[data-kind="game-business"] .mp-game > #g-emotes,
+  #view[data-kind="game-catan"] .mp-game > #g-emotes { max-width: none; }
+}
