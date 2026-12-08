@@ -478,3 +478,11 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
   #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 152px; }
   body:has(#view[data-kind^="game-"]) .bar h1 { font-size: 1.1rem; }
 }
+/* "Play with friends": two chips, vertically centred in the banner */
+#view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { align-items: center; justify-content: flex-end; padding-right: 6px; }
+#view.menu .tile.t-friends .art .stack, #view.menu .tile.t-friends .art .discs { position: static; inset: auto; transform: none; margin: 0; height: auto; display: flex; align-items: center; }
+#view.menu .tile.t-friends .art .stack > b { display: none; }
+#view.menu .tile.t-friends .art .chip { position: static; inset: auto; transform: none; margin: 0; --w: 52px; width: 52px; height: 52px; flex: none; filter: drop-shadow(0 3px 0 rgb(0 0 0 / .3)); }
+#view.menu .tile.t-friends .art .chip + .chip { margin-left: -22px; }
+#view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { right: 18px; width: auto; min-width: 90px; overflow: visible; }
+#view.menu .tile.t-friends .art .stack { width: auto; max-width: none; }
