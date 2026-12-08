@@ -113,7 +113,7 @@ class CatanRoomEngine {
       decide: (pi, phase, data) => new Promise(res => { this.turnKey++; this.pend[pi] = { phase, data, res, timer: null }; this.arm(pi); this.room.update(); }),
       fx: (name, pi) => this.room.event({ t: 'fx', name, who: pi >= 0 ? this.game.st.players[pi]?.id : null }),
     };
-    this.game = new CatanGame({ players: room.members.slice(0, 4).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })) }, io);
+    this.game = new CatanGame({ players: room.members.slice(0, 6).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })) }, io);
   }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
   arm(pi) {

@@ -314,7 +314,7 @@ const MP = (() => {
     const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
     const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
     const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1">+</button>` : ''}</span></label>`;
-    const n = view.members.length, max = { ludo: 4, business: 6, catan: 4, rummy: 6, carrom: 4, sequence: 6 }[gm] || 8;
+    const n = view.members.length, max = { ludo: 4, business: 6, catan: 6, rummy: 6, carrom: 4, sequence: 6 }[gm] || 8;
     patch('#lb-settings', `<h3>Game ${isHost ? '' : '<small>(chosen by host)</small>'}</h3>
       <div class="seg games">${GAMES.map(([id, ic, name]) => `<button data-set="game" data-v="${id}" class="${gm === id ? 'on' : ''}" ${isHost ? '' : 'disabled'}><span>${ic}</span>${name}</button>`).join('')}</div>
       <div class="opts">
@@ -335,7 +335,7 @@ const MP = (() => {
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
         <label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>
       </div>
-      ${board ? `<p class="hint small">${gm === 'ludo' ? 'Up to 4 players — one colour each.' : gm === 'tambola' ? 'Everyone gets their own ticket(s) — the host calls the numbers. Claim prizes fast!' : gm === 'rummy' ? 'Indian Rummy, 13 cards, 2–6 players. Your cards stay private on your phone.' : gm === 'carrom' ? 'Exactly 2 players — or 4 as two partnerships (partners sit opposite).' : gm === 'sequence' ? '2, 3, 4 or 6 players: 1 vs 1, three-way, or teams that sit alternately (players 1, 3, 5… against 2, 4, 6…). Your cards stay private on your phone.' : gm === 'catan' ? 'Catan-style, 2–4 players (3–4 is best). Your cards stay private on your phone.' : 'Up to 6 players.'} Everyone plays on their own phone; if someone’s time runs out, a move is made for them.</p>`
+      ${board ? `<p class="hint small">${gm === 'ludo' ? 'Up to 4 players — one colour each.' : gm === 'tambola' ? 'Everyone gets their own ticket(s) — the host calls the numbers. Claim prizes fast!' : gm === 'rummy' ? 'Indian Rummy, 13 cards, 2–6 players. Your cards stay private on your phone.' : gm === 'carrom' ? 'Exactly 2 players — or 4 as two partnerships (partners sit opposite).' : gm === 'sequence' ? '2, 3, 4 or 6 players: 1 vs 1, three-way, or teams that sit alternately (players 1, 3, 5… against 2, 4, 6…). Your cards stay private on your phone.' : gm === 'catan' ? 'Catan-style, 2–6 players: 2–4 play on the classic island, 5–6 get the bigger island with a Special Building Phase after every turn. Your cards stay private on your phone.' : 'Up to 6 players.'} Everyone plays on their own phone; if someone’s time runs out, a move is made for them.</p>`
         : isHost ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
     const canStart = (poker || board) ? n >= 2 && n <= max && (gm !== 'carrom' || n === 2 || n === 4) && (gm !== 'sequence' || n !== 5) : true;
     const NAME = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' }[gm];
@@ -398,7 +398,7 @@ const MP = (() => {
   }
   let catUi = {};
   function renderCatan(g) {
-    if (!g.prompt || g.prompt.phase !== 'main') catUi.mode = catUi.trade = catUi.pickRes = null;
+    if (!g.prompt || (g.prompt.phase !== 'main' && g.prompt.phase !== 'special')) catUi.mode = catUi.trade = catUi.pickRes = null;
     if (!g.prompt || g.prompt.phase !== 'discard') catUi.discard = null; else catUi.discard = catUi.discard || {};
     patch('#g-main', CatanView.html(g.st, { me: g.me, prompt: g.prompt, ...catUi, rollingFace: rollFace, timer: boardTimer(g),
       footer: g.st.over && view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '' }));

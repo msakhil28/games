@@ -202,7 +202,7 @@ class RoomHost {
     if (g === 'blackjack' && humans < 1) return;
     if (['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(g) && n < 2) return this.toast(`${NAMES[g]} needs at least 2 players — add a computer player or invite a friend.`);
     if (g === 'ludo' && n > 4) return this.toast('Ludo has 4 colours — remove computer players so there are at most 4 players.');
-    if (g === 'catan' && n > 4) return this.toast('Settlers takes up to 4 players — remove computer players so there are at most 4.');
+    if (g === 'catan' && n > 6) return this.toast('Settlers takes up to 6 players — remove computer players so there are at most 6.');
     if (g === 'rummy' && n > 6) return this.toast('Rummy takes up to 6 players — remove computer players so there are at most 6.');
     if (g === 'carrom' && n !== 2 && n !== 4) return this.toast('Carrom needs exactly 2 players, or 4 for partnerships — add or remove computer players.');
     if (g === 'sequence' && !SEQ.validCount(n)) return this.toast('Sequence takes 2, 3, 4 or 6 players (teams must be even) — add or remove computer players.');

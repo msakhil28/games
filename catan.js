@@ -11,45 +11,72 @@ const CAT = (() => {
   const LIMIT = { road: 15, settlement: 5, city: 4 };
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const DEV = { knight: 'Knight', vp: 'Victory Point', roads: 'Road Building', plenty: 'Year of Plenty', mono: 'Monopoly' };
-  const COLORS = ['#e53935', '#1e88e5', '#f4f4f4', '#fb8c00'];
-  // ---- geometry: 19 pointy-top hexes (radius 2), 54 corners, 72 sides ----
+  const COLORS = ['#e53935', '#1e88e5', '#f4f4f4', '#fb8c00', '#43a047', '#8e24aa'];
+  // ---- geometry: pointy-top hexes. Two islands: the classic 19-hex board (2-4 players) and the 30-hex board of the
+  // 5-6 player extension (rows of 3-4-5-6-5-4-3). Each has its own corners (V) and sides (E). ----
   const S = 10, R3 = Math.sqrt(3);
-  const HEX = [];
-  for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (Math.abs(q + r) <= 2) HEX.push({ q, r, x: S * R3 * (q + r / 2), y: S * 1.5 * r });
-  const V = [], E = [], vKey = new Map(), eKey = new Map();
   const key = (x, y) => Math.round(x * 10) + ',' + Math.round(y * 10);
-  HEX.forEach((h, hi) => {
-    h.v = []; h.e = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (60 * i - 30) * Math.PI / 180, x = h.x + S * Math.cos(a), y = h.y + S * Math.sin(a), k = key(x, y);
-      if (!vKey.has(k)) { vKey.set(k, V.length); V.push({ x, y, hexes: [], adj: [], edges: [] }); }
-      const vi = vKey.get(k); V[vi].hexes.push(hi); h.v.push(vi);
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = h.v[i], b = h.v[(i + 1) % 6], k = Math.min(a, b) + '-' + Math.max(a, b);
-      if (!eKey.has(k)) { eKey.set(k, E.length); E.push({ a, b, hexes: [] }); V[a].adj.push(b); V[b].adj.push(a); V[a].edges.push(E.length - 1); V[b].edges.push(E.length - 1); }
-      const ei = eKey.get(k); E[ei].hexes.push(hi); h.e.push(ei);
-    }
-  });
-  // hexes that share a side (for keeping 6s and 8s apart)
-  const NEAR = HEX.map((h, i) => HEX.map((g, j) => j).filter(j => j !== i && Math.hypot(HEX[j].x - h.x, HEX[j].y - h.y) < S * 2));
-  // nine harbours spread evenly around the coast
-  const COAST = E.map((e, i) => i).filter(i => E[i].hexes.length === 1)
-    .sort((i, j) => { const a = E[i], b = E[j]; const ang = e => Math.atan2((V[e.a].y + V[e.b].y) / 2, (V[e.a].x + V[e.b].x) / 2); return ang(a) - ang(b); });
-  const PORT_EDGES = [0, 3, 7, 10, 13, 17, 20, 23, 27].map(i => COAST[i % COAST.length]);
+  function buildGeo(cells, extra) {
+    const HEX = cells.map(([q, r, x, y]) => ({ q, r, x, y }));
+    const V = [], E = [], vKey = new Map(), eKey = new Map();
+    HEX.forEach((h, hi) => {
+      h.v = []; h.e = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (60 * i - 30) * Math.PI / 180, x = h.x + S * Math.cos(a), y = h.y + S * Math.sin(a), k = key(x, y);
+        if (!vKey.has(k)) { vKey.set(k, V.length); V.push({ x, y, hexes: [], adj: [], edges: [] }); }
+        const vi = vKey.get(k); V[vi].hexes.push(hi); h.v.push(vi);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = h.v[i], b = h.v[(i + 1) % 6], k = Math.min(a, b) + '-' + Math.max(a, b);
+        if (!eKey.has(k)) { eKey.set(k, E.length); E.push({ a, b, hexes: [] }); V[a].adj.push(b); V[b].adj.push(a); V[a].edges.push(E.length - 1); V[b].edges.push(E.length - 1); }
+        const ei = eKey.get(k); E[ei].hexes.push(hi); h.e.push(ei);
+      }
+    });
+    // hexes that share a side (for keeping 6s and 8s apart)
+    const NEAR = HEX.map((h, i) => HEX.map((g, j) => j).filter(j => j !== i && Math.hypot(HEX[j].x - h.x, HEX[j].y - h.y) < S * 2));
+    // coast sides in order round the island, where the harbours go
+    const COAST = E.map((e, i) => i).filter(i => E[i].hexes.length === 1)
+      .sort((i, j) => { const a = E[i], b = E[j]; const ang = e => Math.atan2((V[e.a].y + V[e.b].y) / 2, (V[e.a].x + V[e.b].x) / 2); return ang(a) - ang(b); });
+    return { HEX, V, E, NEAR, COAST, ...extra, PORT_EDGES: extra.ports(COAST) };
+  }
+  const SMALL = (() => {
+    const cells = [];
+    for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (Math.abs(q + r) <= 2) cells.push([q, r, S * R3 * (q + r / 2), S * 1.5 * r]);
+    return buildGeo(cells, {
+      big: false, vb: [-56, -40.5, 112, 85], frame: [[-30, -48], [30, -48], [54, 0], [30, 48], [-30, 48], [-54, 0]], sc: 1,
+      // nine harbours spread evenly around the coast
+      ports: coast => [0, 3, 7, 10, 13, 17, 20, 23, 27].map(i => coast[i % coast.length]),
+    });
+  })();
+  const BIG = (() => {
+    const rows = [3, 4, 5, 6, 5, 4, 3], cells = [];
+    rows.forEach((w, ri) => { for (let i = 0; i < w; i++) cells.push([i, ri - 3, S * R3 * (i - (w - 1) / 2), S * 1.5 * (ri - 3)]); });
+    return buildGeo(cells, {
+      big: true, vb: [-72, -52, 144, 108], frame: [[-37, -63], [37, -63], [70, 0], [37, 63], [-37, 63], [-70, 0]], sc: 1.3,
+      // eleven harbours spread evenly around the longer coast
+      ports: coast => Array.from({ length: 11 }, (_, i) => coast[Math.floor((i + 0.5) * coast.length / 11) % coast.length]),
+    });
+  })();
+  const geo = st => (st && st.tiles && st.tiles.length > 19 ? BIG : SMALL);
+  const { HEX, V, E } = SMALL;   // the classic board (kept for older callers)
 
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  function newBoard() {
-    const terr = shuffle(['wood', 'wood', 'wood', 'wood', 'sheep', 'sheep', 'sheep', 'sheep', 'wheat', 'wheat', 'wheat', 'wheat', 'brick', 'brick', 'brick', 'ore', 'ore', 'ore', 'desert']);
+  const rep = (n, x) => Array(n).fill(x);
+  // big = the 5-6 player board: 6 forest, 6 pasture, 6 fields, 5 hills, 5 mountains, 2 deserts, 28 number tokens, 11 harbours
+  function newBoard(big) {
+    const G = big ? BIG : SMALL;
+    const terr = shuffle(big ? [...rep(6, 'wood'), ...rep(6, 'sheep'), ...rep(6, 'wheat'), ...rep(5, 'brick'), ...rep(5, 'ore'), 'desert', 'desert']
+      : ['wood', 'wood', 'wood', 'wood', 'sheep', 'sheep', 'sheep', 'sheep', 'wheat', 'wheat', 'wheat', 'wheat', 'brick', 'brick', 'brick', 'ore', 'ore', 'ore', 'desert']);
+    const bag = big ? [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12] : [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
     let nums;
-    for (let tries = 0; tries < 500; tries++) {
-      const pool = shuffle([2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]);
+    for (let tries = 0; tries < 5000; tries++) {
+      const pool = shuffle([...bag]);
       nums = terr.map(t => (t === 'desert' ? 0 : pool.pop()));
       const red = i => nums[i] === 6 || nums[i] === 8;
-      if (!nums.some((n, i) => red(i) && NEAR[i].some(red))) break;
+      if (!nums.some((n, i) => red(i) && G.NEAR[i].some(red))) break;
     }
-    const portTypes = shuffle(['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
-    return { tiles: terr.map((t, i) => ({ t, n: nums[i] })), robber: terr.indexOf('desert'), ports: PORT_EDGES.map((e, i) => ({ e, type: portTypes[i] })) };
+    const portTypes = shuffle(big ? [...rep(6, 'any'), 'wood', 'brick', 'sheep', 'wheat', 'ore'] : ['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
+    return { tiles: terr.map((t, i) => ({ t, n: nums[i] })), robber: terr.indexOf('desert'), ports: G.PORT_EDGES.map((e, i) => ({ e, type: portTypes[i] })) };
   }
 
   // ---- rules that only need the state ----
@@ -57,15 +84,15 @@ const CAT = (() => {
     hand: p => RES.reduce((t, r) => t + (p.res[r] || 0), 0),
     canPay: (p, cost) => Object.entries(cost).every(([r, n]) => (p.res[r] || 0) >= n),
     ownerAt: (st, v) => st.vert[v] ? st.vert[v].o : -1,
-    distanceOk: (st, v) => !st.vert[v] && V[v].adj.every(a => !st.vert[a]),
-    touchesOwnRoad: (st, pi, v) => V[v].edges.some(e => st.edge[e] === pi),
+    distanceOk: (st, v) => !st.vert[v] && geo(st).V[v].adj.every(a => !st.vert[a]),
+    touchesOwnRoad: (st, pi, v) => geo(st).V[v].edges.some(e => st.edge[e] === pi),
     settlementSpots(st, pi, setup) {
-      const out = [];
+      const out = [], V = geo(st).V;
       for (let v = 0; v < V.length; v++) if (R.distanceOk(st, v) && (setup || R.touchesOwnRoad(st, pi, v))) out.push(v);
       return out;
     },
     roadSpots(st, pi, fromV) {
-      const out = [];
+      const out = [], { V, E } = geo(st);
       E.forEach((e, ei) => {
         if (st.edge[ei] !== undefined) return;
         if (fromV !== undefined) { if (e.a === fromV || e.b === fromV) out.push(ei); return; }
@@ -85,7 +112,7 @@ const CAT = (() => {
       return Object.values(st.vert).filter(b => b.o === pi && (kind === 'city' ? b.city : !b.city)).length;
     },
     ratios(st, pi) {
-      const r = { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 };
+      const r = { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 }, E = geo(st).E;
       st.ports.forEach(pt => {
         const e = E[pt.e];
         if (R.ownerAt(st, e.a) === pi || R.ownerAt(st, e.b) === pi) {
@@ -95,7 +122,7 @@ const CAT = (() => {
       return r;
     },
     longestRoad(st, pi) {
-      const mine = Object.keys(st.edge).map(Number).filter(e => st.edge[e] === pi);
+      const mine = Object.keys(st.edge).map(Number).filter(e => st.edge[e] === pi), { V, E } = geo(st);
       if (!mine.length) return 0;
       let best = 0;
       const used = new Set();
@@ -122,12 +149,20 @@ const CAT = (() => {
     vp: (st, pi) => R.publicVP(st, pi) + (st.players[pi].dev || []).filter(d => d.t === 'vp').length,
     victims(st, pi, hex) {
       const out = new Set();
-      HEX[hex].v.forEach(v => { const o = R.ownerAt(st, v); if (o >= 0 && o !== pi && R.hand(st.players[o]) > 0) out.add(o); });
+      geo(st).HEX[hex].v.forEach(v => { const o = R.ownerAt(st, v); if (o >= 0 && o !== pi && R.hand(st.players[o]) > 0) out.add(o); });
       return [...out];
     },
-    pipsAt: (st, v) => V[v].hexes.reduce((t, h) => t + (PIPS[st.tiles[h].n] || 0), 0),
+    pipsAt: (st, v) => geo(st).V[v].hexes.reduce((t, h) => t + (PIPS[st.tiles[h].n] || 0), 0),
+    // anything this player could build right now (the Special Building Phase skips people who can't build)
+    canBuildAny(st, pi) {
+      const p = st.players[pi];
+      return (R.canPay(p, COST.road) && R.count(st, pi, 'road') < LIMIT.road && R.roadSpots(st, pi).length > 0)
+        || (R.canPay(p, COST.settlement) && R.count(st, pi, 'settlement') < LIMIT.settlement && R.settlementSpots(st, pi).length > 0)
+        || (R.canPay(p, COST.city) && R.count(st, pi, 'city') < LIMIT.city && R.citySpots(st, pi).length > 0)
+        || (R.canPay(p, COST.dev) && (typeof st.deck === 'number' ? st.deck : st.deck.length) > 0);
+    },
   };
-  return { RES, ICON, NAME, COST, LIMIT, PIPS, DEV, COLORS, HEX, V, E, S, R, newBoard, shuffle };
+  return { RES, ICON, NAME, COST, LIMIT, PIPS, DEV, COLORS, HEX, V, E, S, R, newBoard, shuffle, geo, SMALL, BIG };
 })();
 
 /* ======================================================================================= */
@@ -137,13 +172,15 @@ const CAT = (() => {
 class CatanGame {
   constructor({ players }, io) {
     this.io = io; this.gen = 0;
-    const b = CAT.newBoard();
-    const deck = CAT.shuffle([...Array(14).fill('knight'), ...Array(5).fill('vp'), 'roads', 'roads', 'plenty', 'plenty', 'mono', 'mono']);
+    const big = players.length > 4;   // 5-6 players: the extension board, a bigger development deck and the Special Building Phase
+    const b = CAT.newBoard(big);
+    const deck = CAT.shuffle(big ? [...Array(20).fill('knight'), ...Array(5).fill('vp'), ...Array(3).fill('roads'), ...Array(3).fill('plenty'), ...Array(3).fill('mono')]
+      : [...Array(14).fill('knight'), ...Array(5).fill('vp'), 'roads', 'roads', 'plenty', 'plenty', 'mono', 'mono']);
     this.st = {
       tiles: b.tiles, robber: b.robber, ports: b.ports, vert: {}, edge: {}, deck,
       players: players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, kind: p.kind, color: CAT.COLORS[i], res: { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }, dev: [], knights: 0 })),
       turn: 0, phase: 'setup', dice: [3, 4], rolling: false, rolled: false, devPlayed: false, army: -1, road: -1,
-      msg: 'Place your first settlement', log: [], offer: null, over: false, winner: -1, seq: 0, setupLeft: null, last: null,
+      msg: 'Place your first settlement', log: [], offer: null, sp: big, sbp: null, over: false, winner: -1, seq: 0, setupLeft: null, last: null,
     };
   }
   static restore(st, io) { const g = Object.create(CatanGame.prototype); g.io = io; g.gen = 0; g.st = st; st.rolling = false; st.offer = null; return g; }
@@ -178,7 +215,7 @@ class CatanGame {
       let v;
       for (;;) { const a = await this.ask(pi, 'setup-s', { second }); v = a && a.v; if (R.settlementSpots(st, pi, true).includes(v)) break; }
       st.vert[v] = { o: pi, city: false }; st.last = { v };
-      if (second) CAT.V[v].hexes.forEach(h => { const t = st.tiles[h].t; if (t !== 'desert') this.gain(pi, t); });
+      if (second) CAT.geo(st).V[v].hexes.forEach(h => { const t = st.tiles[h].t; if (t !== 'desert') this.gain(pi, t); });
       this.io.fx('build', pi); st.msg = `${this.name(pi)}: place a road`; this.up();
       let e;
       for (;;) { const a = await this.ask(pi, 'setup-r', { v }); e = a && a.e; if (R.roadSpots(st, pi, v).includes(e)) break; }
@@ -212,6 +249,12 @@ class CatanGame {
         await this.moveRobber(pi); stage = st.rolled ? 'main' : 'pre';
       } else if (stage === 'steal') {
         await this.steal(pi, CAT.R.victims(st, pi, st.robber)); st.phase = 'main'; this.up(); stage = st.rolled ? 'main' : 'pre';
+      } else if (stage === 'special') {
+        const sb = st.sbp;
+        while (sb && sb.left.length && !st.over) { await this.specialTurn(sb.left[0]); if (st.over) return; sb.left.shift(); }
+        if (st.over) return;
+        const owner = sb ? sb.owner : st.turn; st.sbp = null;
+        this.nextTurn(owner); stage = 'pre';
       } else if (stage === 'free-road') {
         await this.freeRoads(pi); stage = 'main';
       } else {
@@ -226,18 +269,42 @@ class CatanGame {
           }
         }
         if (st.over) return;
-        const next = (pi + 1) % n;
-        st.turn = next; st.phase = 'pre'; st.rolled = false; st.devPlayed = false; st.offer = null;
-        this.P(next).dev.forEach(d => { d.new = false; });
-        this.up(); stage = 'pre';
+        // 5-6 players: every other player, in turn order, may build before the next turn (Special Building Phase)
+        if (st.sp) { st.sbp = { owner: pi, left: Array.from({ length: n - 1 }, (_, k) => (pi + 1 + k) % n) }; stage = 'special'; continue; }
+        this.nextTurn(pi); stage = 'pre';
       }
     }
+  }
+  nextTurn(pi) {
+    const st = this.st, next = (pi + 1) % st.players.length;
+    st.turn = next; st.phase = 'pre'; st.rolled = false; st.devPlayed = false; st.offer = null;
+    this.P(next).dev.forEach(d => { d.new = false; });
+    this.up();
+  }
+  // Special Building Phase: build (roads, settlements, cities, development cards) or skip. No trading, no playing cards.
+  // Players who cannot afford anything are passed over without a prompt.
+  async specialTurn(q) {
+    const st = this.st;
+    if (!CAT.R.canBuildAny(st, q)) return;
+    st.turn = q; st.phase = 'special'; st.rolled = true;
+    st.msg = `Special building: ${this.name(q)} may build`; this.up();
+    if (this.P(q).kind === 'cpu') { await this.sleep(450); await this.cpuMain(q, true); }
+    else {
+      for (let guard = 0; guard < 40 && !st.over && CAT.R.canBuildAny(st, q); guard++) {
+        st.phase = 'special'; st.msg = `Special building: ${this.name(q)} may build`;
+        const a = await this.ask(q, 'special');
+        if (!a || a.type === 'end') break;
+        await this.action(q, a);
+      }
+    }
+    if (!st.over) { st.phase = 'special'; this.up(); }
   }
   // Which step of the current turn a saved game was in. Saves from before turn phases were stored (no st.v) are
   // only trusted for the robber/discard/steal steps; anything else restarts the turn at the roll.
   resumeStage(freshAfterSetup) {
     const st = this.st, ph = st.phase;
     if (freshAfterSetup) return 'pre';
+    if (st.sbp && st.sbp.left) return 'special';
     if (ph === 'discard' && st.rolled) return 'discard';
     if (ph === 'robber') return 'robber';
     if (ph === 'steal') return 'steal';
@@ -262,10 +329,10 @@ class CatanGame {
       await this.discards();
       await this.moveRobber(pi);
     } else {
-      const got = st.players.map(() => ({}));
+      const got = st.players.map(() => ({})), G = CAT.geo(st);
       st.tiles.forEach((tile, h) => {
         if (tile.n !== sum || h === st.robber) return;
-        CAT.HEX[h].v.forEach(v => { const b = st.vert[v]; if (b) { const k = b.city ? 2 : 1; this.gain(b.o, tile.t, k); got[b.o][tile.t] = (got[b.o][tile.t] || 0) + k; } });
+        G.HEX[h].v.forEach(v => { const b = st.vert[v]; if (b) { const k = b.city ? 2 : 1; this.gain(b.o, tile.t, k); got[b.o][tile.t] = (got[b.o][tile.t] || 0) + k; } });
       });
       const parts = got.map((g, i) => Object.keys(g).length ? `${this.name(i)} ${Object.entries(g).map(([r, k]) => k + CAT.ICON[r]).join(' ')}` : '').filter(Boolean);
       this.log(`${this.name(pi)} rolled ${sum}${parts.length ? ' — ' + parts.join(' · ') : ' — nothing produced'}`);
@@ -294,7 +361,7 @@ class CatanGame {
     const st = this.st;
     st.phase = 'robber'; st.msg = this.name(pi) === 'You' ? 'You are moving the robber' : `${this.name(pi)} is moving the robber`; this.up();
     let h;
-    for (;;) { const a = await this.ask(pi, 'robber'); h = a && a.h; if (Number.isInteger(h) && h >= 0 && h < 19 && h !== st.robber) break; }
+    for (;;) { const a = await this.ask(pi, 'robber'); h = a && a.h; if (Number.isInteger(h) && h >= 0 && h < st.tiles.length && h !== st.robber) break; }
     st.robber = h; this.io.fx('robber'); this.up();
     await this.steal(pi, CAT.R.victims(st, pi, h));
     st.phase = 'main'; this.up();
@@ -371,6 +438,7 @@ class CatanGame {
   async action(pi, a) {
     const st = this.st, p = this.P(pi), R = CAT.R;
     if (!a || !st.rolled) return;
+    if (st.phase === 'special' && !['road', 'settlement', 'city', 'dev'].includes(a.type)) return;   // special building: build only
     if (a.type === 'road' && R.canPay(p, CAT.COST.road) && R.count(st, pi, 'road') < CAT.LIMIT.road && R.roadSpots(st, pi).includes(a.e)) {
       this.pay(pi, CAT.COST.road); st.edge[a.e] = pi; st.last = { e: a.e }; this.log(`${p.name} built a road`); this.io.fx('build', pi); this.updateRoad();
     } else if (a.type === 'settlement' && R.canPay(p, CAT.COST.settlement) && R.count(st, pi, 'settlement') < CAT.LIMIT.settlement && R.settlementSpots(st, pi).includes(a.v)) {
@@ -419,24 +487,24 @@ class CatanGame {
 
   /* ---------------- computer players (also used when a person's time runs out) ---------------- */
   vScore(v, pi) {
-    const st = this.st, hexes = CAT.V[v].hexes.filter(h => h !== st.robber);
+    const st = this.st, hexes = CAT.geo(st).V[v].hexes.filter(h => h !== st.robber);
     const res = new Set(hexes.map(h => st.tiles[h].t).filter(t => t !== 'desert'));
     let s = hexes.reduce((t, h) => t + (CAT.PIPS[st.tiles[h].n] || 0), 0) + res.size * 1.5;
-    const mine = new Set(Object.keys(st.vert).filter(x => st.vert[x].o === pi).flatMap(x => CAT.V[x].hexes.map(h => st.tiles[h].t)));
+    const mine = new Set(Object.keys(st.vert).filter(x => st.vert[x].o === pi).flatMap(x => CAT.geo(st).V[x].hexes.map(h => st.tiles[h].t)));
     res.forEach(r => { if (!mine.has(r)) s += 1.2; });
     if (res.has('brick') || res.has('wood')) s += 0.6;
-    st.ports.forEach(pt => { const e = CAT.E[pt.e]; if (e.a === v || e.b === v) s += pt.type === 'any' ? 1 : res.has(pt.type) ? 2 : 0.5; });
+    st.ports.forEach(pt => { const e = CAT.geo(st).E[pt.e]; if (e.a === v || e.b === v) s += pt.type === 'any' ? 1 : res.has(pt.type) ? 2 : 0.5; });
     return s;
   }
   bestRoad(pi, spots) {
     const st = this.st, R = CAT.R;
     let best = spots[0], bs = -1;
     for (const e of spots) {
-      const far = [CAT.E[e].a, CAT.E[e].b].filter(v => !R.touchesOwnRoad(st, pi, v) || R.ownerAt(st, v) === -1);
+      const far = [CAT.geo(st).E[e].a, CAT.geo(st).E[e].b].filter(v => !R.touchesOwnRoad(st, pi, v) || R.ownerAt(st, v) === -1);
       let s = 0;
       for (const v of far) {
         if (R.distanceOk(st, v)) s = Math.max(s, this.vScore(v, pi) + 3);
-        CAT.V[v].adj.forEach(w => { if (R.distanceOk(st, w)) s = Math.max(s, this.vScore(w, pi) * 0.75); });
+        CAT.geo(st).V[v].adj.forEach(w => { if (R.distanceOk(st, w)) s = Math.max(s, this.vScore(w, pi) * 0.75); });
       }
       s += Math.random();
       if (s > bs) { bs = s; best = e; }
@@ -460,7 +528,7 @@ class CatanGame {
       case 'setup-r': return { e: this.bestRoad(pi, R.roadSpots(st, pi, data.v)) };
       case 'free-road': { const s = R.roadSpots(st, pi); return { e: s.length ? this.bestRoad(pi, s) : -1 }; }
       case 'pre': {
-        const threatened = CAT.HEX[st.robber].v.some(v => R.ownerAt(st, v) === pi);
+        const threatened = CAT.geo(st).HEX[st.robber].v.some(v => R.ownerAt(st, v) === pi);
         if (this.canPlay(pi, 'knight') && (threatened || (p.knights >= 2 && st.army !== pi && Math.random() < 0.5))) return { type: 'play', card: 'knight' };
         return { type: 'roll' };
       }
@@ -469,7 +537,7 @@ class CatanGame {
         st.tiles.forEach((t, h) => {
           if (h === st.robber) return;
           let s = Math.random() * 0.5;
-          CAT.HEX[h].v.forEach(v => { const b = st.vert[v]; if (!b) return; const w = (b.city ? 2 : 1) * (CAT.PIPS[t.n] || 0); s += b.o === pi ? -3 * w : w * (1 + R.publicVP(st, b.o) / 5); });
+          CAT.geo(st).HEX[h].v.forEach(v => { const b = st.vert[v]; if (!b) return; const w = (b.city ? 2 : 1) * (CAT.PIPS[t.n] || 0); s += b.o === pi ? -3 * w : w * (1 + R.publicVP(st, b.o) / 5); });
           if (s > bs) { bs = s; best = h; }
         });
         return { h: best };
@@ -488,19 +556,20 @@ class CatanGame {
         return { accept: fair && spare && (gets.includes(need) || Math.random() < 0.25) };
       }
       case 'pick': return { p: data.yes[0] };
-      case 'main': return { type: 'end' };
+      case 'main': case 'special': return { type: 'end' };
       default: return null;
     }
   }
-  async cpuMain(pi) {
+  async cpuMain(pi, special) {
     const st = this.st, R = CAT.R, p = this.P(pi);
     let offered = false;
     for (let guard = 0; guard < 14 && !st.over; guard++) {
       await this.sleep(420);
       // development cards
-      if (this.canPlay(pi, 'roads') && R.count(st, pi, 'road') < 14 && !R.settlementSpots(st, pi).length) { await this.playDev(pi, { card: 'roads' }); continue; }
-      if (this.canPlay(pi, 'plenty')) { await this.playDev(pi, { card: 'plenty', res: [this.neediest(pi), this.neediest(pi)] }); continue; }
-      if (this.canPlay(pi, 'mono')) {
+      if (special) { if (!R.canBuildAny(st, pi)) break; }
+      else if (this.canPlay(pi, 'roads') && R.count(st, pi, 'road') < 14 && !R.settlementSpots(st, pi).length) { await this.playDev(pi, { card: 'roads' }); continue; }
+      if (!special && this.canPlay(pi, 'plenty')) { await this.playDev(pi, { card: 'plenty', res: [this.neediest(pi), this.neediest(pi)] }); continue; }
+      if (!special && this.canPlay(pi, 'mono')) {
         const r = CAT.RES.reduce((a, b) => (st.players.reduce((t, q, i) => t + (i !== pi ? q.res[b] : 0), 0) > st.players.reduce((t, q, i) => t + (i !== pi ? q.res[a] : 0), 0) ? b : a));
         if (st.players.reduce((t, q, i) => t + (i !== pi ? q.res[r] : 0), 0) >= 3) { await this.playDev(pi, { card: 'mono', res: r }); continue; }
       }
@@ -511,6 +580,7 @@ class CatanGame {
       const roads = R.roadSpots(st, pi);
       if (!spots.length && roads.length && R.canPay(p, CAT.COST.road) && R.count(st, pi, 'road') < 15) { await this.action(pi, { type: 'road', e: this.bestRoad(pi, roads) }); continue; }
       if (R.canPay(p, CAT.COST.dev) && st.deck.length && (R.hand(p) >= 5 || !cities.length)) { await this.action(pi, { type: 'dev' }); continue; }
+      if (special) break;   // no trading while special building
       // trade toward the next build
       const target = cities.length ? CAT.COST.city : spots.length ? CAT.COST.settlement : CAT.COST.road;
       const missing = CAT.RES.filter(r => (target[r] || 0) > p.res[r]);
@@ -545,7 +615,8 @@ CatanGame.ABORT = Symbol('abort');
 /*  View                                                                                   */
 /* ======================================================================================= */
 const CatanView = (() => {
-  const { RES, ICON, NAME, COST, DEV, HEX, V, E, S, R, PIPS } = CAT;
+  const { RES, ICON, NAME, COST, DEV, S, R, PIPS } = CAT;
+  const geo = CAT.geo;
   const esc = s => UI.esc(s);
   // ---- drawing: a tilted "2.5D" island. Positions on the ground are squashed vertically by K (the table is seen at an
   // angle) and tiles/cliffs are extruded downwards, while trees, mountains, tokens and pieces stand upright and are
@@ -562,15 +633,14 @@ const CatanView = (() => {
   const hexP = (h, k) => [0, 1, 2, 3, 4, 5].map(i => { const a = (60 * i - 30) * Math.PI / 180; return [h.x + S * k * Math.cos(a), (h.y + S * k * Math.sin(a)) * K]; });
   const down = (pts, d) => pts.map(([x, y]) => [x, y + d]);
   // the island's outline (corners that touch the sea, in order round the coast)
-  const COAST = (() => {
+  const coastOf = ({ V, E }) => {
     const nb = new Map(), add = (a, b) => (nb.get(a) || nb.set(a, []).get(a)).push(b);
     E.filter(e => e.hexes.length === 1).forEach(e => { add(e.a, e.b); add(e.b, e.a); });
     const start = nb.keys().next().value, out = [start];
     for (let prev = -1, cur = start, guard = 0; guard < 100; guard++) { const nx = nb.get(cur).find(v => v !== prev); if (nx === start) break; out.push(nx); prev = cur; cur = nx; }
     return out.map(v => [V[v].x, V[v].y * K]);
-  })();
-  const FRAME = [[-30, -48], [30, -48], [54, 0], [30, 48], [-30, 48], [-54, 0]];
-  const frameP = k => FRAME.map(([x, y]) => [x * k, y * k * K]);
+  };
+  const frameP = (G, k) => G.frame.map(([x, y]) => [x * k, y * k * K]);
   const pathD = pts => 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L') + 'Z';
   // little upright illustrations: [symbol, local x, local y, scale] — local coordinates are on the flat (unsquashed) tile
   const DECOR = {
@@ -627,9 +697,11 @@ const CatanView = (() => {
     + Object.entries(SYM).map(([k, s]) => `<g id="d-${k}">${s}</g>`).join('')
     + '</defs>';
   // the sea, frame, waves and island base never change during a game
-  const BASE = (() => {
-    const outer = frameP(1), inner = frameP(0.955), coast = pathD(COAST);
-    const WAVES = [[-50, -4], [-47.5, 9], [-44, -17], [-42, 21], [-38.5, -27], [48.5, -6], [46.5, 8], [43.5, -19], [41.5, 22], [37.5, 30], [-36, 32], [-22, -42.5], [16, -43], [-12, 43], [22, 43]];
+  const BASES = new WeakMap();
+  const baseOf = G => { let b = BASES.get(G); if (!b) BASES.set(G, b = makeBase(G)); return b; };
+  const makeBase = G => {
+    const outer = frameP(G, 1), inner = frameP(G, 0.955), coast = pathD(coastOf(G));
+    const WAVES = [[-50, -4], [-47.5, 9], [-44, -17], [-42, 21], [-38.5, -27], [48.5, -6], [46.5, 8], [43.5, -19], [41.5, 22], [37.5, 30], [-36, 32], [-22, -42.5], [16, -43], [-12, 43], [22, 43]].map(([x, y]) => [x * G.sc, y * G.sc]);
     return `<path d="${pathD(down(outer, 4).map(([x, y]) => [x + 1, y]))}" class="fr-sh" filter="url(#f-soft)"/>
       <path d="${pathD(down(outer, 2.6))}" class="fr-side"/><path d="${pathD(outer)}" class="fr-top"/>
       <path d="${pathD(inner)}" class="sea"/><path d="${pathD(inner)}" class="sea-edge"/>
@@ -638,9 +710,9 @@ const CatanView = (() => {
       <path d="${coast}" transform="translate(.8 ${BD + 1.6})" class="isl-sh" filter="url(#f-soft)"/>
       <path d="${coast}" class="surf sync"/>
       <path d="${coast}" transform="translate(0 ${BD})" class="cliff"/><path d="${coast}" class="beach"/>`;
-  })();
-  const tileBody = (h, t) => {
-    const H = HEX[h], top = ptsStr(hexP(H, 0.94)), c = hexP(H, 0.94), side = ptsStr([c[0], c[1], c[2], c[3], ...down([c[3], c[2], c[1], c[0]], TD)]);
+  };
+  const tileBody = (G, h, t) => {
+    const H = G.HEX[h], top = ptsStr(hexP(H, 0.94)), c = hexP(H, 0.94), side = ptsStr([c[0], c[1], c[2], c[3], ...down([c[3], c[2], c[1], c[0]], TD)]);
     const flip = h % 2 ? -1 : 1;
     const decor = DECOR[t.t].map(([s, x, y, k]) => [s, H.x + x * flip, (H.y + y) * K, k]).sort((a, b) => a[2] - b[2])
       .map(([s, x, y, k]) => `<use href="#d-${s}" transform="translate(${f(x)} ${f(y)})${k !== 1 ? ` scale(${k})` : ''}"/>`).join('');
@@ -681,9 +753,9 @@ const CatanView = (() => {
   // description shared by several spots gets "option k of n", numbered top-to-bottom then left-to-right. That order
   // comes from the fixed board geometry, so a spot's name is stable for the whole game.
   const nameCache = new WeakMap();
-  const baseV = (st, v) => `corner of ${tilesText(st, V[v].hexes)}, ${compass(V[v].x, V[v].y)} of the island`;
-  const baseE = (st, e) => { const A = V[E[e].a], B = V[E[e].b]; return `side between ${tilesText(st, E[e].hexes)}${E[e].hexes.length === 1 ? ' and the sea' : ''}, ${compass((A.x + B.x) / 2, (A.y + B.y) / 2)} of the island`; };
-  const baseH = (st, h) => `${tileName(st, h)} tile, ${compass(HEX[h].x, HEX[h].y)} of the island`;
+  const baseV = (st, v) => { const V = geo(st).V; return `corner of ${tilesText(st, V[v].hexes)}, ${compass(V[v].x, V[v].y)} of the island`; };
+  const baseE = (st, e) => { const { V, E } = geo(st), A = V[E[e].a], B = V[E[e].b]; return `side between ${tilesText(st, E[e].hexes)}${E[e].hexes.length === 1 ? ' and the sea' : ''}, ${compass((A.x + B.x) / 2, (A.y + B.y) / 2)} of the island`; };
+  const baseH = (st, h) => `${tileName(st, h)} tile, ${compass(geo(st).HEX[h].x, geo(st).HEX[h].y)} of the island`;
   function uniq(items) {   // items: [{ key, base, x, y }] → Map key → unique name
     const groups = new Map();
     items.forEach(it => (groups.get(it.base) || groups.set(it.base, []).get(it.base)).push(it));
@@ -697,6 +769,7 @@ const CatanView = (() => {
   function names(st) {
     let n = nameCache.get(st.tiles);
     if (!n) {
+      const { V, E, HEX } = geo(st);
       n = {
         v: uniq(V.map((p, v) => ({ key: v, base: baseV(st, v), x: p.x, y: p.y }))),
         e: uniq(E.map((e, i) => ({ key: i, base: baseE(st, i), x: (V[e.a].x + V[e.b].x) / 2, y: (V[e.a].y + V[e.b].y) / 2 }))),
@@ -714,14 +787,14 @@ const CatanView = (() => {
   function board(st, opts) {
     const targets = opts.targets || {};
     const phase = opts.phase;
-    const pv = v => [V[v].x, V[v].y * K];
+    const G = geo(st), { V, E, HEX } = G, pv = v => [V[v].x, V[v].y * K];
     // tiles, back to front
     const order = HEX.map((_, h) => h).sort((a, b) => HEX[a].y - HEX[b].y || HEX[a].x - HEX[b].x);
     let tiles = '', toks = '';
     order.forEach(h => {
       const t = st.tiles[h], H = HEX[h], target = targets.hex && targets.hex.includes(h), hot = st.prod && st.prod.n === t.n && h !== st.robber;
       const tAttr = target ? ` role="button" tabindex="0" aria-label="${esc(`Move robber to ${hName(st, h)}`)}"` : ` role="img" aria-label="${esc(hName(st, h))}"`;
-      tiles += `<g class="tile t-${t.t}${target ? ' target' : ''}${hot ? ' hot' : ''}" data-h="${h}"${tAttr}>${tileBody(h, t)}</g>`;
+      tiles += `<g class="tile t-${t.t}${target ? ' target' : ''}${hot ? ' hot' : ''}" data-h="${h}"${tAttr}>${tileBody(G, h, t)}</g>`;
       if (t.n) toks += token(H.x, H.y * K, t.n, hot);
     });
     // harbours: wooden piers out to a token in the sea
@@ -760,10 +833,10 @@ const CatanView = (() => {
     let vt = '';
     (targets.vert || []).forEach(v => {
       const [x, y] = pv(v), upgrade = st.vert[v] && !st.vert[v].city;
-      vt += `<circle cx="${f(x)}" cy="${f(y)}" r="2.3" class="vtarget" data-v="${v}" role="button" tabindex="0" aria-label="${esc(`${upgrade ? 'Upgrade your settlement to a city at' : 'Place settlement at'} ${vName(st, v)}`)}"/>`;
+      vt += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(2.3 * G.sc)}" class="vtarget" data-v="${v}" role="button" tabindex="0" aria-label="${esc(`${upgrade ? 'Upgrade your settlement to a city at' : 'Place settlement at'} ${vName(st, v)}`)}"/>`;
     });
-    return `<svg class="cat-svg" viewBox="-56 -40.5 112 85" role="group" aria-label="Island board">${DEFS}
-      <g aria-hidden="true">${BASE}</g>${tiles}<g class="ports" aria-hidden="true">${ports}</g><g class="toks" aria-hidden="true">${toks}</g>${roads}${pieces.map(p => p.s).join('')}${vt}</svg>`;
+    return `<svg class="cat-svg" viewBox="${G.vb.join(' ')}" role="group" aria-label="Island board">${DEFS}
+      <g aria-hidden="true">${baseOf(G)}</g>${tiles}<g class="ports" aria-hidden="true">${ports}</g><g class="toks" aria-hidden="true">${toks}</g>${roads}${pieces.map(p => p.s).join('')}${vt}</svg>`;
   }
 
   const costHTML = c => Object.entries(c).map(([r, n]) => `<i>${ICON[r].repeat(n)}</i>`).join('');
@@ -794,7 +867,7 @@ const CatanView = (() => {
     const hand = handHTML(p);
     const devs = p.dev.length ? `<div class="cat-devs">${p.dev.map(d => `<span class="dv${d.new ? ' new' : ''}">${{ knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', mono: '💰' }[d.t]} ${DEV[d.t]}</span>`).join('')}</div>` : '';
     const msg = `<div class="cat-msg">${esc(st.msg)}${opts.timer || ''}</div>`;
-    if (!pr) return `<div class="dock cat-dock">${msg}${hand}${devs}<div class="cat-wait">${st.over ? '' : `${esc(cur.name)} is playing…`}</div></div>`;
+    if (!pr) return `<div class="dock cat-dock">${msg}${hand}${devs}<div class="cat-wait">${st.over ? '' : `${esc(cur.name)} is ${st.phase === 'special' ? 'special building' : 'playing'}…`}</div></div>`;
     const ph = pr.phase;
     let body = '';
     if (ph === 'setup-s') body = `<div class="cat-ask">Tap a glowing spot to place your ${pr.data.second ? 'second ' : ''}settlement${pr.data.second ? ' — it collects starting resources' : ''}</div>`;
@@ -812,7 +885,8 @@ const CatanView = (() => {
         <div class="act-row"><button class="b b-ghost" data-k="respond" data-a="0">Decline</button><button class="b b-call" data-k="respond" data-a="1">Accept</button></div>`;
     } else if (ph === 'pick') body = `<div class="cat-ask">Accepted by:</div><div class="act-row">${pr.data.yes.map(v => `<button class="b b-call" data-k="pick" data-p="${v}">Trade with ${esc(st.players[v].name)}</button>`).join('')}<button class="b b-ghost" data-k="pick" data-p="-1">Cancel</button></div>`;
     else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button>${p.dev.some(d => d.t === 'knight' && !d.new) && !st.devPlayed ? '<button class="b b-ghost" data-k="play" data-c="knight">⚔️ Knight</button>' : ''}</div>`;
-    else if (ph === 'main') {
+    else if (ph === 'main' || ph === 'special') {
+      const sp = ph === 'special';
       if (opts.mode) body = `<div class="cat-ask">Tap a glowing ${opts.mode === 'road' ? 'side' : 'spot'} to build your ${opts.mode}</div><button class="b b-ghost" data-k="cancel">Cancel</button>`;
       else if (opts.trade) body = tradeHTML(st, me, p, opts.trade);
       else if (opts.pickRes) body = `<div class="cat-ask">${opts.pickRes.card === 'mono' ? 'Monopoly: take every card of' : `Year of Plenty: pick ${2 - opts.pickRes.res.length} more`}</div>
@@ -825,8 +899,9 @@ const CatanView = (() => {
           <button data-k="mode" data-m="settlement" ${can('settlement') && R.settlementSpots(st, me).length ? '' : 'disabled'}><b>Settlement</b>${costHTML(COST.settlement)}</button>
           <button data-k="mode" data-m="city" ${can('city') && R.citySpots(st, me).length ? '' : 'disabled'}><b>City</b>${costHTML(COST.city)}</button>
           <button data-k="dev" ${can('dev') && (typeof st.deck === 'number' ? st.deck : st.deck.length) > 0 ? '' : 'disabled'}><b>Dev card</b>${costHTML(COST.dev)}</button></div>
-          ${playable.length ? `<div class="act-row">${playable.map(t => `<button class="b b-ghost" data-k="play" data-c="${t}">Play ${DEV[t]}</button>`).join('')}</div>` : ''}
-          <div class="act-row"><button class="b b-ghost" data-k="trade">⇄ Trade</button><button class="b b-raise" data-k="end">End turn</button></div>`;
+          ${playable.length && !sp ? `<div class="act-row">${playable.map(t => `<button class="b b-ghost" data-k="play" data-c="${t}">Play ${DEV[t]}</button>`).join('')}</div>` : ''}
+          ${sp ? '<div class="cat-ask">Special building: build something, or Skip</div><div class="act-row"><button class="b b-raise" data-k="end">Skip</button></div>'
+            : '<div class="act-row"><button class="b b-ghost" data-k="trade">⇄ Trade</button><button class="b b-raise" data-k="end">End turn</button></div>'}`;
       }
     }
     return `<div class="dock cat-dock">${msg}${hand}${devs}${body}</div>`;
@@ -854,9 +929,10 @@ const CatanView = (() => {
     if (pr.phase === 'setup-r') return { edge: R.roadSpots(st, me, pr.data.v) };
     if (pr.phase === 'free-road') return { edge: R.roadSpots(st, me) };
     if (pr.phase === 'robber') return { hex: st.tiles.map((_, h) => h).filter(h => h !== st.robber) };
-    if (pr.phase === 'main' && opts.mode === 'road') return { edge: R.roadSpots(st, me) };
-    if (pr.phase === 'main' && opts.mode === 'settlement') return { vert: R.settlementSpots(st, me) };
-    if (pr.phase === 'main' && opts.mode === 'city') return { vert: R.citySpots(st, me) };
+    const mp = pr.phase === 'main' || pr.phase === 'special';
+    if (mp && opts.mode === 'road') return { edge: R.roadSpots(st, me) };
+    if (mp && opts.mode === 'settlement') return { vert: R.settlementSpots(st, me) };
+    if (mp && opts.mode === 'city') return { vert: R.citySpots(st, me) };
     return {};
   }
   // One persistent polite live region (the board is re-rendered with innerHTML, which would drop a region inside it).
@@ -891,8 +967,8 @@ const CatanView = (() => {
     else if (st.over) announce(`Game over. ${st.players[st.winner].name} wins.`);
     const dice = opts.rollingFace && st.rolling ? opts.rollingFace : st.dice;
     return `<div class="cat">
-      <div class="cat-players">${playersHTML(st, opts.me)}</div>
-      <div class="cat-board">${board(st, { targets: tg, mode: opts.mode, phase: opts.prompt && opts.prompt.phase })}
+      <div class="cat-players${st.players.length > 4 ? ' many' : ''}">${playersHTML(st, opts.me)}</div>
+      <div class="cat-board${CAT.geo(st).big ? ' big' : ''}" style="aspect-ratio:${CAT.geo(st).vb[2]} / ${CAT.geo(st).vb[3]}">${board(st, { targets: tg, mode: opts.mode, phase: opts.prompt && opts.prompt.phase })}
         <div class="cat-dice${st.rolling ? ' rolling' : ''}">${dice.map(n => `<span class="ludo-die small" data-n="${n}">${'<i></i>'.repeat(n)}</span>`).join('')}</div></div>
       ${dock(st, opts)}
       ${opts.footer || ''}
@@ -910,12 +986,12 @@ function catanClick(b, st, me, prompt, ui, answer) {
   if (b.dataset.v !== undefined && ph) {
     const v = +b.dataset.v;
     if (ph === 'setup-s') return answer({ v });
-    if (ph === 'main' && (ui.mode === 'settlement' || ui.mode === 'city')) { const m = ui.mode; ui.mode = null; return answer({ type: m, v }); }
+    if ((ph === 'main' || ph === 'special') && (ui.mode === 'settlement' || ui.mode === 'city')) { const m = ui.mode; ui.mode = null; return answer({ type: m, v }); }
   }
   if (b.dataset.e !== undefined && ph) {
     const e = +b.dataset.e;
     if (ph === 'setup-r' || ph === 'free-road') return answer({ e });
-    if (ph === 'main' && ui.mode === 'road') { ui.mode = null; return answer({ type: 'road', e }); }
+    if ((ph === 'main' || ph === 'special') && ui.mode === 'road') { ui.mode = null; return answer({ type: 'road', e }); }
   }
   if (b.dataset.h !== undefined && ph === 'robber') return answer({ h: +b.dataset.h });
   if (!k) return false;
@@ -959,9 +1035,10 @@ function catanClick(b, st, me, prompt, ui, answer) {
 /* ======================================================================================= */
 const Catan = (() => {
   const KEY = 'cardroom.catan';
-  const CPU = ['Raju', 'Meena', 'Arjun'];
+  const CPU = ['Raju', 'Meena', 'Arjun', 'Priya', 'Kabir'];
   let el = null, game = null, waiter = null, ui = {}, rollFace = [1, 1], rollTimer = null;
   let setup = load('setup') || { cpus: 3 };
+  setup.cpus = Math.max(1, Math.min(5, +setup.cpus || 3));
   function load(k) { try { return JSON.parse(localStorage.getItem(KEY + '.' + k)); } catch { return null; } }
   function save() { try { if (game) localStorage.setItem(KEY + '.game', JSON.stringify(game.st)); localStorage.setItem(KEY + '.setup', JSON.stringify(setup)); } catch {} }
   const io = {
@@ -988,7 +1065,8 @@ const Catan = (() => {
       <a class="tile t-friends online-cta" href="#mp"><div class="art"><span class="biz-art">📱</span></div>
         <div class="txt"><b>Play with friends</b><small>Everyone on their own phone — create a room and pick Settlers</small></div><span class="go">›</span></a>
       <div class="or"><span>or play against the computer</span></div>
-      <div class="opts"><label>Computer players <span class="stepper"><button data-s="-1" ${setup.cpus <= 1 ? 'disabled' : ''}>−</button><b>${setup.cpus}</b><button data-s="1" ${setup.cpus >= 3 ? 'disabled' : ''}>+</button></span></label></div>
+      <div class="opts"><label>Computer players <span class="stepper"><button data-s="-1" ${setup.cpus <= 1 ? 'disabled' : ''}>−</button><b>${setup.cpus}</b><button data-s="1" ${setup.cpus >= 5 ? 'disabled' : ''}>+</button></span></label></div>
+      <p class="hint small">${setup.cpus >= 4 ? '5-6 players: the bigger island of the 5-6 player extension, with a Special Building Phase after every turn.' : 'Classic island for 2-4 players. Add a fourth computer for the bigger 5-6 player island.'}</p>
       <p class="hint small">Build roads, settlements and cities on a random island. Roll for resources, trade with the bank, harbours and other players, buy development cards, and race to 10 victory points. Longest Road and Largest Army are worth 2 points each.</p>
       ${load('game') && !load('game').over ? '<button class="b b-ghost wide" data-k="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-k="start">Start game</button>
@@ -1002,7 +1080,7 @@ const Catan = (() => {
   function onClick(e) {
     const b = e.target.closest('button, [data-v], [data-e], [data-h]'); if (!b) return;
     if (!game) {
-      if (b.dataset.s) { setup.cpus = Math.min(3, Math.max(1, setup.cpus + +b.dataset.s)); save(); return renderSetup(); }
+      if (b.dataset.s) { setup.cpus = Math.min(5, Math.max(1, setup.cpus + +b.dataset.s)); save(); return renderSetup(); }
       if (b.dataset.k === 'start') return start();
       if (b.dataset.k === 'resume') return start(load('game'));
       return;
