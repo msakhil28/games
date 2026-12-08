@@ -511,3 +511,12 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
 .sidebets { width: 26%; }
 .sidebets.l { left: 7%; } .sidebets.r { right: 7%; }
 .sidebets i, .sidebets b, .sidebets span { white-space: normal; overflow-wrap: anywhere; }
+
+/* Containment fixes found by the "child inside its parent" sweep */
+#view .opts label { min-width: 0; }
+#view .opts select { min-width: 0; max-width: 62%; text-overflow: ellipsis; }
+#view .car-top > .car-team { min-width: 0; }
+#view .car-top > .car-team { white-space: nowrap; text-overflow: ellipsis; }
+#view .ludo-side .b { min-width: 0; max-width: 100%; box-sizing: border-box; padding-left: 8px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view .car-top > .car-team strong { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+#view .car-top > .car-team span { flex: none; }
