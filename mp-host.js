@@ -3,6 +3,7 @@
 // member a personalised view (so nobody receives the other players' hidden cards).
 const BOT_NAMES = ['Ace 🤖', 'Bella 🤖', 'Cruz 🤖', 'Dex 🤖', 'Echo 🤖', 'Faye 🤖', 'Gus 🤖'];
 const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', '👉', '⏰', '👀', '😴'];   // 👉 poke · ⏰ hurry up · 👀 watching · 😴 waiting…
+const EMOTE_LABELS = { '👍': 'Thumbs up', '😂': 'Laughing', '😱': 'Shocked', '🔥': 'On fire', '💸': 'Money', '🤔': 'Thinking', '🙈': 'Oops', '🎉': 'Celebrate', '👉': 'Poke', '⏰': 'Hurry up', '👀': 'Watching', '😴': 'Waiting' };   // accessible names for the emote buttons
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;
 

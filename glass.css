@@ -627,3 +627,100 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 
 /* Pop-ups ("Dad joined", "Poker started") sit at the bottom so they never cover the room code or the Room button. */
 .toasts { top: auto; bottom: calc(78px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
+
+/* =====================================================================================
+   Accessibility pass and small-phone table layout
+   (card labels, button contrast, focus ring, colour-independent team marks, Carrom
+   shooting controls, Poker/Blackjack small-screen fixes, compact game header)
+   ===================================================================================== */
+
+/* --- Button labels: darker fills so white text is at least 4.5:1 (lightest stop: green 5.0, red 4.8, blue 4.9) --- */
+.b-call { background: linear-gradient(180deg, #1a7f4b, #13693c); color: #fff; }
+.b-fold, .btn.danger { background: linear-gradient(180deg, #cf3a45, #a82233); color: #fff; }
+.btn.primary, .b-raise, .cs-go.primary { background: linear-gradient(180deg, #1f6fd6, #0b57b8); color: #fff; }
+.b-raise b, .btn.primary b { color: inherit; }
+
+/* --- One visible focus ring everywhere (white ring over a dark gap works on felt, cream cards and glass) --- */
+:where(button, a, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible,
+#view.menu :is(button, a):focus-visible {
+  outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px #0b1020 !important;
+}
+.sq-c:focus-visible, .tc:focus-visible { outline-offset: -1px; box-shadow: none !important; }
+.cat-svg [role="button"]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: none !important; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 2px #fff); }
+input[type="range"]:focus-visible { border-radius: 8px; }
+
+/* --- Ludo: each colour also has its own shape on tokens and badges --- */
+.token::before, .sw::after { content: ''; position: absolute; inset: 25%; background: rgba(12, 14, 24, .82); pointer-events: none; }
+.sw { position: relative; } .sw::after { inset: 27%; background: rgba(12, 14, 24, .75); }
+.token.t-red::before, .c-red .sw::after { clip-path: polygon(50% 4%, 100% 94%, 0 94%); }
+.token.t-yellow::before, .c-yellow .sw::after { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.token.t-blue::before, .c-blue .sw::after { clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
+.token.t-green::before, .c-green .sw::after { inset: 29%; }
+.token.on-safe::after { inset: -30% -30% auto auto; width: 58%; height: 58%; border-radius: 50%; background: rgba(12, 14, 24, .78); font-size: min(1.8vw, 9px); }
+.token.on-safe.small::after { font-size: min(1.4vw, 7px); }
+
+/* --- Sequence: chips and team pills carry a shape as well as a colour (circle / square / triangle) --- */
+.sq-g { position: absolute; inset: 30%; z-index: 2; background: #fff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .75)); pointer-events: none; }
+.sq-chip.t0 .sq-g { border-radius: 50%; inset: 33%; }
+.sq-chip.t1 .sq-g { border-radius: 2px; inset: 32%; }
+.sq-chip.t2 .sq-g { clip-path: polygon(50% 6%, 100% 94%, 0 94%); inset: 28%; }
+.sq-c.rm .sq-g { opacity: 0; }
+.sq-team i, .sq-row i { position: relative; }
+.sq-team i::after, .sq-row i::after { content: ''; position: absolute; inset: 28%; background: #fff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .7)); }
+.sq-team.t0 i::after, .sq-row.t0 i::after { border-radius: 50%; }
+.sq-team.t1 i::after, .sq-row.t1 i::after { border-radius: 1px; inset: 30%; }
+.sq-team.t2 i::after, .sq-row.t2 i::after { clip-path: polygon(50% 6%, 100% 94%, 0 94%); inset: 26%; }
+/* larger corner index on the 10x10 board (cells are about 30px on a phone) */
+.sq-r { font-size: clamp(10.5px, 3.3cqi, 16px); }
+.sq-s { font-size: clamp(10px, 3.1cqi, 17px); }
+
+/* --- Tambola: called numbers are filled and bold, not just a different colour --- */
+.tam-board i { color: rgba(255, 255, 255, .6); font-weight: 500; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); background: transparent; }
+.tam-board i.c { background: var(--gold); color: #1a1408; font-weight: 900; box-shadow: none; }
+.tam-board i.last { background: #fff; color: #1a1408; font-weight: 900; box-shadow: 0 0 0 2px var(--gold); }
+.tc.called { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.tc.on { text-decoration: none; }
+.tc.on::after { content: '✓'; position: absolute; top: 1px; right: 3px; font: 900 10px/1 var(--sans); color: #fff; }
+
+/* --- Carrom: non-drag shooting controls --- */
+.car-ctl label { min-height: 44px; font-size: 13px; }
+.car-ctl input[type=range] { height: 44px; min-width: 0; }
+.car-pow { display: flex; align-items: center; gap: 10px; } .car-pow label { flex: 1; min-width: 0; }
+.car-shoot { flex: none; min-width: 110px; min-height: 44px; }
+.car-meter { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; opacity: .35; transition: opacity .15s; }
+.car-meter i { display: block; height: 100%; width: 0; border-radius: inherit; }
+.car-ctl.pulling .car-meter { opacity: 1; }
+.car-ctl.off .car-pow label, .car-ctl.off > label { opacity: .4; }
+
+/* --- Poker on small phones: tuck opponents' hole cards behind their avatar so a pair can never float away from its seat --- */
+.table.poker .seat:not(.me) .hole { margin-bottom: -17px; z-index: 0; }
+.table.poker .seat:not(.me) .who { z-index: 1; }
+.table.poker .seat:not(.me) .pod { z-index: 2; }
+.table.poker .seat.upper:not(.me) { transform: translate(-50%, -14%); }
+.table.poker .table-msg { width: min(66%, 250px); }
+.table.poker .table-msg span { border-radius: 14px; line-height: 1.25; }
+@media (max-width: 520px) {
+  .table.poker .seat:not(.me) .hole { height: 36px; }
+  .table.poker .seat .tag { white-space: nowrap; }
+  .table.poker .table-msg small { background: rgba(0, 0, 0, .35); padding: 1px 8px; border-radius: 99px; }
+}
+
+/* --- Blackjack: the curved rules text is covered by cards on a phone, so it fades out there --- */
+@media (max-width: 560px), (max-height: 700px) { .table.bj .arc { opacity: 0; visibility: hidden; } }
+
+/* --- Small portrait phones: compact game header (about 25px saved) --- */
+@media (max-width: 520px) and (orientation: portrait) {
+  body:has(#view[data-kind^="game-"]) .bar { padding-block: 2px; }
+  body:has(#view[data-kind^="game-"]) .bar .icon-btn { width: 40px; height: 40px; }
+  #view[data-kind^="game-"] { padding-top: 4px; padding-bottom: 8px; }
+  #view[data-kind^="game-"] .mp-game { gap: 4px; }
+  #view[data-kind^="game-"] .g-top { min-height: 40px; }
+  #view[data-kind^="game-"] .g-top .btn.small { min-height: 40px; }
+  #view[data-kind^="game-"] .g-top > span:first-child { -webkit-line-clamp: 1; }
+  .emote-bar button { min-height: 36px; }
+}
+
+/* --- Rummy: loose cards wrap onto a second row with a gentle overlap instead of collapsing into slivers --- */
+.rloose .rcards { flex-wrap: wrap; overflow: visible; row-gap: 6px; padding: 18px 0 4px 12px; margin-top: -6px; }
+.rloose .rcards .rc + .rc { margin-left: -10px; }
+@media (min-width: 480px) { .rloose .rcards .rc + .rc { margin-left: -8px; } }

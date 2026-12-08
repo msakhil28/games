@@ -291,7 +291,7 @@ const RumView = (() => {
   function card(c, o = {}) {
     const cls = `${o.sel ? ' sel' : ''}${o.wild ? ' wild' : ''}`;
     const inner = c.r === 0
-      ? `<div class="pc md jk"><span>★</span><em>JOKER</em></div>`
+      ? `<div class="pc md jk" role="img" aria-label="Joker"><span aria-hidden="true">★</span><em aria-hidden="true">JOKER</em></div>`
       : UI.card({ r: c.r === 1 ? 14 : c.r, s: c.s }, null, o.size || 'md');
     return o.tap === false ? `<div class="rc${cls}">${inner}</div>` : `<button class="rc${cls}" data-rc="${c.i}">${inner}${o.wild ? '<i class="wtag">W</i>' : ''}</button>`;
   }

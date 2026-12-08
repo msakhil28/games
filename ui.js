@@ -4,6 +4,10 @@ const UI = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
   const RANK = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+  const RANK_NAME = { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };
+  const SUIT_NAME = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
+  // "Queen of hearts" / "Joker" for a { r, s } card (rank 0 = joker)
+  const cardName = c => !c ? 'Face-down card' : c.r === 0 ? 'Joker' : `${RANK_NAME[c.r] || c.r} of ${SUIT_NAME[c.s] || c.s}`;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------- cards ---------- */
@@ -30,14 +34,14 @@ const UI = (() => {
       } else rec.s = face;
       if (rec.anim && now < rec.t0 + DUR) { anim = ' ' + rec.anim; style = ` style="--d:${rec.t0 - now}ms"`; }
     }
-    if (!c) return `<div class="pc back ${size}${anim}"${style}></div>`;
+    if (!c) return `<div class="pc back ${size}${anim}"${style} role="img" aria-label="Face-down card"></div>`;
     const red = c.s === '♥' || c.s === '♦' ? ' red' : '';
     const r = RANK[c.r] || c.r;
     const face = c.r >= 11 && c.r <= 13;
-    return `<div class="pc ${size}${red}${anim}${face ? ' face' : ''}"${style}>
-      <span class="ix">${r}<i>${c.s}</i></span><span class="pip">${face ? `<em>${r}</em>` : ''}${c.s}</span><span class="ix bt">${r}<i>${c.s}</i></span></div>`;
+    return `<div class="pc ${size}${red}${anim}${face ? ' face' : ''}"${style} role="img" aria-label="${cardName(c)}">
+      <span class="ix" aria-hidden="true">${r}<i>${c.s}</i></span><span class="pip" aria-hidden="true">${face ? `<em>${r}</em>` : ''}${c.s}</span><span class="ix bt" aria-hidden="true">${r}<i>${c.s}</i></span></div>`;
   }
-  const emptyCard = size => `<div class="pc empty ${size || 'md'}"></div>`;
+  const emptyCard = size => `<div class="pc empty ${size || 'md'}" aria-hidden="true"></div>`;
 
   /* ---------- chips ---------- */
   const DENOMS = [1000, 500, 100, 25, 5, 1];
@@ -255,5 +259,5 @@ const UI = (() => {
     });
   }
 
-  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst };
+  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst, cardName };
 })();

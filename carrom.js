@@ -79,7 +79,14 @@ const CAR = (() => {
     if (record) frames.push(snap());
     return { frames, events, ids: bodies.map(b => b.id) };
   }
-  return { S, RC, RS, PK, PR, BASE_Y, BASE_MIN, BASE_MAX, VMAX, POCKETS, toGlobal, toLocal, layout, body, simulate, MS };
+  // Shot objects {x, a, p} from the two input methods. The drag pulls back from the striker; the sliders give the
+  // aim as degrees off straight-ahead (negative = left, 5..75 either side) and the power as a percentage.
+  const DRAG_MAX = 300, DRAG_MIN = 24, AIM_MAX = 75, POW_MIN = 10;
+  const dragShot = (x, pt) => { const dx = x - pt.x, dy = BASE_Y - pt.y, len = Math.hypot(dx, dy); return len > DRAG_MIN ? { x, a: Math.atan2(dy, dx), p: Math.min(1, len / DRAG_MAX) } : null; };
+  const sliderShot = (x, deg, pow) => ({ x, a: -Math.PI / 2 + Math.max(-AIM_MAX, Math.min(AIM_MAX, deg)) * Math.PI / 180, p: Math.max(POW_MIN, Math.min(100, pow)) / 100 });
+  // the point a drag would have to reach to make that shot (used to draw the aim line while the sliders are in use)
+  const shotPull = sh => ({ x: sh.x - Math.cos(sh.a) * sh.p * DRAG_MAX, y: BASE_Y - Math.sin(sh.a) * sh.p * DRAG_MAX });
+  return { S, RC, RS, PK, PR, BASE_Y, BASE_MIN, BASE_MAX, VMAX, POCKETS, toGlobal, toLocal, layout, body, simulate, MS, dragShot, sliderShot, shotPull, DRAG_MAX, AIM_MAX, POW_MIN };
 })();
 
 /* ======================================================================================= */
@@ -271,8 +278,13 @@ const CarromView = (() => {
 
   // o: { onShoot(shot), canShoot() }
   function mount(root, o) {
-    root.innerHTML = '<div class="car-info"></div><div class="car-board"><canvas></canvas></div><div class="car-ctl"><label>Striker position<input type="range" min="175" max="825" step="1" value="500"></label><small class="car-hint"></small></div>';
+    root.innerHTML = '<div class="car-info"></div><div class="car-board"><canvas></canvas></div><div class="car-ctl"><label>Striker position<input type="range" min="175" max="825" step="1" value="500"></label>'
+      + '<label>Aim<input type="range" class="car-aim" min="-75" max="75" step="1" value="0" aria-valuetext="Straight ahead"></label>'
+      + '<div class="car-pow"><label>Power<input type="range" class="car-power" min="10" max="100" step="1" value="60" aria-valuetext="60 percent"></label><button type="button" class="b b-raise car-shoot">Shoot</button></div>'
+      + '<div class="car-meter" aria-hidden="true"><i></i></div><small class="car-hint"></small></div>';
     const cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), slider = root.querySelector('input'), hint = root.querySelector('.car-hint'), info = root.querySelector('.car-info');
+    const aimSl = root.querySelector('.car-aim'), powSl = root.querySelector('.car-power'), shootBtn = root.querySelector('.car-shoot'), meter = root.querySelector('.car-meter i'), ctl = root.querySelector('.car-ctl');
+    let useSl = false;   // the sliders (not a drag) are steering the aim line
     let st = null, me = -1, anim = null, aim = null, x = 500, raf = 0, size = 0, bg = null, dpr = 1, destroyed = false, infoHtml = '';
     const seat = () => (st && st.players[me] ? st.players[me].seat : 0);
     const myTurn = () => !!(st && !st.over && !anim && st.turn === me && o.canShoot());
@@ -360,8 +372,9 @@ const CarromView = (() => {
         const bad = isBlocked(), sy = CAR.BASE_Y;
         striker(ctx, x, sy, st.players[me].team, bad ? .45 : 1);
         if (bad) { ctx.strokeStyle = '#ff5a4d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, sy, RS + 6, 0, 7); ctx.stroke(); }
-        if (aim) {
-          const dx = x - aim.x, dy = sy - aim.y, len = Math.hypot(dx, dy), p = Math.min(1, len / 300);
+        const am = aim || (useSl ? sliderAim() : null);
+        if (am) {
+          const dx = x - am.x, dy = sy - am.y, len = Math.hypot(dx, dy), p = Math.min(1, len / 300);
           if (len > 6) {
             const ux = dx / len, uy = dy / len;
             // ray to the first coin (or wall)
@@ -387,6 +400,13 @@ const CarromView = (() => {
       }
     }
     const redraw = () => draw(anim ? anim.idx : 0);
+    // the shot the sliders describe, as the same {x,a,p} the drag produces (and the equivalent pulled-back point for drawing)
+    const sliderShot = () => CAR.sliderShot(x, +aimSl.value, +powSl.value);
+    const sliderAim = () => CAR.shotPull(sliderShot());
+    const setMeter = p => { meter.style.width = Math.round(p * 100) + '%'; meter.style.background = `hsl(${120 - 120 * p} 75% 42%)`; ctl.classList.toggle('pulling', p > 0); };
+    const HINT_KEY = 'cardroom.carrom.hintSeen';
+    const hintSeen = () => { try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return true; } };
+    const markHint = () => { try { localStorage.setItem(HINT_KEY, '1'); } catch {} };
 
     function resize() {
       if (destroyed) return;
@@ -417,22 +437,35 @@ const CarromView = (() => {
 
     /* ---- input ---- */
     const pt = e => { const r = cv.getBoundingClientRect(), k = W / r.width; return { x: (e.clientX - r.left) * k - M, y: (e.clientY - r.top) * k - M }; };
-    cv.addEventListener('pointerdown', e => { if (!myTurn()) return; cv.setPointerCapture(e.pointerId); aim = pt(e); redraw(); e.preventDefault(); });
-    cv.addEventListener('pointermove', e => { if (aim) { aim = pt(e); redraw(); } });
+    const dragPower = () => aim ? Math.min(1, Math.hypot(x - aim.x, CAR.BASE_Y - aim.y) / 300) : 0;
+    cv.addEventListener('pointerdown', e => { if (!myTurn()) return; cv.setPointerCapture(e.pointerId); useSl = false; aim = pt(e); setMeter(dragPower()); redraw(); e.preventDefault(); });
+    cv.addEventListener('pointermove', e => { if (aim) { aim = pt(e); setMeter(dragPower()); redraw(); } });
     const end = e => {
       if (!aim) return;
-      const dx = x - aim.x, dy = CAR.BASE_Y - aim.y, len = Math.hypot(dx, dy); aim = null;
-      if (len > 24 && myTurn() && !isBlocked()) { o.onShoot({ x, a: Math.atan2(dy, dx), p: Math.min(1, len / 300) }); }
+      const sh = CAR.dragShot(x, aim); aim = null; setMeter(0);
+      if (sh && myTurn() && !isBlocked()) { markHint(); o.onShoot(sh); }
       redraw();
     };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { aim = null; redraw(); });
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { aim = null; setMeter(0); redraw(); });
+    // non-drag controls: aim angle + power sliders and a Shoot button (same shot object as the drag)
+    const sliderText = () => {
+      const d = +aimSl.value; aimSl.setAttribute('aria-valuetext', d === 0 ? 'Straight ahead' : Math.abs(d) + ' degrees ' + (d < 0 ? 'left' : 'right'));
+      powSl.setAttribute('aria-valuetext', powSl.value + ' percent');
+    };
+    const slInput = () => { useSl = true; sliderText(); setMeter(+powSl.value / 100); redraw(); };
+    for (const el of [aimSl, powSl]) { el.addEventListener('input', slInput); el.addEventListener('focus', slInput); }
+    shootBtn.addEventListener('click', () => {
+      if (!myTurn() || isBlocked()) return;
+      const sh = sliderShot(); useSl = false; setMeter(0); markHint(); o.onShoot(sh); redraw();
+    });
     cv.style.touchAction = 'none';
     slider.addEventListener('input', () => { x = +slider.value; redraw(); renderHint(); });
 
     function renderHint() {
-      hint.textContent = !st || st.over ? '' : anim ? '' : myTurn() ? (isBlocked() ? 'A coin is in the way — slide the striker.' : 'Drag back from anywhere on the board and let go to shoot.') : '';
+      hint.textContent = !st || st.over ? '' : anim ? '' : myTurn() ? (isBlocked() ? 'A coin is in the way — slide the striker.' : hintSeen() ? 'Drag back from anywhere on the board and let go to shoot.' : 'Drag back like a slingshot, or use the sliders') : '';
       hint.classList.toggle('bad', myTurn() && isBlocked());
-      slider.disabled = !myTurn(); root.querySelector('.car-ctl').classList.toggle('off', !myTurn());
+      const on = myTurn(); slider.disabled = !on; aimSl.disabled = !on; powSl.disabled = !on; shootBtn.disabled = !on || isBlocked(); ctl.classList.toggle('off', !on);
+      if (!on) { useSl = false; setMeter(0); }
     }
     function render() { if (!st) return; const h = infoHTML(st, me); if (h !== infoHtml) { info.innerHTML = h; infoHtml = h; } renderHint(); redraw(); }
     return {

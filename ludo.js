@@ -278,7 +278,7 @@ const LudoView = (() => {
       const home = p.tokens.filter(t => t.h === 5).length;
       return `<div class="lp c-${COLORS[pi].id}${st.turn === pi && !st.over ? ' active' : ''}${pi === opts.me ? ' me' : ''}">
         <span class="sw"></span><b>${esc(p.name)}${pi === opts.me && p.name !== 'You' ? ' (you)' : ''}</b>
-        <small>${p.rank ? ['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank] : `${home}/4${st.killRule && !p.kills ? ' 🔒' : ''}`}</small></div>`;
+        <small>${p.rank ? ['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank] : `<span aria-hidden="true">${home}/4</span><span class="sr-only">${home} of 4 home</span>${st.killRule && !p.kills ? ' 🔒' : ''}`}</small></div>`;
     };
     container.querySelector('#lp-top').innerHTML = badge(1) + badge(2);
     container.querySelector('#lp-bottom').innerHTML = badge(0) + badge(3);
