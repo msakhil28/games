@@ -633,7 +633,7 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 /* header "Rules" button: icon + word (the word drops out on very narrow phones) */
 .bar .help-btn { width: auto; min-width: 44px; padding: 0 12px 0 10px; border-radius: 22px; display: inline-flex; align-items: center; gap: 6px; }
 .bar .help-btn .help-t { font: 650 14px var(--sans); }
-@media (max-width: 379px) { .bar .help-btn { padding: 0; width: 44px; justify-content: center; } .bar .help-btn .help-t { display: none; } }
+@media (max-width: 479px) { .bar .help-btn { padding: 0; width: 44px; justify-content: center; } .bar .help-btn .help-t { display: none; } }
 
 /* home: Join first, Create second */
 .mp-home .error { color: #ffb4ae; text-align: left; min-height: 0; margin: 0; font-size: 14px; line-height: 1.35; }
@@ -895,3 +895,7 @@ input[type="range"]:focus-visible { border-radius: 8px; }
 #view[data-kind^="game-"]:has(.turn-strip) { --chrome: 168px; }
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) { #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 222px; } }
 @media (orientation: landscape) and (max-height: 560px) { #view[data-kind^="game-"]:has(.turn-strip) { --chrome: 142px; } #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 194px; } .turn-strip { min-height: 30px; padding-block: 3px; } }
+
+/* Poker: the result message always sits above the "+$" win floats and seat tags, and stays inside the table */
+.table.poker .table-msg { z-index: 9; pointer-events: none; max-width: 86%; }
+.table.poker .table-msg span { background: rgba(8, 20, 12, .88); box-shadow: 0 2px 10px rgba(0, 0, 0, .55); overflow-wrap: anywhere; }
