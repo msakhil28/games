@@ -486,3 +486,13 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
 #view.menu .tile.t-friends .art .chip + .chip { margin-left: -22px; }
 #view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { right: 18px; width: auto; min-width: 90px; overflow: visible; }
 #view.menu .tile.t-friends .art .stack { width: auto; max-width: none; }
+
+/* Carrom in a room on a short landscape screen: the board took the width and the controls ran off the right edge */
+@media (orientation: landscape) and (max-height: 560px) {
+  #view .car-root { grid-template-columns: auto minmax(0, 1fr); }
+  #view .car-root .car-board { width: min(calc(var(--app-h, 100dvh) - 110px), 46vw); }
+  #view .car-root :is(.car-info, .car-ctl, .car-top, .car-msg, .car-sub, .car-meter, .car-hint, .car-foot) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #view .car-root .car-ctl label { min-width: 0; }
+  #view .car-root .car-ctl input[type="range"] { min-width: 0; width: 100%; flex: 1 1 0; }
+  #view .car-root .car-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
