@@ -389,9 +389,11 @@ body:has(#view.menu) #settings :is(.cs-close, .cs-quick button, .cs-go:not(.prim
 #view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { width: 34%; height: 100%; top: 0; right: 8px; }
 
 /* lobby: room code first (it's what you share), then players, then the game picker */
-.lobby { display: flex; flex-direction: column; }
-.lobby > #lb-code { order: 0; } .lobby > #lb-members { order: 1; } .lobby > #lb-games { order: 2; }
-.lobby > #lb-voice { order: 3; } .lobby > #lb-wins { order: 4; } .lobby > #lb-settings { order: 5; } .lobby > #lb-leave { order: 6; }
+@media not all and (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .lobby { display: flex; flex-direction: column; }
+  .lobby > #lb-code { order: 0; } .lobby > #lb-members { order: 1; } .lobby > #lb-games { order: 2; }
+  .lobby > #lb-voice { order: 3; } .lobby > #lb-wins { order: 4; } .lobby > #lb-settings { order: 5; } .lobby > #lb-leave { order: 6; }
+}
 
 /* banners: warm notes with dark text on every theme */
 .banner { background: var(--t-red); color: #fff; border: 0; border-radius: 18px; box-shadow: 0 3px 0 #8F1C2F; }
@@ -445,6 +447,37 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
 .cs-sec span { font-weight: 900; }
 #view .mp-home .btn[data-c="create"] { --c: var(--t-ink); --on: var(--t-bg); --edge: color-mix(in oklab, var(--t-ink), #000 40%); background: var(--t-ink); color: var(--t-bg); box-shadow: inset 0 2px 0 rgb(255 255 255 / .15), 0 4px 0 color-mix(in oklab, var(--t-ink), #000 40%); }
 
+/* ---- device QA pass ---- */
+/* header balance coin: gold on every table (it was near-black on the dark pill and read as a gear) */
+.bank .chip, .bar .bank .chip { --c: #E0941C; --s: #FFF6DC; --cw: 20px; flex: none; }
+.bank { white-space: nowrap; flex: none; }
+/* Save/Check buttons inside the clipped input group: draw the edge inside instead of a clipped drop shadow */
+.cs-group .cs-go { box-shadow: inset 0 2px 0 rgb(255 255 255 / .32), inset 0 -3px 0 var(--edge); }
+/* join toasts must not sit on top of the players list in the wide lobby */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) { #view[data-kind="lobby"] .toasts { bottom: calc(86px + env(safe-area-inset-bottom)); } }
+.cs-bots .cs-group, .cs-group { height: 48px; }
+.cs-group .cs-go { align-self: stretch; height: auto; min-height: 0; }
+
+/* short landscape phones in a room: give the board the height (header, hint, strip and reactions were eating ~60% of it) */
+@media (orientation: landscape) and (max-height: 560px) {
+  #view[data-kind^="game-"] .hint-banner { display: none; }
+  #view[data-kind^="game-"] ~ * .x, body:has(#view[data-kind^="game-"]) .bar { padding-block: 2px; }
+  #view[data-kind^="game-"] .emote-bar button { min-height: 30px; padding-block: 1px; font-size: 1.05rem; }
+  #view[data-kind^="game-"] .emote-bar { gap: 3px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Business board centre on a short screen: drop the decoration, keep dice + message + buttons */
+  .bcenter .blogo, .bcenter .deck, .bcenter .mandala, .bcenter .skyline { display: none; }
+  .bcenter-in { gap: 3px; padding: 4px; }
+  .bcenter .b { min-height: 30px; padding: 3px 9px; font-size: 11px; margin-bottom: 3px; }
+  .bcenter .bmsg { min-height: 0; }
+  .bwait { padding: 3px 9px; font-size: 11px; }
+  .bcenter .ludo-die.small { width: 30px; height: 30px; padding: 4px; }
+  body:has(#view[data-kind^="game-"]) .bar .icon-btn { height: 40px; min-height: 40px; }
+  body:has(#view[data-kind^="game-"]) .bar .icon-btn:not(.help-btn) { width: 40px; min-width: 40px; }
+  #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 152px; }
+  body:has(#view[data-kind^="game-"]) .bar h1 { font-size: 1.1rem; }
+}
 /* "Play with friends": two chips, vertically centred in the banner */
 #view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { align-items: center; justify-content: flex-end; padding-right: 6px; }
 #view.menu .tile.t-friends .art .stack, #view.menu .tile.t-friends .art .discs { position: static; inset: auto; transform: none; margin: 0; height: auto; display: flex; align-items: center; }
