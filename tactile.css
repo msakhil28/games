@@ -496,3 +496,18 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
   #view .car-root .car-ctl input[type="range"] { min-width: 0; width: 100%; flex: 1 1 0; }
   #view .car-root .car-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Blackjack/Poker bet tray: the five chips and the side-bet row always fit the panel they sit in
+   (an Android tablet in landscape had them hanging out of both edges). */
+.dock.tray { min-width: 0; box-sizing: border-box; }
+.dock.tray .tray-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 70px)); gap: 4px; justify-content: center; justify-items: center; width: 100%; }
+.dock.tray .tray-chips .chip-btn { width: min(70px, 100%); height: auto; aspect-ratio: 1; min-width: 0; }
+.dock.tray .side-row { flex-wrap: nowrap; min-width: 0; }
+.dock.tray .side-row > span { flex: none; }
+.dock.tray .side-row .side-btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.dock.tray .side-row .side-btn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
+
+/* Blackjack felt: the side-bet payout legends wrap inside the table curve instead of being clipped by it */
+.sidebets { width: 26%; }
+.sidebets.l { left: 7%; } .sidebets.r { right: 7%; }
+.sidebets i, .sidebets b, .sidebets span { white-space: normal; overflow-wrap: anywhere; }
