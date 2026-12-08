@@ -58,7 +58,7 @@ const Voice = (() => {
     nomic: 'No microphone was found on this device. You can still join to listen.',
     busy: 'Your microphone is being used by another app. Close it and try again — or join to listen only.',
     insecure: 'This page can’t use the microphone (it needs a secure https link). You can still join to listen.',
-    failed: 'The microphone could not be started. You can still join to listen.',
+    failed: 'The microphone could not be started. Check that no other app is using it, then try again, or join to listen only.',
     unsupported: 'Voice chat isn’t supported in this browser.',
     full: `Voice chat is full (${MAX} people).`,
     ended: 'Your microphone stopped — you’re now listening only.',

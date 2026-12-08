@@ -6,6 +6,34 @@ const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', 
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;
 
+// How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
+// picker, the Start button and the host's start check all read it. Edit a game's limits here and nowhere else.
+// `counts` lists the exact allowed totals when they are not simply min..max (Carrom, Sequence).
+const GAME_LIMITS = {
+  poker: { name: 'Poker', min: 2, max: 8 },
+  blackjack: { name: 'Blackjack', min: 1, max: 8 },
+  ludo: { name: 'Ludo', min: 2, max: 4 },
+  business: { name: 'Business', min: 2, max: 6 },
+  catan: { name: 'Settlers', min: 2, max: 6 },
+  tambola: { name: 'Tambola', min: 2, max: 8 },
+  rummy: { name: 'Rummy', min: 2, max: 6 },
+  carrom: { name: 'Carrom', min: 2, max: 4, counts: [2, 4] },
+  sequence: { name: 'Sequence', min: 2, max: 6, counts: [2, 3, 4, 6] },
+};
+// Does a game fit n players? -> { ok, range: '2–8', need: 'Needs 2 or 4 players', reason: 'Needs 2 or 4 players – you have 3' }
+function gameFit(game, n) {
+  const L = GAME_LIMITS[game];
+  if (!L) return { ok: true, range: '', need: '', reason: '' };
+  const list = L.counts || null;
+  const ok = list ? list.includes(n) : n >= L.min && n <= L.max;
+  const orList = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : String(a[0]);
+  const contiguous = list && list.every((v, i) => i === 0 || v === list[i - 1] + 1);
+  const range = list && !contiguous ? orList(list) : L.min === (list ? list[list.length - 1] : L.max) ? String(L.min) : `${L.min}–${list ? list[list.length - 1] : L.max}`;
+  const you = `you have ${n}`;
+  const need = list && !contiguous ? `Needs ${orList(list)} players` : n > (list ? list[list.length - 1] : L.max) ? `Takes up to ${list ? list[list.length - 1] : L.max} players` : `Needs at least ${L.min} players`;
+  return { ok, range, need, reason: ok ? '' : `${need} – ${you}` };
+}
+
 class RoomHost {
   constructor(me, onLocalView, resume) {
     this.me = me;
@@ -64,12 +92,12 @@ class RoomHost {
   hello(conn, msg) {
     const id = String(msg.id || '').slice(0, 40);
     const name = String(msg.name || 'Player').trim().slice(0, 16) || 'Player';
-    if (!id || id === this.me.id) { conn.send({ t: 'error', msg: 'Invalid player.' }); conn.close(); return null; }
+    if (!id || id === this.me.id) { conn.send({ t: 'error', code: 'invalid', msg: 'We couldn’t tell who you are, so you weren’t let in. Close the app, open it again and join with the room code.' }); conn.close(); return null; }
     if (this.kicked?.has(id)) { conn.send({ t: 'kicked' }); setTimeout(() => conn.close(), 200); return null; }
     let m = this.member(id);
     if (!m) {
       if (this.members.length >= MAX_MEMBERS && !this.removeOneBot()) {
-        conn.send({ t: 'error', msg: 'This room is full.' }); setTimeout(() => conn.close(), 200); return null;
+        conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${MAX_MEMBERS} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
       }
       m = { id, name, chips: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
       this.members.push(m);
@@ -196,17 +224,13 @@ class RoomHost {
   /* ---------- game ---------- */
   startGame() {
     if (this.phase !== 'lobby') return;
-    const humans = this.members.filter(m => !m.bot).length, n = this.members.length, g = this.settings.game;
+    const n = this.members.length, g = this.settings.game;
     const NAMES = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
-    if (g === 'poker' && n < 2) return this.toast('Poker needs at least 2 players — add a computer player or invite a friend.');
-    if (g === 'blackjack' && humans < 1) return;
-    if (['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(g) && n < 2) return this.toast(`${NAMES[g]} needs at least 2 players — add a computer player or invite a friend.`);
-    if (g === 'ludo' && n > 4) return this.toast('Ludo has 4 colours — remove computer players so there are at most 4 players.');
-    if (g === 'catan' && n > 6) return this.toast('Settlers takes up to 6 players — remove computer players so there are at most 6.');
-    if (g === 'rummy' && n > 6) return this.toast('Rummy takes up to 6 players — remove computer players so there are at most 6.');
-    if (g === 'carrom' && n !== 2 && n !== 4) return this.toast('Carrom needs exactly 2 players, or 4 for partnerships — add or remove computer players.');
-    if (g === 'sequence' && !SEQ.validCount(n)) return this.toast('Sequence takes 2, 3, 4 or 6 players (teams must be even) — add or remove computer players.');
-    if (g === 'business' && n > 6) return this.toast('Business takes up to 6 players — remove computer players so there are at most 6.');
+    const fit = gameFit(g, n);
+    if (!fit.ok) {   // stays on screen a bit longer than a normal toast so it can be read
+      const fix = n < GAME_LIMITS[g].min ? 'Invite a friend or add a computer player.' : 'Remove a player or a computer player.';
+      return this.toast(`${NAMES[g]} can’t start yet. ${fit.reason}. ${fix}`, 6000);
+    }
     this.phase = g;
     this.engine = g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
     this.engine.start();
@@ -269,7 +293,7 @@ class RoomHost {
     for (const m of this.members) if (m.conn) m.conn.send(e);
     this.onLocalEvent(e);
   }
-  toast(text) { this.event({ t: 'toast', text }); }
+  toast(text, ms) { this.event(ms ? { t: 'toast', text, ms } : { t: 'toast', text }); }
   sendTo(id, msg) {
     if (id === this.me.id) this.onLocalEvent(msg);
     else this.member(id)?.conn?.send(msg);
