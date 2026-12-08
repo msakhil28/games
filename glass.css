@@ -624,3 +624,6 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
   #view[data-kind="game-ludo"] .mp-game > #g-emotes, #view[data-kind="game-business"] .mp-game > #g-emotes,
   #view[data-kind="game-catan"] .mp-game > #g-emotes { max-width: none; }
 }
+
+/* Pop-ups ("Dad joined", "Poker started") sit at the bottom so they never cover the room code or the Room button. */
+.toasts { top: auto; bottom: calc(78px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
