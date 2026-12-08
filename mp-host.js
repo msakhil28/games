@@ -45,6 +45,12 @@ class RoomHost {
     this.phase = 'lobby';
     this.engine = null;
     this.wins = { tally: {}, log: [] };   // who has won what in this room (kept until the room closes)
+    this.store = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem() {} };
+    this.board = Scoreboard.load(this.store);   // the family scoreboard (placement points), kept on this device between rooms
+    this.result = null;                         // the finished board game currently on show (standings for the game-over sheet)
+    this.resultSeq = 0;
+    this.ready = new Set();                     // guests who tapped "ready for another round"
+    this.sessionHands = 0;                      // Poker / Blackjack hands finished in this session
     this.code = null;
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
     if (resume) this.restore(resume);
@@ -132,6 +138,7 @@ class RoomHost {
     switch (msg.t) {
       case 'pong': break;
       case 'act': if (this.engine && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
+      case 'ready': if (this.result && !m.bot && !isHost) { this.ready.add(id); this.update(); } break;
       case 'emote': if (EMOTES.includes(msg.e)) this.event({ t: 'emote', from: id, e: msg.e }); break;
       case 'leave': this.removeMember(id, `${m.name} left`); break;
       case 'vc': {   // voice chat: roster changes and signalling relay (see voice.js)
@@ -170,6 +177,8 @@ class RoomHost {
       }
       case 'start': this.startGame(); break;
       case 'lobby': this.stopGame(); this.toast('Back to the lobby'); break;
+      case 'rematch': this.rematch(); break;
+      case 'resetboard': this.board = Scoreboard.blank(); Scoreboard.save(this.board, this.store); this.toast('Scoreboard reset'); break;
       case 'pause': this.engine && (this.engine.paused = !!msg.on); this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); break;
       case 'chips': {
         const m = this.member(msg.id);
@@ -233,12 +242,26 @@ class RoomHost {
       return this.toast(`${NAMES[g]} can’t start yet. ${fit.reason}. ${fix}`, 6000);
     }
     this.phase = g;
+    this.result = null; this.ready = new Set(); this.sessionHands = 0;
     this.engine = g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
     this.engine.start();
     this.toast(`${NAMES[g]} started — good luck!`);
   }
+  // "Play again": the same game, the same settings, everyone who is in the room now (watchers join in)
+  rematch() {
+    if (this.phase === 'lobby' || !this.engine) return;
+    this.stopGame();
+    this.startGame();
+  }
   stopGame() {
     if (!this.engine) return;
+    // a Poker / Blackjack session that really got going counts as one finished game: placement by chips
+    if (['poker', 'blackjack'].includes(this.phase) && this.sessionHands > 0) {
+      const humans = this.members.slice().sort((a, b) => b.chips - a.chips);
+      const ranking = Scoreboard.place(humans, m => m.chips).map(m => ({ id: m.id, name: m.name, place: m.place, bot: !!m.bot }));
+      if (ranking.filter(r => !r.bot).length >= 2) { Scoreboard.award(this.board, ranking); Scoreboard.save(this.board, this.store); }
+    }
+    this.result = null; this.ready = new Set(); this.sessionHands = 0;
     this.engine.stop();
     this.engine = null;
     this.phase = 'lobby';
@@ -250,6 +273,7 @@ class RoomHost {
   record(game, winners, detail) {
     if (!winners || !winners.length) return;
     const w = this.wins;
+    if (game === 'Poker' || game === 'Blackjack') this.sessionHands++;
     for (const x of winners) { const t = w.tally[x.id] ||= { name: x.name, n: 0 }; t.name = x.name; t.n++; }
     w.log.unshift({ game, names: winners.map(x => x.name), detail: String(detail || '').slice(0, 80), at: Date.now() });
     if (w.log.length > 40) w.log.length = 40;
@@ -261,11 +285,17 @@ class RoomHost {
     if (!r) return;
     e.logged = true;
     const NAMES = { ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
-    this.record(NAMES[e.kind] || e.kind, r.winners, r.detail);
+    const game = NAMES[e.kind] || e.kind;
+    this.record(game, r.winners, r.detail);
+    const ranking = (r.ranking || (r.winners || []).map(w => ({ id: w.id, name: w.name, place: 1 }))).map(x => ({ ...x, bot: !!(this.member(x.id)?.bot) || /🤖/.test(x.name) }));
+    const deltas = r.draw ? {} : Scoreboard.award(this.board, ranking);
+    Scoreboard.save(this.board, this.store);
+    this.result = { seq: ++this.resultSeq, game, kind: e.kind, winners: r.winners || [], ranking, detail: r.detail || '', draw: !!r.draw, deltas };
+    this.ready = new Set();
   }
   winsView() {
     const board = Object.entries(this.wins.tally).map(([id, t]) => ({ id, name: t.name, n: t.n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    return { board, log: this.wins.log.slice(0, 20) };
+    return { board, log: this.wins.log.slice(0, 20), table: Scoreboard.view(this.board) };
   }
 
   /* ---------- outgoing ---------- */
@@ -274,6 +304,8 @@ class RoomHost {
       code: this.code, hostId: this.me.id, you: id, phase: this.phase, settings: this.settings,
       members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
       game: this.engine ? this.engine.view(id) : null,
+      over: this.result ? { ...this.result, ready: [...this.ready].filter(x => this.member(x)) } : null,
+      watching: this.engine && this.engine.seatOf ? this.members.filter(m => this.engine.seatOf(m.id) < 0).map(m => m.id) : [],
       voice: this.voice.view(),
       wins: this.winsView(),
     };

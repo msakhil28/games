@@ -259,5 +259,57 @@ const UI = (() => {
     });
   }
 
-  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst, cardName };
+
+  /* ---------- screen-reader live region (one persistent region for the whole app) ---------- */
+  let liveEl = null, liveTimer = null;
+  function announce(text) {
+    if (!text) return;
+    if (!liveEl || !liveEl.isConnected) {
+      liveEl = document.createElement('div');
+      liveEl.id = 'sr-live'; liveEl.className = 'sr-only';
+      liveEl.setAttribute('role', 'status'); liveEl.setAttribute('aria-live', 'polite'); liveEl.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(liveEl);
+    }
+    liveEl.textContent = '';   // clear first so the same sentence twice in a row is still read
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { liveEl.textContent = String(text); }, 60);
+  }
+
+  /* ---------- turn strip: the same bar at the top of every multiplayer game ---------- */
+  // o: { mine, name, id, bot, timer: { until } | null, info }  (info: a plain sentence with nobody on turn, e.g. "Place your bets")
+  function turnStrip(o) {
+    if (!o) return '';
+    const clean = String(o.name || '').replace(/🤖/g, '').trim();
+    const t = o.timer ? `<span class="ts-t" aria-hidden="true">⏱ <span class="secs" data-until="${o.timer.until}"></span></span>` : '';
+    if (o.info) return `<div class="turn-strip info"><span class="ts-txt">${esc(o.info)}</span>${t}</div>`;
+    if (o.mine) return `<div class="turn-strip mine"><span class="ts-dot" aria-hidden="true"></span><span class="ts-txt"><b>YOUR TURN</b>${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span>${t}</div>`;
+    return `<div class="turn-strip other"><span class="ts-av">${avatar(o.name, o.id, o.bot)}</span><span class="ts-txt"><b>${esc(clean)}</b> is choosing</span>${t}</div>`;
+  }
+
+  /* ---------- family scoreboard (compact) ---------- */
+  // table: [{ name, pts, wins, games }], deltas: { name: pointsJustWon }
+  function scoreMini(table, meName, deltas = {}, extra = '') {
+    if (!table || !table.length) return '';
+    return `<div class="sb-mini"><h4>Tonight’s scoreboard</h4>
+      <ol>${table.slice(0, 6).map((e, i) => `<li class="${e.name === meName ? 'me' : ''}"><span class="sb-r">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="sb-n">${esc(e.name)}</span>${deltas[e.name] ? `<em>+${deltas[e.name]}</em>` : ''}<b>${e.pts}<small> pts</small></b><small class="sb-w">${e.wins} win${e.wins === 1 ? '' : 's'}</small></li>`).join('')}</ol>${extra}</div>`;
+  }
+
+  /* ---------- game-over sheet ---------- */
+  // o: { title, sub, standings: [{ id, name, bot, place, detail, me, gain }], winnerIds, score (scoreMini html), actions (html), status (html) }
+  function gameOver(o) {
+    const medal = p => ['', '🥇', '🥈', '🥉'][p] || p + '.';
+    const conf = reduced.matches ? '' : `<span class="go-conf" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 26}deg;--r:${46 + (i % 4) * 14}px;--d:${(i % 5) * 60}ms;--c:${['#f5d06f', '#e74c3c', '#2ecc71', '#3498db', '#fff'][i % 5]}"></i>`).join('')}</span>`;
+    return `<div class="go-card" role="group" aria-label="Game over">
+      <div class="go-hero"><span class="go-trophy" aria-hidden="true">${o.draw ? '🤝' : '🏆'}</span>${conf}<h2>${esc(o.title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div>
+      <ol class="go-rank">${o.standings.map(r => `<li class="${r.place === 1 && !o.draw ? 'first' : ''}${r.me ? ' me' : ''}">
+        <span class="go-p">${o.draw ? '' : medal(r.place)}</span>${avatar(r.name, r.id, r.bot)}
+        <span class="go-n"><b>${esc(String(r.name).replace(/🤖/g, '').trim())}${r.me ? ' <em>(you)</em>' : ''}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span>
+        ${r.gain ? `<span class="go-gain">+${r.gain}<small> pts</small></span>` : ''}</li>`).join('')}</ol>
+      ${o.score || ''}
+      ${o.status ? `<p class="go-status" role="status">${o.status}</p>` : ''}
+      <div class="go-act">${o.actions || ''}</div>
+    </div>`;
+  }
+
+  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst, cardName, announce, turnStrip, scoreMini, gameOver, reduced };
 })();

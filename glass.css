@@ -813,3 +813,85 @@ input[type="range"]:focus-visible { border-radius: 8px; }
 .rloose .rcards { flex-wrap: wrap; overflow: visible; row-gap: 6px; padding: 18px 0 4px 12px; margin-top: -6px; }
 .rloose .rcards .rc + .rc { margin-left: -10px; }
 @media (min-width: 480px) { .rloose .rcards .rc + .rc { margin-left: -8px; } }
+/* ---------- Turn strip, watcher banner, game-over sheet, scoreboard (shared by every online game) ---------- */
+.turn-strip { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 12px; border-radius: 12px; font-size: 13px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); color: #e9e9e9; }
+.turn-strip .ts-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-strip .ts-txt b { font-weight: 700; color: #fff; }
+.turn-strip .ts-txt small { display: block; font-size: 11px; opacity: .75; font-weight: 500; }
+.turn-strip .ts-av .avatar { width: 24px; height: 24px; font-size: 12px; }
+.turn-strip .ts-t { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
+.turn-strip.mine { background: linear-gradient(180deg, #ffe08a, #e2a92a 70%); border-color: #f2c95c; color: var(--gold-ink, #2b1d00); box-shadow: 0 0 0 1px rgba(242, 201, 92, .5), 0 4px 16px rgba(242, 201, 92, .25); }
+.turn-strip.mine .ts-txt b { color: inherit; letter-spacing: .14em; font-size: 13.5px; }
+.turn-strip .ts-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold-ink, #2b1d00); flex: none; }
+.turn-strip.info { justify-content: space-between; color: #cfcfcf; }
+.watch-banner { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 12px; font-size: 13px; background: rgba(110, 160, 255, .14); border: 1px solid rgba(110, 160, 255, .35); color: #dbe7ff; }
+.eye { display: inline-flex; vertical-align: middle; color: #9ec0ff; } .eye svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .turn-strip.mine { animation: ts-pulse 1.8s ease-in-out infinite; }
+  .turn-strip.mine .ts-dot { animation: ts-dot 1.8s ease-in-out infinite; }
+  @keyframes ts-pulse { 50% { box-shadow: 0 0 0 1px rgba(242, 201, 92, .9), 0 4px 22px rgba(242, 201, 92, .5); } }
+  @keyframes ts-dot { 50% { transform: scale(1.5); opacity: .55; } }
+}
+/* brief glow around the screen edge when your turn starts */
+.turn-glow { position: fixed; inset: 0; z-index: 40; pointer-events: none; box-shadow: inset 0 0 38px 8px rgba(242, 201, 92, .75); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .turn-glow { animation: tg 1.6s ease-out; } @keyframes tg { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .turn-glow { opacity: .55; box-shadow: inset 0 0 0 4px rgba(242, 201, 92, .9); } }
+
+/* scoreboard */
+.sb-mini { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; padding: 10px 12px; }
+.sb-mini h4 { margin: 0 0 6px; font: 700 12px var(--serif, inherit); letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #f2c95c); }
+.sb-mini ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 3px; }
+.sb-mini li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.sb-mini li.me .sb-n { font-weight: 700; }
+.sb-mini .sb-r { width: 22px; text-align: center; } .sb-mini .sb-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-mini em { font-style: normal; color: #7be3a5; font-weight: 700; font-size: 12px; }
+.sb-mini b { font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; } .sb-mini b small { font-weight: 500; opacity: .7; }
+.sb-mini .sb-w { width: 52px; text-align: right; opacity: .65; font-size: 11px; }
+.sb-mini .btn { margin-top: 2px; }
+
+/* game-over sheet */
+#g-over:empty { display: none; }
+.go-ov { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.go-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); border: 0; padding: 0; border-radius: 0; min-height: 0; }
+.go-card { position: relative; width: min(100%, 460px); max-height: 92dvh; overflow: auto; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #1d1d1f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .5); }
+@media (min-width: 560px) { .go-ov { align-items: center; } .go-card { border-radius: 22px; border-bottom: 1px solid rgba(255, 255, 255, .12); max-height: 90dvh; } }
+.go-hero { position: relative; text-align: center; padding-top: 2px; }
+.go-hero h2 { margin: 2px 0 0; font: 700 22px var(--serif, inherit); color: var(--gold, #f2c95c); }
+.go-hero p { margin: 2px 0 0; font-size: 12.5px; opacity: .75; }
+.go-trophy { display: block; font-size: 40px; line-height: 1.1; }
+.go-conf { position: absolute; left: 50%; top: 26px; width: 0; height: 0; pointer-events: none; }
+.go-conf i { position: absolute; width: 7px; height: 7px; border-radius: 2px; background: var(--c); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .go-trophy { animation: go-pop .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .go-conf i { animation: go-conf 1.3s ease-out var(--d) both; }
+  @keyframes go-pop { from { transform: scale(.3) rotate(-15deg); opacity: 0; } }
+  @keyframes go-conf { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))) rotate(300deg); } }
+}
+.go-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.go-rank li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.go-rank li.first { background: linear-gradient(90deg, rgba(242, 201, 92, .28), rgba(242, 201, 92, .08)); border: 1px solid rgba(242, 201, 92, .55); }
+.go-rank li.me .go-n b { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .35); }
+.go-rank .go-p { width: 26px; text-align: center; font-size: 18px; }
+.go-rank .avatar { width: 30px; height: 30px; font-size: 14px; flex: none; }
+.go-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .go-n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .go-n em { font-style: normal; opacity: .6; font-weight: 500; }
+.go-n small { font-size: 11.5px; opacity: .7; }
+.go-gain { font-weight: 800; color: #7be3a5; font-variant-numeric: tabular-nums; } .go-gain small { font-size: 10.5px; opacity: .8; }
+.go-status { margin: 0; text-align: center; font-size: 13px; color: #cfd8ff; }
+.go-act { display: grid; gap: 8px; } .go-act .b { width: 100%; }
+.go-pill { position: fixed; z-index: 25; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); padding: 10px 18px; border-radius: 99px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+
+/* Sequence end banner: its "won" modifier collided with the Poker winnings tag (.won is absolutely positioned) and the banner floated over the header. */
+.sq-result.won { position: static; top: auto; white-space: normal; text-shadow: none; font: inherit; color: inherit; }
+
+/* Blackjack: the round message and the "next round in" countdown stay above the hands and their Win / Lose stamps instead of being covered by them. */
+.table.bj .table-msg { z-index: 6; pointer-events: none; }
+.table.bj .result { z-index: 3; }
+.table.bj .table-msg span, .table.bj .table-msg small { box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.table.bj .result { top: 64%; }
+
+/* The turn strip adds one row above the board: take it out of the height the boards may use. */
+#view[data-kind^="game-"]:has(.turn-strip) { --chrome: 168px; }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) { #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 222px; } }
+@media (orientation: landscape) and (max-height: 560px) { #view[data-kind^="game-"]:has(.turn-strip) { --chrome: 142px; } #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"]):has(.turn-strip) { --chrome: 194px; } .turn-strip { min-height: 30px; padding-block: 3px; } }
