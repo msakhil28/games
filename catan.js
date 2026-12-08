@@ -883,7 +883,7 @@ const CatanView = (() => {
       const d = pr.data, fmtc = o => Object.entries(o).map(([r, k]) => `${k}${ICON[r]}`).join(' ');
       body = `<div class="cat-offer"><b>${esc(st.players[d.from].name)}</b> offers <span>${fmtc(d.give)}</span> for your <span>${fmtc(d.want)}</span></div>
         <div class="act-row"><button class="b b-ghost" data-k="respond" data-a="0">Decline</button><button class="b b-call" data-k="respond" data-a="1">Accept</button></div>`;
-    } else if (ph === 'pick') body = `<div class="cat-ask">Accepted by:</div><div class="act-row">${pr.data.yes.map(v => `<button class="b b-call" data-k="pick" data-p="${v}">Trade with ${esc(st.players[v].name)}</button>`).join('')}<button class="b b-ghost" data-k="pick" data-p="-1">Cancel</button></div>`;
+    } else if (ph === 'pick') body = `<div class="cat-ask">Accepted by:</div><div class="act-row">${pr.data.yes.map(v => `<button class="b b-call" data-k="pick" data-p="${v}">${pr.data.yes.length > 2 ? '' : 'Trade with '}${esc(st.players[v].name)}</button>`).join('')}<button class="b b-ghost" data-k="pick" data-p="-1">Cancel</button></div>`;
     else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button>${p.dev.some(d => d.t === 'knight' && !d.new) && !st.devPlayed ? '<button class="b b-ghost" data-k="play" data-c="knight">⚔️ Knight</button>' : ''}</div>`;
     else if (ph === 'main' || ph === 'special') {
       const sp = ph === 'special';

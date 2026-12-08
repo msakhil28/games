@@ -42,7 +42,21 @@ Base-game rules on a random 19-tile island (6s and 8s never touch) with 9 harbou
 production, robber on 7 (discard half above 7 cards, move robber, steal), roads/settlements/cities with the
 distance rule and piece limits, development cards (Knight, Victory Point, Road Building, Year of Plenty,
 Monopoly), Largest Army and Longest Road, bank 4:1 / harbour 3:1 and 2:1 trades and trade offers to other
-players. First to 10 points wins. Online with friends (hands stay private on each phone) or vs 1–3 computers.
+players. 2–6 players. First to 10 points wins. Online with friends (hands stay private on each phone) or vs 1–5 computers.
+
+**5–6 players (the 5-6 player extension):** with five or six players the game switches automatically to the larger
+30-tile island (6 forest, 6 pasture, 6 fields, 5 hills, 5 mountains, 2 deserts; 28 number tokens; 11 harbours — 6 at
+3:1 and one 2:1 per resource; 6s and 8s still never touch). Six colours, the same pieces per player (5 settlements,
+4 cities, 15 roads), and the development deck grows to 34 cards (20 Knights, 5 Victory Points, 3 each of Road
+Building, Year of Plenty and Monopoly). After every turn comes the **Special Building Phase**: every other player in
+turn order may build roads, settlements and cities or buy a development card (no trading, no playing cards) and
+taps **Skip** when done; players who cannot afford anything are passed over, computers build sensibly, and in online
+rooms the turn timer applies. Rooms take up to 6 Settlers players (people and computers).
+Deviations from the printed rules: the bank is never short of cards (resource supply is unlimited for every player
+count, as in the 2–4 player game), the Special Building Phase is the standard version (not the paired-player turns),
+a player who reaches 10 points during a Special Building Phase wins immediately, and the extension board's harbours
+and terrain are laid out by the app (random terrain and tokens on a fixed 3-4-5-6-5-4-3 island), not the printed
+frame pieces.
 
 ## Tambola (Housie)
 Tickets of 3 rows × 9 columns with 15 numbers; the numbers 1–90 are called one at a time (optional spoken announcements).

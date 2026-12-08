@@ -717,6 +717,11 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .cp-vp { font: 800 16px var(--sans); color: var(--gold); } .cp-vp small { font-size: 9px; margin-left: 1px; color: var(--muted); }
 .cp-meta { width: 100%; color: var(--muted); font-size: 10.5px; } .cp-meta i { font-style: normal; }
 .cp.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 0 12px color-mix(in srgb, var(--pc) 50%, transparent); }
+/* 5-6 players: a compact three-column roster and a slightly heavier tap target on the bigger island */
+.cat-players.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.cat-players.many .cp { padding: 4px 6px; gap: 3px 4px; font-size: 11.5px; border-radius: 10px; }
+.cat-players.many .cp-vp { font-size: 14px; } .cat-players.many .cp-meta { font-size: 9.5px; line-height: 1.25; }
+.cat-board.big .etarget { stroke-width: 3.1; } .cat-board.big .edot { r: 2.1px; }
 .cat-board { position: relative; width: min(100%, 720px, calc((var(--app-h, 100dvh) - 330px) * 1.3)); min-width: min(320px, 100%); aspect-ratio: 112 / 85; }
 .cat-svg { width: 100%; height: 100%; display: block; overflow: visible; -webkit-tap-highlight-color: transparent; }
 /* table frame, sea and island base (drawn once per render, no CSS filters) */
@@ -1015,3 +1020,6 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .btn.has-update { position: relative; }
 .btn.has-update::after { content: ''; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--bg, #111); }
 .banner.upd { background: transparent; padding: 0; text-align: center; }
+
+/* Settlers: with up to five trade partners / steal victims the button rows wrap instead of squashing */
+.cat-dock .act-row { flex-wrap: wrap; } .cat-dock .act-row .b { flex: 1 1 42%; }
