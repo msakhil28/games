@@ -287,10 +287,13 @@ class PokerEngine {
     const ws = Object.keys(won).filter(id => won[id] > 0).map(id => this.seats.find(x => x.id === id)).filter(Boolean);
     this.room.record('Poker', ws.map(s => ({ id: s.id, name: s.m.name })),
       ws.length === 1 ? `won ${Store.fmt(won[ws[0].id])}${how[ws[0].id] ? ' with ' + how[ws[0].id] : ''}` : `split the pot — ${ws.map(s => Store.fmt(won[s.id])).join(' / ')}`);
-    this.msg = Object.entries(won).map(([id, n]) => {
-      const s = this.seats.find(x => x.id === id);
-      return `${s.m.name} wins ${Store.fmt(n)}${how[id] ? ' with ' + how[id] : ''}`;
-    }).join(' · ');
+    const wl = Object.entries(won);
+    this.msg = wl.length > 2
+      ? 'Split pot · ' + wl.map(([id, n]) => `${this.seats.find(x => x.id === id).m.name} ${Store.fmt(n)}`).join(' · ')
+      : wl.map(([id, n]) => {
+        const s = this.seats.find(x => x.id === id);
+        return `${s.m.name} wins ${Store.fmt(n)}${how[id] ? ' with ' + how[id] : ''}`;
+      }).join(' · ');
     this.update();
   }
 

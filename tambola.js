@@ -115,7 +115,7 @@ class TambolaGame {
     if (p.out[id]) return 'bad';
     if (pr.winners.length && pr.closedAt !== st.called.length) return 'late';
     if (!p.tickets.some(t => TAM.done(t, this.calledSet(), id))) {
-      p.out[id] = true; st.msg = `${p.name}: bogus claim for ${info.name} — out of that prize!`; this.io.fx('bogus', pi); this.up(); return 'bogus';
+      p.out[id] = true; st.msg = `${p.name} made a wrong claim for ${info.name} and is out of that prize.`; this.io.fx('bogus', pi); this.up(); return 'bogus';
     }
     pr.winners.push(pi); pr.closedAt = st.called.length; p.won.push(id);
     st.msg = `${p.name} wins ${info.name}!`; this.io.fx('prize', pi);
@@ -155,7 +155,7 @@ const TamView = (() => {
     return `<div class="tam-ticket">${t.map(row => row.map(n => {
       if (!n) return '<span class="tc blank"></span>';
       const m = marks.has(n), hot = !m && called.has(n);
-      return `<button class="tc${m ? ' on' : ''}${hot ? ' hot' : ''}${called.has(n) ? ' called' : ''}" data-tn="${n}" ${mine ? '' : 'disabled'}>${n}</button>`;
+      return `<button class="tc${m ? ' on' : ''}${hot ? ' hot' : ''}${called.has(n) ? ' called' : ''}" data-tn="${n}" aria-pressed="${m}" aria-label="${n}${m ? ', marked' : hot ? ', called, not marked yet' : ''}" ${mine ? '' : 'disabled'}>${n}</button>`;
     }).join('')).join('')}</div>`;
   }
   function boardHTML(called, last) {
@@ -270,7 +270,7 @@ const Tambola = (() => {
         <label>Tickets each ${sel('tickets', [1, 2, 3], v => v)}</label>
         <label>Calling speed ${sel('speed', [2.5, 4, 6, 9], v => ({ 2.5: 'Fast', 4: 'Normal', 6: 'Relaxed', 9: 'Slow' }[v]))}</label>
       </div>
-      <p class="hint small">Numbers 1–90 are called one at a time. Tap a number on your ticket when it’s called (or switch on auto-mark). Claim <b>Early Five</b>, the <b>Top, Middle and Bottom lines</b> and the <b>Full House</b> by tapping the prize the moment your ticket qualifies — a wrong claim knocks you out of that prize.</p>
+      <p class="hint small">Numbers 1–90 are called one at a time. Tap a number on your ticket when it’s called (or switch on auto-mark). Claim <b>Early Five</b> (the first five numbers you have marked), the <b>Top, Middle and Bottom lines</b> and the <b>Full House</b> by tapping the prize the moment your ticket qualifies — a wrong (“bogus”) claim knocks you out of that prize.</p>
       ${load('game') && !load('game').over ? '<button class="b b-ghost wide" data-k="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-k="start">Start game</button>
     </div>`;

@@ -350,7 +350,9 @@ const Poker = (() => {
     pot = 0;
     players.forEach(p => { p.total = 0; p.bet = 0; });
     const parts = [...won].map(([p, n]) => `${p.human ? 'You win' : p.name + ' wins'} ${Store.fmt(n)}${names.get(p) ? ' with ' + names.get(p) : ''}`);
-    msg = parts.join(' · ') + '.';
+    msg = parts.length > 2
+      ? 'Split pot · ' + [...won].map(([p, n]) => `${p.human ? 'You' : p.name} ${Store.fmt(n)}`).join(' · ')   // short: the seat tags already say the hand
+      : parts.join(' · ') + '.';
     phase = 'over';
     render();
   }

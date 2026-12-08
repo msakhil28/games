@@ -62,7 +62,13 @@ class LudoRoomEngine extends BoardRoomEngine {
     this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true }, this.io());
   }
   auto(p) { return p.phase === 'pick' ? this.game.aiPick(p.pi, p.moves).ti : 'roll'; }
-  result() { const st = this.game.st; if (!st.over) return null; const w = st.players.find(p => p.rank === 1); return w ? { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}` } : null; }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank), w = order[0];
+    if (!w || w.rank !== 1) return null;
+    return { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}`,
+      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: p.kills ? `${p.kills} capture${p.kills > 1 ? 's' : ''}` : '' })) };
+  }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi) return;
@@ -81,7 +87,13 @@ class BusinessRoomEngine extends BoardRoomEngine {
     }, this.io());
   }
   auto(p) { return p.phase === 'roll' ? 'roll' : p.phase === 'buy' ? 'skip' : 'end'; }
-  result() { const st = this.game.st; if (!st.over) return null; const w = st.players.find(p => p.rank === 1); return w ? { winners: [{ id: w.id, name: w.name }], detail: `${st.why || 'won'}${w.finalWorth ? ' · worth ' + Store.fmt(w.finalWorth) : ''}` } : null; }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const rs = n => '₹' + Math.round(n).toLocaleString('en-IN'), order = [...st.players].sort((a, b) => a.rank - b.rank), w = order[0];
+    if (!w || w.rank !== 1) return null;
+    return { winners: [{ id: w.id, name: w.name }], detail: `${st.why || 'won'}${w.finalWorth ? ' · worth ' + rs(w.finalWorth) : ''}`,
+      ranking: order.map(p => ({ id: p.id, name: p.name, place: p.rank, detail: p.out ? 'bankrupt' : `worth ${rs(p.finalWorth || 0)}` })) };
+  }
   stop() { clearTimeout(this.offerTimer); super.stop(); }
   act(id, a) {
     const pi = this.seatOf(id); if (pi < 0) return;
@@ -113,7 +125,7 @@ class CatanRoomEngine {
       decide: (pi, phase, data) => new Promise(res => { this.turnKey++; this.pend[pi] = { phase, data, res, timer: null }; this.arm(pi); this.room.update(); }),
       fx: (name, pi) => this.room.event({ t: 'fx', name, who: pi >= 0 ? this.game.st.players[pi]?.id : null }),
     };
-    this.game = new CatanGame({ players: room.members.slice(0, 4).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })) }, io);
+    this.game = new CatanGame({ players: room.members.slice(0, 6).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })) }, io);
   }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
   arm(pi) {
@@ -127,17 +139,23 @@ class CatanRoomEngine {
   }
   resolve(pi, v) { const p = this.pend[pi]; if (!p) return; clearTimeout(p.timer); delete this.pend[pi]; p.res(v); this.room.update(); }
   start() { this.game.run(); }
-  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const w = st.players[st.winner]; return { winners: [{ id: w.id, name: w.name }], detail: `${CAT.R.vp(st, st.winner)} victory points` }; }
+  result() {
+    const st = this.game.st; if (!st.over || st.winner < 0) return null;
+    const w = st.players[st.winner];
+    const order = st.players.map((p, i) => ({ p, vp: CAT.R.vp(st, i), win: i === st.winner })).sort((a, b) => b.win - a.win || b.vp - a.vp);
+    return { winners: [{ id: w.id, name: w.name }], detail: `${CAT.R.vp(st, st.winner)} victory points`,
+      ranking: Scoreboard.place(order, o => o.win ? 'w' : o.vp).map(o => ({ id: o.p.id, name: o.p.name, place: o.place, detail: `${o.vp} VP` })) };
+  }
   stop() { this.game.stop(); Object.values(this.pend).forEach(p => clearTimeout(p.timer)); this.pend = {}; }
   act(id, a) { const pi = this.seatOf(id); if (pi >= 0 && this.pend[pi]) this.resolve(pi, a); }
   presence(id) { const pi = this.seatOf(id); if (pi >= 0 && this.pend[pi]) { this.arm(pi); this.room.update(); } }
   left(id) { const pi = this.seatOf(id); if (pi < 0) return; this.game.forfeit(pi); const p = this.pend[pi]; if (p) this.resolve(pi, this.game.auto(pi, p.phase, p.data)); }
   view(id) {
-    const me = this.seatOf(id), p = this.pend[me];
+    const me = this.seatOf(id), p = this.pend[me], q = p || this.pend[this.game.st.turn];   // q: whoever's clock to show (everyone sees the current player's)
     return {
       kind: 'catan', st: CatanGame.viewFor(this.game.st, me), me, paused: false,
       prompt: p ? { phase: p.phase, data: p.data } : null, you: !!p,
-      turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: p ? p.total : 0, turnRemaining: p && p.until ? Math.max(0, p.until - Date.now()) : null,
+      turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: q ? q.total : 0, turnRemaining: q && q.until ? Math.max(0, q.until - Date.now()) : null,
     };
   }
 }
@@ -157,9 +175,12 @@ class TambolaRoomEngine {
   }
   result() {
     const st = this.game.st; if (!st.over) return null;
-    const top = Math.max(...st.players.map(p => p.won.length)); if (!top) return null;
+    const top = Math.max(...st.players.map(p => p.won.length));
+    const order = [...st.players].sort((a, b) => b.won.length - a.won.length);
+    const ranking = Scoreboard.place(order, p => p.won.length).map(p => ({ id: p.id, name: p.name, place: p.place, detail: p.won.length ? `${p.won.length} prize${p.won.length > 1 ? 's' : ''}` : '' }));
+    if (!top) return { winners: [], draw: true, detail: 'no prizes won', ranking: ranking.map(r => ({ ...r, place: 1 })) };
     const ws = st.players.filter(p => p.won.length === top);
-    return { winners: ws.map(p => ({ id: p.id, name: p.name })), detail: `${top} prize${top > 1 ? 's' : ''}` };
+    return { winners: ws.map(p => ({ id: p.id, name: p.name })), detail: `${top} prize${top > 1 ? 's' : ''}`, ranking };
   }
   get paused() { return this.game.st.paused; }
   set paused(v) { this.game.st.paused = !!v; this.game.up(); }
@@ -187,7 +208,13 @@ class RummyRoomEngine extends BoardRoomEngine {
     this.game = new RummyGame({ players: room.members.slice(0, 6).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })), deals: room.settings.rumDeals || 1 }, this.io());
   }
   auto(p) { return this.game.auto(p.pi, p.phase); }
-  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const w = st.players[st.winner]; return { winners: [{ id: w.id, name: w.name }], detail: `lowest score · ${w.score} pts` }; }
+  result() {
+    const st = this.game.st; if (!st.over || st.winner < 0) return null;
+    const order = [...st.players].sort((a, b) => a.score - b.score);
+    const ranking = Scoreboard.place(order, p => p.score).map(p => ({ id: p.id, name: p.name, place: p.place, detail: `${p.score} pts` }));
+    const ws = ranking.filter(r => r.place === 1);
+    return { winners: ws.map(r => ({ id: r.id, name: r.name })), detail: `lowest score · ${st.players[st.winner].score} pts`, ranking };
+  }
   act(id, a) {
     const pi = this.seatOf(id); if (pi < 0) return;
     if (a.type === 'arrange') { this.game.arrange(pi, a); return; }
@@ -224,7 +251,12 @@ class CarromRoomEngine extends BoardRoomEngine {
     };
   }
   auto(p) { return this.game.auto(p.pi); }
-  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const ws = st.players.filter(q => q.team === st.winner); return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: `${st.points} point${st.points === 1 ? '' : 's'}` }; }
+  result() {
+    const st = this.game.st; if (!st.over || st.winner < 0) return null;
+    const ws = st.players.filter(q => q.team === st.winner), ls = st.players.filter(q => q.team !== st.winner);
+    return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: `${st.points} point${st.points === 1 ? '' : 's'}`,
+      ranking: [...ws.map(q => ({ id: q.id, name: q.name, place: 1, team: q.team, detail: `${st.points} point${st.points === 1 ? '' : 's'}` })), ...ls.map(q => ({ id: q.id, name: q.name, place: 2, team: q.team, detail: '' }))] };
+  }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi || a.type !== 'shoot') return;
@@ -257,7 +289,15 @@ class SequenceRoomEngine extends BoardRoomEngine {
     };
   }
   auto(p) { return this.game.auto(p.pi); }
-  result() { const st = this.game.st; if (!st.over || st.winner < 0) return null; const ws = st.players.filter(q => q.team === st.winner); return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: ws.length > 1 ? 'team win' : 'won' }; }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const n = t => st.seqs.filter(q => q.team === t).length;
+    const order = [...st.players].sort((a, b) => (b.team === st.winner) - (a.team === st.winner) || n(b.team) - n(a.team) || a.team - b.team);
+    const ranking = Scoreboard.place(order, p => p.team === st.winner ? 'w' : n(p.team)).map(p => ({ id: p.id, name: p.name, place: p.place, team: p.team, detail: `${n(p.team)} sequence${n(p.team) === 1 ? '' : 's'}` }));
+    if (st.winner < 0) return { winners: [], draw: true, detail: 'draw', ranking: ranking.map(r => ({ ...r, place: 1 })) };
+    const ws = st.players.filter(q => q.team === st.winner);
+    return { winners: ws.map(q => ({ id: q.id, name: q.name })), detail: ws.length > 1 ? 'team win' : 'won', ranking };
+  }
   act(id, a) {
     const p = this.pending, pi = this.seatOf(id);
     if (!p || p.pi !== pi || !a || !['play', 'dead'].includes(a.type)) return;

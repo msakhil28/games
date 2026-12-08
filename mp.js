@@ -5,55 +5,65 @@ const MP = (() => {
   const myId = idStore.getItem('cardroom.clientId') || ('p-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
   idStore.setItem('cardroom.clientId', myId);
   const SESSION = 'cardroom.session';
+  const memStore = idStore;          // the last room joined (code, time, name): kept for 6 hours so a closed app can rejoin with one tap
   const HOSTKEY = 'cardroom.host';   // a snapshot of the room we host, so an app update (reload) doesn't lose it
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Store.fmt(n);
 
   let el = null, role = null, host = null, conn = null, view = null;
   let status = 'home', error = '', code = '', prefill = '', intentional = false;
+  let nameErr = '', joinErr = '', rejoinErr = '', invite = null;   // errors shown under their own field; invite = { code, host } when opened from a link
+  let slowT = null, slow = false, reconStart = 0, reconTick = null, wakeState = 'idle', hintGone = false, copiedAt = 0;
   let lastMsg = '', celebrated = '';
   let toasts = [], emotes = {}, bjBet = 0, raiseTo = 0, lastTurnKey = -1, wasMyTurn = false;
   const deadlines = {};
   let retry = null, lastPing = 0, watchdog = null, wakeLock = null, ticker = null;
+  const AWAKE_HINT = 'cardroom.hint.awake';
+  const hintSeen = () => { try { return localStorage.getItem(AWAKE_HINT) === '1'; } catch { return false; } };
 
   /* ---------- connection lifecycle ---------- */
   const myName = () => (idStore.getItem('cardroom.name') || '').trim();
 
   async function createRoom(resume) {
     const name = resume ? myName() : readName(); if (!name) return;
-    intentional = false; error = ''; role = 'host'; status = 'connecting'; render();
+    intentional = false; error = nameErr = joinErr = rejoinErr = ''; role = 'host'; status = 'connecting'; startSlow(); render();
     host = new RoomHost({ id: myId, name }, onState, resume);
     host.onLocalEvent = onEvent;
     try {
       code = await host.open();
-      status = 'room';
+      stopSlow(); status = 'room';
       sessionStorage.removeItem(SESSION);
       if (resume) toast(code === resume.code ? 'Room restored — back in the lobby' : 'Couldn’t reuse the old room code — friends need the new one');
       keepAwake();
     } catch (e) {
-      host = null; role = null; status = 'home'; error = e.message; sessionStorage.removeItem(HOSTKEY);
+      stopSlow(); host = null; role = null; status = 'home'; error = e.message; sessionStorage.removeItem(HOSTKEY);
     }
     render();
   }
 
-  async function joinRoom(c, quiet) {
-    const name = quiet ? myName() : readName(); if (!name) return;
+  async function joinRoom(c, quiet, viaMemory) {
+    const name = (quiet && myName()) || readName(); if (!name) return;
     c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.length !== 5) { error = 'Room codes have 5 characters.'; return render(); }
-    intentional = false; error = ''; role = 'guest'; code = c;
-    if (status !== 'reconnecting') status = 'connecting';
+    if (c.length !== 5) { joinErr = c.length ? `Room codes have 5 letters or numbers, and you typed ${c.length}. Check the code with the host.` : 'Enter the 5-character room code from the host, or tap Scan QR.'; return render(); }
+    intentional = false; error = nameErr = joinErr = rejoinErr = ''; role = 'guest'; code = c;
+    if (status !== 'reconnecting') { status = 'connecting'; startSlow(); }
     render();
     try {
       const cn = await Net.join(c);
       if (intentional) return cn.close();
       attach(cn);
       cn.send({ t: 'hello', id: myId, name });
-      sessionStorage.setItem(SESSION, JSON.stringify({ code: c }));
     } catch (e) {
       if (status === 'reconnecting') return scheduleRetry();
-      role = null; status = 'home'; error = e.message; render();
+      stopSlow(); role = null; status = 'home';
+      const mem = RoomMemory.load(memStore);
+      if (viaMemory || (mem && mem.code === c)) rejoinErr = e.kind === 'nocode' ? `Room ${c} isn’t there any more. The host may have closed it. Tap Forget, then ask them for a new code.` : e.message;
+      else joinErr = e.message;
+      render();
     }
   }
+  function startSlow() { clearTimeout(slowT); slow = false; slowT = setTimeout(() => { slow = true; if (status === 'connecting') render(); }, 8000); }
+  function stopSlow() { clearTimeout(slowT); slow = false; }
 
   function attach(cn) {
     conn = cn;
@@ -69,13 +79,18 @@ const MP = (() => {
     lastPing = Date.now();
     switch (m.t) {
       case 'ping': conn?.send({ t: 'pong' }); break;
-      case 'welcome': code = m.code || code; clearTimeout(retry); retry = null; if (status === 'reconnecting') toast('Reconnected'); status = 'room'; keepAwake(); voice?.linkRestored(); break;
+      case 'welcome':
+        code = m.code || code; clearTimeout(retry); retry = null; clearInterval(reconTick); stopSlow();
+        if (status === 'reconnecting') toast('Reconnected');
+        status = 'room'; invite = null; prefill = ''; keepAwake(); voice?.linkRestored();
+        if (role === 'guest') { sessionStorage.setItem(SESSION, JSON.stringify({ code })); RoomMemory.save(memStore, code, myName()); }
+        break;
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
       case 'toast': case 'emote': onEvent(m); break;
       case 'vc': voice?.onSignal(m); break;
-      case 'kicked': leave('The host removed you from the room.'); break;
-      case 'closed': leave('The host closed the room.'); break;
-      case 'error': leave(m.msg); break;
+      case 'kicked': leave('The host removed you from room ' + code + ', so you can’t rejoin it. Ask the host if that was a mistake, or join a different room.'); break;
+      case 'closed': leave('The host closed room ' + code + ', so the game has ended. Ask them to make a new room, or create one yourself.'); break;
+      case 'error': leave(m.msg || 'Something went wrong joining the room. Check the code and try again.', 'join'); break;
     }
   }
 
@@ -85,26 +100,37 @@ const MP = (() => {
     voice?.linkDown();
     if (intentional || role !== 'guest') return;
     status = 'reconnecting';
-    retryCount = 0;
+    retryCount = 0; reconStart = Date.now();
+    clearInterval(reconTick); reconTick = setInterval(() => { if (status === 'reconnecting' && el) patch('#mp-status', statusBanner()); if (status === 'reconnecting' && el && !view) render(); }, 1000);
     render();
     scheduleRetry();
   }
   let retryCount = 0;
   function scheduleRetry() {
     clearTimeout(retry);
-    if (++retryCount > 40) { leave('Lost connection to the room.'); return; }
+    if (Date.now() - reconStart > RoomRetry.WINDOW) return stopTrying();
     render();
-    retry = setTimeout(() => { if (status === 'reconnecting' && !intentional) joinRoom(code, true); }, retryCount === 1 ? 500 : 3000);
+    retry = setTimeout(() => { if (status === 'reconnecting' && !intentional) joinRoom(code, true); }, RoomRetry.delay(++retryCount));
+  }
+  // The retry window is over. Don't forget the room: the home screen keeps its "Rejoin" card.
+  function stopTrying() {
+    const c = code;
+    clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick);
+    vcReset(); closeSheet(); releaseWake();
+    sessionStorage.removeItem(SESSION);
+    role = null; view = null; status = 'home'; code = '';
+    rejoinErr = `We couldn’t get back into room ${c} after ${RoomRetry.since(Date.now() - reconStart)}. The host may have closed it, or their phone may be asleep. Tap Rejoin to try again.`;
+    render();
   }
 
-  function leave(reason) {
-    intentional = true;
-    clearTimeout(retry); clearInterval(watchdog);
+  function leave(reason, kind) {
+    intentional = true; wasMyTurn = false; turnAttention(false);
+    clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick); stopSlow();
     vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
-    sessionStorage.removeItem(SESSION); sessionStorage.removeItem(HOSTKEY);
-    role = null; view = null; status = 'home'; error = reason || ''; code = '';
+    sessionStorage.removeItem(SESSION); sessionStorage.removeItem(HOSTKEY); RoomMemory.clear(memStore);   // leaving on purpose (or being removed) forgets the room
+    role = null; view = null; status = 'home'; error = kind === 'join' ? '' : reason || ''; joinErr = kind === 'join' ? reason || '' : ''; rejoinErr = nameErr = ''; code = '';
     releaseWake();
     closeSheet();
     render();
@@ -121,8 +147,10 @@ const MP = (() => {
     if (role === 'host' && host && host.code) { try { sessionStorage.setItem(HOSTKEY, JSON.stringify(host.snapshot())); } catch {} }
     vc().setRoster(v.voice || []);
     const g = v.game;
-    const myTurn = !!(g && g.you);
-    if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); }
+    if (g && g.kind !== rulesFor) { rulesFor = g.kind; window.showRulesOnce?.(g.kind); } else if (!g) rulesFor = '';   // rules dialog, once per game
+    const myTurn = !!(g && g.you && !(g.st && g.st.over));
+    if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); UI.announce('Your turn'); }
+    turnAttention(myTurn);
     if (g && (g.kind === 'poker' || g.kind === 'blackjack')) {
       if (g.msg !== lastMsg) {
         if (/ calls | raises | bets | all-in|doubles/.test(g.msg)) Sfx.chips();
@@ -151,10 +179,26 @@ const MP = (() => {
     }
     render();
   }
+  let rulesFor = '';
+  // While it's your turn: the tab title and app badge say so (even from another tab) and the screen edge glows briefly.
+  let attn = false, baseTitle = null;
+  function turnAttention(on) {
+    if (on === attn) return;
+    attn = on;
+    if (baseTitle === null) baseTitle = document.title;
+    document.title = on ? '● Your turn - Card Room' : baseTitle;
+    try { const r = on ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.(); r?.catch?.(() => {}); } catch {}
+    if (on) {
+      const gl = document.createElement('div');
+      gl.className = 'turn-glow'; gl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(gl);
+      setTimeout(() => gl.remove(), 1700);
+    }
+  }
   let rollAnim = null, rollFace = [1, 1], bizInfo = null, bizManage = false, bizProfile = null, bizTrade = { t: null };
   function onEvent(e) {
     if (e.t === 'vc') return voice?.onSignal(e);
-    if (e.t === 'toast') toast(e.text);
+    if (e.t === 'toast') toast(e.text, e.ms);
     if (e.t === 'fx') {   // sounds and celebrations from Ludo / Business
       const mine = Array.isArray(e.who) ? e.who.includes(myId) : e.who === myId, n = e.name;
       if (n === 'tprize') { if (mine) UI.burst('You win a prize!', 'big'); else Sfx.chips(); return; }
@@ -189,15 +233,27 @@ const MP = (() => {
       render();
     }
   }
-  function toast(text) {
+  function toast(text, ms) {
+    UI.announce(text);
     const t = { text, id: Math.random() };
     toasts.push(t); toasts = toasts.slice(-2);
     renderToasts();
-    setTimeout(() => { toasts = toasts.filter(x => x !== t); renderToasts(); }, 2600);
+    setTimeout(() => { toasts = toasts.filter(x => x !== t); renderToasts(); }, ms || 2600);
   }
 
   /* ---------- screen wake lock (keeps the host's phone from sleeping) ---------- */
-  async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {} }
+  async function keepAwake() {
+    if (!('wakeLock' in navigator)) { wakeState = 'unsupported'; return refreshStatus(); }
+    try {
+      if (!wakeLock && document.visibilityState === 'visible') {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+        wakeState = 'ok';
+      }
+    } catch { wakeState = 'failed'; }
+    refreshStatus();
+  }
+  const refreshStatus = () => { if (el && el.querySelector('#mp-status')) patch('#mp-status', statusBanner()); };
   function releaseWake() { try { wakeLock?.release(); } catch {} wakeLock = null; }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || status !== 'room') return;
@@ -211,11 +267,13 @@ const MP = (() => {
   function readName() {
     const inp = el?.querySelector('#mp-name');
     const name = (inp ? inp.value : myName()).trim().slice(0, 16);
-    if (!name) { error = 'Enter your name first.'; render(); el?.querySelector('#mp-name')?.focus(); return ''; }
+    if (!name) { nameErr = 'Type your name first so your friends know who you are.'; render(); el?.querySelector('#mp-name')?.focus(); return ''; }
+    nameErr = '';
     idStore.setItem('cardroom.name', name);
     return name;
   }
-  const inviteUrl = () => location.origin + location.pathname + location.search + '#join/' + code;
+  const hostNameNow = () => view?.members?.find(m => m.host)?.name || (role === 'host' ? myName() : '');
+  const inviteUrl = () => location.origin + location.pathname + location.search + '#join/' + code + (hostNameNow() ? '/' + encodeURIComponent(hostNameNow()) : '');
   async function share() {
     const url = inviteUrl();
     try {
@@ -259,68 +317,115 @@ const MP = (() => {
     if (status === 'connecting' || (status === 'room' && !view)) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
       return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? 'Creating your room…' : `Joining room ${esc(code)}…`}</p>
+        <p class="slow" role="status">${slow ? 'Taking longer than usual - check your Wi-Fi or mobile data.' : ''}</p>
         <button class="btn" data-c="cancel">Cancel</button>`);
     }
     if (status === 'reconnecting' && !view) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
-      return patch('#mp-wait', `<div class="spinner"></div><p>Reconnecting to room ${esc(code)}…</p><button class="btn" data-c="leave">Leave</button>`);
+      return patch('#mp-wait', `<div class="spinner"></div><p>Reconnecting to room ${esc(code)}…</p><p class="slow">Trying for ${RoomRetry.since(Date.now() - reconStart)}. The host may be away.</p><button class="btn" data-c="leave">Leave</button>`);
     }
     if (view.phase === 'lobby') renderLobby(); else renderGame();
     if (sheetOpen()) renderSheet();
   }
 
   function renderHome() {
-    layout('home', '<div id="mp-home" class="mp-home"></div>');
-    const name = myName();
-    const inputsExist = el.querySelector('#mp-name');
-    const html = `
+    layout('home', `<div id="mp-home" class="mp-home">
       <div class="hero"><span>♠</span><span class="red">♥</span><span>♣</span><span class="red">♦</span></div>
-      <p class="hint">Choose a game and play with friends in the same room or anywhere — everyone just opens this app on their phone.</p>
-      <label class="field"><span>Your name</span><input id="mp-name" maxlength="16" autocomplete="nickname" value="${esc(name)}" placeholder="e.g. Sam"></label>
-      <button class="btn primary big" data-c="create">Create a room</button>
-      <div class="or"><span>or join a friend</span></div>
-      <div class="row"><input id="mp-code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ROOM CODE" value="${esc(prefill)}">
-        <button class="btn scan" data-c="scan" aria-label="Scan QR code with camera" title="Scan QR code">📷</button>
-        <button class="btn primary" data-c="join">Join</button></div>
-      <p class="error">${esc(error)}</p>
-      ${Net.local ? '<p class="hint">Test mode: rooms only work between tabs of this browser.</p>' : ''}`;
-    if (!inputsExist) patch('#mp-home', html);
-    else { el.querySelector('#mp-home .error').textContent = error; }
+      <div id="mp-rejoin" class="rejoin-slot"></div>
+      <div id="mp-invite" class="invite-slot"></div>
+      <p id="mp-notice" class="error notice" role="alert"></p>
+      <label class="field"><span>Your name</span><input id="mp-name" maxlength="16" autocomplete="nickname" aria-describedby="mp-nameerr" value="${esc(myName())}" placeholder="e.g. Sam"></label>
+      <p id="mp-nameerr" class="error" aria-live="polite"></p>
+      <div class="join-box">
+        <div class="jb-h">Join a friend’s room</div>
+        <div class="row"><input id="mp-code" maxlength="5" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Room code" aria-describedby="mp-codeerr" placeholder="ROOM CODE" value="${esc(prefill)}">
+          <button class="btn scan" data-c="scan" aria-label="Scan the room’s QR code with your camera"><span aria-hidden="true">📷</span> Scan QR</button></div>
+        <button class="btn primary big" data-c="join" id="mp-join">Join room</button>
+        <p id="mp-codeerr" class="error" aria-live="polite"></p>
+      </div>
+      <div class="or"><span>or start your own</span></div>
+      <button class="btn big" data-c="create">Create a room</button>
+      ${Net.local ? '<p class="hint">Test mode: rooms only work between tabs of this browser.</p>' : ''}
+    </div>`);
+    const mem = RoomMemory.load(memStore);
+    const inv = invite;
+    patch('#mp-rejoin', mem ? `<div class="rejoin-card"><div class="rj-t"><b>Back to your game?</b><small>You were in this room ${esc(ago(mem.at))}. Tap to get back in${mem.name ? ` as ${esc(mem.name)}` : ''}.</small></div>
+        <div class="rj-a"><button class="btn primary" data-c="rejoin">Rejoin room ${esc(mem.code)}</button><button class="btn small linky" data-c="forget" aria-label="Forget room ${esc(mem.code)}">Forget</button></div>
+        <p class="error" aria-live="polite">${esc(rejoinErr)}</p></div>` : '');
+    patch('#mp-invite', inv ? `<div class="invite-card"><b>Join ${inv.host ? esc(inv.host) + '’s' : 'this'} room ${esc(inv.code)}?</b><small>Type your name below, then tap Join.</small></div>` : '');
+    patch('#mp-notice', esc(error));
+    patch('#mp-nameerr', esc(nameErr));
+    patch('#mp-codeerr', esc(joinErr));
+    const nm = el.querySelector('#mp-name'); if (nm) nm.setAttribute('aria-invalid', nameErr ? 'true' : 'false');
+    const ci = el.querySelector('#mp-code'); if (ci) ci.setAttribute('aria-invalid', joinErr ? 'true' : 'false');
+    patch('#mp-join', invite && invite.host ? `Join ${esc(invite.host)}’s room` : 'Join room');
+    el.querySelector('#mp-home').classList.toggle('has-invite', !!inv);
+    el.querySelector('#mp-home').classList.toggle('has-rejoin', !!mem);
+  }
+
+  const GAME_UI = { poker: ['♠', 'Poker'], blackjack: ['♥', 'Blackjack'], ludo: ['🎲', 'Ludo'], business: ['🏙️', 'Business'], catan: ['🏝️', 'Settlers'], tambola: ['🎱', 'Tambola'], rummy: ['🃏', 'Rummy'], carrom: ['🎯', 'Carrom'], sequence: ['🔵', 'Sequence'] };
+  function copyCode() {
+    const done = () => { copiedAt = Date.now(); const live = el?.querySelector('#lb-copied'); if (live) live.textContent = 'Room code copied'; render(); setTimeout(() => { if (Date.now() - copiedAt >= 1900) { const l = el?.querySelector('#lb-copied'); if (l) l.textContent = ''; render(); } }, 2000); };
+    const fallback = () => { try { const t = document.createElement('textarea'); t.value = code; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); } catch { toast('Couldn’t copy. The code is ' + code); } };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+  }
+  function showQr() {
+    const d = document.createElement('dialog');
+    d.className = 'qr-dlg'; d.setAttribute('aria-label', 'Room QR code');
+    d.innerHTML = `<div class="set"><div class="qr big">${qrSvg()}</div><p class="qr-code">${esc(code)}</p><p class="hint small">Friends point their camera at this, or type the code.</p><button class="btn primary" data-x>Close</button></div>`;
+    document.body.appendChild(d);
+    const close = () => { d.close(); d.remove(); };
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) close(); });
+    d.addEventListener('cancel', () => d.remove());
+    d.showModal();
   }
 
   function renderLobby() {
-    layout('lobby', `<div class="lobby">
+    layout('lobby', `<div id="mp-status"></div><div class="lobby">
+      <div id="lb-games"></div>
       <div id="lb-code" class="code-box"></div>
       <div id="lb-members"></div>
       <div id="lb-voice"></div>
       <div id="lb-wins"></div>
       <div id="lb-settings"></div>
-      <div id="lb-buttons"></div>
-    </div><div id="mp-status"></div>`);
+      <div id="lb-leave"></div>
+    </div><div id="lb-copied" class="sr-only" aria-live="polite"></div><div id="lb-buttons" class="lb-bar"></div>`);
     const isHost = view.hostId === myId, s = view.settings;
-    patch('#lb-code', `<small>Room code</small><div class="code">${esc(code)}</div>
-      <div class="qr">${qrSvg()}</div>
-      <small>Friends scan this or enter the code in “Play with friends”.</small>
-      <button class="btn" data-c="share">Share invite link</button>`);
-    patch('#lb-members', `<h3>Players <small>(${view.members.length}/8)</small></h3>
+    const hostName = view.members.find(m => m.host)?.name || 'The host';
+    const n = view.members.length, gm = s.game, fit = gameFit(gm, n), gname = GAME_LIMITS[gm].name;
+    const copied = Date.now() - copiedAt < 2000;
+    patch('#lb-games', `<h3>Game</h3>
+      ${isHost ? `<div class="game-grid" role="group" aria-label="Choose a game">${Object.keys(GAME_UI).map(id => {
+        const f = gameFit(id, n), [ic, nm] = GAME_UI[id];
+        return `<button type="button" class="gt${gm === id ? ' on' : ''}${f.ok ? '' : ' nofit'}" data-set="game" data-v="${id}" aria-pressed="${gm === id}">
+          <span class="gt-i" aria-hidden="true">${ic}</span><span class="gt-n">${nm}</span>
+          <span class="gt-r">${f.range} players</span>
+          <span class="gt-f ${f.ok ? 'ok' : 'no'}">${f.ok ? `✓ Fits ${n}` : esc(f.need)}</span></button>`;
+      }).join('')}</div>`
+      : `<div class="chosen"><span class="gt-i" aria-hidden="true">${GAME_UI[gm][0]}</span><div><b>${esc(hostName)} chose ${gname}</b>
+          <small>${fit.range} players · ${fit.ok ? `fits the ${n} in this room` : esc(fit.reason)}</small></div></div>`}`);
+    patch('#lb-code', `<button class="qr-btn" data-c="qr" aria-label="Show a bigger QR code"><span class="qr">${qrSvg()}</span><span class="qr-zoom" aria-hidden="true">Tap to enlarge</span></button>
+      <div class="inv-t"><small>Room code · tap to copy</small>
+        <button class="code" data-c="copy" aria-label="Room code ${esc(code.split('').join(' '))}. Tap to copy">${esc(code)}</button>
+        <span class="copied${copied ? ' on' : ''}" aria-hidden="true">${copied ? '✓ Copied' : ''}</span>
+        <small>Friends scan the QR or type the code in “Play with friends”.</small>
+        <button class="btn small" data-c="share">Share invite link</button></div>`);
+    patch('#lb-members', `<h3>Players <small>(${n}/8)</small></h3>
       <ul class="members">${view.members.map(m => `<li class="${m.online ? '' : 'off'}" data-vid="${esc(m.id)}">
-        ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.host ? ' 👑' : ''}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
-        ${['poker', 'blackjack'].includes(view.settings.game) ? `<span class="chips-l">${fmt(m.chips)}</span>` : ''}
-        ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">✕</button>` : ''}
+        ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${m.host ? ' <span class="pill host">Host</span>' : ''}${m.bot ? ' <span class="pill cpu">Computer</span>' : ''}${vcTag(m.id)}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
+        ${['poker', 'blackjack'].includes(gm) ? `<span class="chips-l">${fmt(m.chips)}</span>` : ''}
+        ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${m.bot ? 'computer player ' : ''}${esc(m.name)} from the room">✕</button>` : ''}
       </li>`).join('')}</ul>`);
     patch('#lb-voice', vcCard());
-    patch('#lb-wins', view.wins?.log.length ? winsHTML() : '');
+    patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
-    const gm = s.game, poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
-    const GAMES = [['poker', '♠', 'Poker'], ['blackjack', '♥', 'Blackjack'], ['ludo', '🎲', 'Ludo'], ['business', '🏙️', 'Business'], ['catan', '🏝️', 'Settlers'], ['tambola', '🎱', 'Tambola'], ['rummy', '🃏', 'Rummy'], ['carrom', '🎯', 'Carrom'], ['sequence', '🔵', 'Sequence']];
-    const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1">+</button>` : ''}</span></label>`;
-    const n = view.members.length, max = { ludo: 4, business: 6, catan: 4, rummy: 6, carrom: 4, sequence: 6 }[gm] || 8;
-    patch('#lb-settings', `<h3>Game ${isHost ? '' : '<small>(chosen by host)</small>'}</h3>
-      <div class="seg games">${GAMES.map(([id, ic, name]) => `<button data-set="game" data-v="${id}" class="${gm === id ? 'on' : ''}" ${isHost ? '' : 'disabled'}><span>${ic}</span>${name}</button>`).join('')}</div>
+    const poker = gm === 'poker', board = ['ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
+    const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1" aria-label="Fewer computer players">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1" aria-label="More computer players">+</button>` : ''}</span></label>`;
+    patch('#lb-settings', `<h3>${gname} settings ${isHost ? '' : '<small>(set by the host)</small>'}</h3>
       <div class="opts">
         ${gm === 'poker' || gm === 'blackjack' ? `<label>Starting chips ${opt('startChips', [500, 1000, 2000, 5000, 10000], s.startChips, fmt)}</label>` : ''}
         ${poker ? `
-          <label>Blinds ${opt('bb', [10, 20, 50, 100, 200], s.bb, v => `${fmt(v / 2)} / ${fmt(v)}`)}</label>${bots}
+          <label>Blinds <small class="gloss">(forced starting bets)</small> ${opt('bb', [10, 20, 50, 100, 200], s.bb, v => `${fmt(v / 2)} / ${fmt(v)}`)}</label>${bots}
           <label>Pause between hands ${opt('handPause', [5, 8, 12, 20], s.handPause || 8, v => v + ' sec')}</label>
           <label class="check"><input type="checkbox" data-set="blindsUp" ${s.blindsUp ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Tournament mode: blinds double every 10 hands</label>` : ''}
         ${gm === 'blackjack' ? `<label>Minimum bet ${opt('minBet', [5, 10, 25, 50, 100], s.minBet, fmt)}</label>` : ''}
@@ -335,21 +440,30 @@ const MP = (() => {
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
         <label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>
       </div>
-      ${board ? `<p class="hint small">${gm === 'ludo' ? 'Up to 4 players — one colour each.' : gm === 'tambola' ? 'Everyone gets their own ticket(s) — the host calls the numbers. Claim prizes fast!' : gm === 'rummy' ? 'Indian Rummy, 13 cards, 2–6 players. Your cards stay private on your phone.' : gm === 'carrom' ? 'Exactly 2 players — or 4 as two partnerships (partners sit opposite).' : gm === 'sequence' ? '2, 3, 4 or 6 players: 1 vs 1, three-way, or teams that sit alternately (players 1, 3, 5… against 2, 4, 6…). Your cards stay private on your phone.' : gm === 'catan' ? 'Catan-style, 2–4 players (3–4 is best). Your cards stay private on your phone.' : 'Up to 6 players.'} Everyone plays on their own phone; if someone’s time runs out, a move is made for them.</p>`
-        : isHost ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
-    const canStart = (poker || board) ? n >= 2 && n <= max && (gm !== 'carrom' || n === 2 || n === 4) && (gm !== 'sequence' || n !== 5) : true;
-    const NAME = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' }[gm];
-    patch('#lb-buttons', isHost
-      ? `<button class="btn primary big" data-c="start" ${canStart ? '' : 'disabled'}>Start ${NAME}</button>
-         ${!canStart ? `<p class="hint small">${n < 2 ? 'Invite a friend or add a computer player to start.' : gm === 'carrom' && n <= max ? 'Carrom needs exactly 2 players, or 4 for partnerships — add or remove computer players.' : gm === 'sequence' && n === 5 ? 'Sequence needs 2, 3, 4 or 6 players so the teams are even — add or remove a computer player.' : `${NAME} takes at most ${max} players — remove ${n - max} computer player${n - max > 1 ? 's' : ''}.`}</p>` : ''}
-         <button class="btn danger" data-c="leave">Close room</button>`
-      : `<p class="waiting">Waiting for the host to start…</p><button class="btn" data-c="leave">Leave room</button>`);
+      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.' })[gm]} Everyone plays on their own phone. If someone’s time runs out, a move is made for them.</p>`
+        : isHost && ['poker', 'blackjack'].includes(gm) ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
+    const bar = isHost
+      ? `<button class="btn primary big" data-c="start" ${fit.ok ? '' : 'disabled aria-describedby="lb-why"'}>Start ${gname}</button>
+         ${fit.ok ? '' : `<p id="lb-why" class="bar-why">${esc(fit.reason)}. ${n < GAME_LIMITS[gm].min ? 'Invite a friend or add a computer player.' : 'Remove a player or a computer player, or pick another game.'}</p>`}`
+      : `<p class="waiting">Waiting for ${esc(hostName)} to start…</p>`;
+    patch('#lb-buttons', bar);
+    patch('#lb-leave', `<button class="btn ${isHost ? 'danger' : ''}" data-c="leave">${isHost ? 'Close room' : 'Leave room'}</button>`);
     patch('#mp-status', statusBanner());
   }
 
   const updAvail = () => !!(window.CardUpdate && window.CardUpdate.available());
-  const statusBanner = () => (status === 'reconnecting' ? '<div class="banner">Connection lost — reconnecting…</div>' : '')
-    + (updAvail() ? '<div class="banner upd"><button class="btn small primary" data-c="update">⬆ New version available — update now</button></div>' : '');
+  const statusBanner = () => {
+    let h = '';
+    if (status === 'reconnecting') {
+      const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : 'Host is away - waiting for them to come back';
+      h += `<div class="banner" role="status"><b>${away}</b><small>Connection lost - reconnecting… trying for ${RoomRetry.since(Date.now() - reconStart)}. Your seat is kept.</small></div>`;
+    }
+    if (role === 'host' && status === 'room' && !hintGone) {
+      const bad = wakeState === 'unsupported' ? 'Your browser can’t keep the screen on for you.' : wakeState === 'failed' ? 'Your phone wouldn’t keep the screen on.' : '';
+      if (bad || !hintSeen()) h += `<div class="banner hint-banner"><span><b>${bad ? bad + ' ' : ''}Keep this screen on.</b> If your phone sleeps, the game pauses for everyone.</span><button class="btn small" data-c="dismisshint">Got it</button></div>`;
+    }
+    return h + (updAvail() ? '<div class="banner upd"><button class="btn small primary" data-c="update">⬆ New version available — update now</button></div>' : '');
+  };
   window.addEventListener('cr-update', () => { if (el && view && status === 'room') { render(); renderSheet(); } });
 
   function renderGame() {
@@ -360,13 +474,14 @@ const MP = (() => {
       <div id="g-main"></div>
       <div id="g-actions" class="p-actions"></div>
       <div id="g-emotes" class="emote-bar"></div>
+      <div id="g-over"></div>
     </div>`);
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
-    patch('#mp-status', statusBanner());
+    patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
     else if (g.kind === 'ludo') renderLudo(g);
@@ -376,37 +491,91 @@ const MP = (() => {
     else if (g.kind === 'carrom') renderCarrom(g);
     else if (g.kind === 'sequence') renderSequence(g);
     else renderBusiness(g);
-    patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}">${e}</button>`).join(''));
+    patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}" aria-label="${EMOTE_LABELS[e] || 'Reaction'}"><span aria-hidden="true">${e}</span></button>`).join(''));
+    renderOver();
+  }
+
+  /* ---------- turn strip, watcher banner, game-over sheet ---------- */
+  // Who is on turn right now (null when nobody is, e.g. between hands or in Tambola).
+  function turnInfo(g) {
+    if (g.kind === 'poker') {
+      const s = g.phase === 'play' && g.seats.find(x => x.turn);
+      return s ? { id: s.id, name: member(s.id)?.name, bot: member(s.id)?.bot, mine: !!g.you, rem: g.turnRemaining } : null;
+    }
+    if (g.kind === 'blackjack') {
+      if (g.phase === 'betting') return { info: g.canBet ? 'Place your bet' : 'Waiting for everyone to bet', rem: g.betRemaining, key: 'b' + g.round };
+      if (g.phase === 'dealer') return { info: 'The dealer is playing' };
+      const m = g.phase === 'play' && g.turn && member(g.turn.id);
+      return m ? { id: m.id, name: m.name, bot: m.bot, mine: !!g.you, rem: g.turnRemaining } : null;
+    }
+    const st = g.st, p = st && !st.over && st.turn >= 0 ? st.players[st.turn] : null;
+    if (st && st.over) return null;
+    if (!p) return g.you ? { mine: true, rem: g.turnRemaining } : null;
+    return { id: p.id, name: p.name, bot: p.kind === 'cpu', mine: !!g.you, rem: g.turnRemaining };
+  }
+  function turnStripHTML(g) {
+    const t = turnInfo(g);
+    if (!t) { delete deadlines.strip; return ''; }
+    const d = deadline('strip', g.timerSeq + ':' + g.turnKey + (t.key || ''), t.rem ?? null, g.timerTotal);
+    return UI.turnStrip({ ...t, timer: d });
+  }
+  const WATCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
+  function watchNote(g) {
+    let txt = '';
+    if (g.kind === 'poker') { const s = g.seats.find(x => x.id === myId), m = member(myId); if (g.phase === 'play' && s && !s.inHand && m && m.chips > 0) txt = 'You’ll be dealt in next hand.'; }
+    else if (g.kind === 'blackjack') { const p = g.players.find(x => x.id === myId); if (p && !p.inRound && ['play', 'dealer'].includes(g.phase)) txt = 'You’ll be dealt in next round.'; }
+    else if (g.me < 0) txt = 'You’re watching — you’ll join in the next game.';
+    return txt ? `<div class="watch-banner" role="note"><span class="eye">${WATCH_ICON}</span>${txt}</div>` : '';
+  }
+  let goHidden = 0, goSeen = 0;
+  function scoreCard(extra) { return UI.scoreMini(view.wins?.table, myName(), {}, extra || ''); }
+  function renderOver() {
+    const o = view.over;
+    if (!o) { goHidden = 0; goSeen = 0; return patch('#g-over', ''); }
+    const isHost = view.hostId === myId;
+    const names = o.winners.map(w => w.name.replace(/🤖/g, '').trim());
+    const mine = o.winners.some(w => w.id === myId), team = o.winners.length > 1;
+    const title = o.draw ? 'It’s a draw' : mine ? (team ? 'Your team wins!' : 'You win!') : `${names.join(' & ')} ${names.length > 1 ? 'win' : 'wins'}!`;
+    if (goSeen !== o.seq) { goSeen = o.seq; UI.announce(`Game over. ${title}`); }
+    if (goHidden === o.seq) return patch('#g-over', '<button class="go-pill b b-raise" data-c="goopen">🏆 Results</button>');
+    const guests = view.members.filter(m => !m.bot && !m.host);
+    const rd = guests.filter(m => o.ready.includes(m.id)).map(m => m.name);
+    const status = guests.length ? (rd.length ? `${rd.map(esc).join(', ')} ready - ${rd.length} of ${guests.length}` : `Nobody is ready yet - 0 of ${guests.length}`) : '';
+    const iReady = o.ready.includes(myId);
+    const actions = (isHost
+      ? '<button class="b b-raise big" data-c="rematch">Play again</button><button class="b b-ghost" data-c="lobby2">Pick another game</button>'
+      : iReady ? '<button class="b b-ghost big" disabled>Ready ✓ — waiting for the host</button>' : '<button class="b b-raise big" data-c="ready">Ready for another round</button>')
+      + '<button class="b b-ghost small-b2" data-c="goclose">View the board</button>';
+    patch('#g-over', `<div class="go-ov" data-seq="${o.seq}"><button class="go-back" data-c="goclose" tabindex="-1" aria-hidden="true"></button>${UI.gameOver({
+      title, sub: `${o.game}${o.detail && !o.draw ? ' · ' + o.detail : ''}`, draw: o.draw,
+      standings: o.ranking.map(r => ({ ...r, me: r.id === myId, gain: o.deltas[r.name] })),
+      score: scoreCard(), status, actions })}</div>`);
   }
 
   /* ---------- Ludo & Business ---------- */
-  function boardTimer(g) {
-    const d = deadline('turn', g.timerSeq + ':' + g.turnKey, g.you ? g.turnRemaining : null, g.timerTotal);
-    return d ? ` <span class="bt-timer">⏱ ${secsLeft(d)}</span>` : '';
-  }
+  // The countdown now lives in the shared turn strip (visible to everyone), so the games' own lines no longer repeat it.
+  function boardTimer() { return ''; }
   function renderLudo(g) {
     const main = el.querySelector('#g-main');
     if (!main.querySelector('.ludo-board')) { LudoView.mount(main); main._html = null; }
-    LudoView.update(main, g.st, { me: g.me, face: rollFace[0], timer: boardTimer(g), results: LudoView.resultsHTML(g.st, view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '<p class="waiting">The host can start another game.</p>') });
+    LudoView.update(main, g.st, { me: g.me, face: rollFace[0], timer: boardTimer(g), results: LudoView.resultsHTML(g.st) });
     patch('#g-actions', '');
   }
   function renderBusiness(g) {
     if (g.me < 0) { bizManage = false; bizTrade.t = null; }
-    patch('#g-main', BizView.html(g.st, { me: g.me, info: bizInfo, manage: bizManage, profile: bizProfile, trade: bizTrade, rollingFace: rollFace, timer: boardTimer(g),
-      footer: g.st.over && view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '' }));
+    patch('#g-main', BizView.html(g.st, { me: g.me, info: bizInfo, manage: bizManage, profile: bizProfile, trade: bizTrade, rollingFace: rollFace, timer: boardTimer(g), footer: '' }));
     patch('#g-actions', '');
   }
   let catUi = {};
   function renderCatan(g) {
-    if (!g.prompt || g.prompt.phase !== 'main') catUi.mode = catUi.trade = catUi.pickRes = null;
+    if (!g.prompt || (g.prompt.phase !== 'main' && g.prompt.phase !== 'special')) catUi.mode = catUi.trade = catUi.pickRes = null;
     if (!g.prompt || g.prompt.phase !== 'discard') catUi.discard = null; else catUi.discard = catUi.discard || {};
-    patch('#g-main', CatanView.html(g.st, { me: g.me, prompt: g.prompt, ...catUi, rollingFace: rollFace, timer: boardTimer(g),
-      footer: g.st.over && view.hostId === myId ? '<button class="btn primary big" data-c="lobby2">Back to lobby</button>' : '' }));
+    patch('#g-main', CatanView.html(g.st, { me: g.me, prompt: g.prompt, ...catUi, rollingFace: rollFace, timer: boardTimer(g), footer: '' }));
     patch('#g-actions', '');
   }
   /* ---------- Tambola, Rummy, Carrom ---------- */
   let tamVoice = false, tamPrev = 0, rumUi = { sel: new Set() }, carView = null;
-  const backBtn = g => g.st.over && view.hostId === myId ? '<button class="b b-raise big" data-c="lobby2">Back to lobby</button>' : g.st.over ? '<p class="waiting">The host can start another game.</p>' : '';
+  const backBtn = () => '';   // the shared game-over sheet (renderOver) carries rematch / ready / pick-another-game
   function renderTambola(g) {
     TamView.announce(g.st, tamVoice);
     const fresh = g.st.last !== tamPrev; tamPrev = g.st.last;
@@ -442,7 +611,7 @@ const MP = (() => {
       if (b.dataset.claim) { send({ t: 'act', a: { type: 'claim', prize: b.dataset.claim } }); return true; }
       const k = b.dataset.k;
       if (k === 'auto') { send({ t: 'act', a: { type: 'auto', on: !g.st.players[g.me]?.auto } }); return true; }
-      if (k === 'voice') { tamVoice = !tamVoice; if (tamVoice && !TamView.enable(g.st)) { tamVoice = false; toast('Your browser can’t read numbers aloud.'); } render(); return true; }
+      if (k === 'voice') { tamVoice = !tamVoice; if (tamVoice && !TamView.enable(g.st)) { tamVoice = false; toast('Your browser can’t read numbers aloud. Watch the board for each new number.'); } render(); return true; }
       if (k === 'pause') { send({ t: 'pause', on: !g.paused }); return true; }
       return false;
     }
@@ -515,7 +684,7 @@ const MP = (() => {
     } else {
       const s = g.seats.find(x => x.id === myId), me = member(myId);
       const turnSeat = g.seats.find(x => x.turn);
-      const txt = g.phase === 'play' && s?.inHand && !s.folded ? (turnSeat ? `${esc(member(turnSeat.id)?.name)} is thinking…` : '…')
+      const txt = g.phase === 'play' && s?.inHand && !s.folded ? (turnSeat ? `Waiting for ${esc(member(turnSeat.id)?.name)} to act.` : 'Waiting for the next player to act.')
         : me && me.chips <= 0 ? 'You’re out of chips — ask the host for a top-up (☰ Room).'
           : g.phase === 'play' ? 'You’ll be dealt in next hand.' : g.phase === 'over' ? 'Next hand coming up…' : esc(g.msg);
       act = `<div class="dock quiet"><span>${txt}</span></div>`;
@@ -743,12 +912,13 @@ const MP = (() => {
       <h3>${chipGame ? 'Leaderboard' : 'Players'}</h3>
       <ol class="board-list">${ranked.map((m, i) => `<li class="${m.online ? '' : 'off'}">
         ${chipGame ? `<span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>` : ''}
-        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}</span>
+        <span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${vcTag(m.id)}${view.watching?.includes(m.id) ? ` <span class="eye" role="img" aria-label="watching this game" title="Watching — joins the next game">${WATCH_ICON}</span>` : ''}</span>
         ${chipGame ? `<b>${fmt(m.chips)}</b>` : ''}
         ${isHost ? `<div class="give">${(chipGame ? [-100, 100, 500, 1000] : []).map(n => `<button data-c="give" data-id="${esc(m.id)}" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
       </li>`).join('')}</ol>
       ${isHost && chipGame ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
+      ${scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '')}
       ${winsHTML()}
       ${isHost && g ? `<div class="row wrap">
         ${PAUSE_LABEL[g.kind] ? `<button class="btn" data-c="pause">${g.paused ? '▶ Resume' : '⏸ ' + PAUSE_LABEL[g.kind]}</button>` : ''}
@@ -833,14 +1003,28 @@ const MP = (() => {
     const c = b.dataset.c, g = view?.game;
     if (!c && boardClick(b)) return;
     if (c === 'lobby2') { send({ t: 'lobby' }); return; }
+    if (c === 'rematch') { send({ t: 'rematch' }); return; }
+    if (c === 'ready') { send({ t: 'ready' }); return; }
+    if (c === 'goclose') { goHidden = view?.over?.seq || 0; renderOver(); return; }
+    if (c === 'goopen') { goHidden = 0; renderOver(); return; }
+    if (c === 'resetboard') { UI.ask('Reset the scoreboard? Everyone’s points and wins go back to zero.', 'Reset', true).then(ok => { if (ok) send({ t: 'resetboard' }); }); return; }
     switch (c) {
       case 'create': return createRoom();
       case 'update': return window.CardUpdate?.run();
       case 'scan': return openScanner();
       case 'join': return joinRoom(el.querySelector('#mp-code').value);
+      case 'rejoin': {
+        const mem = RoomMemory.load(memStore); if (!mem) { render(); return; }
+        if (!myName() && mem.name) idStore.setItem('cardroom.name', mem.name);
+        return joinRoom(mem.code, true, true);
+      }
+      case 'forget': RoomMemory.clear(memStore); rejoinErr = ''; return render();
+      case 'copy': return copyCode();
+      case 'qr': return showQr();
+      case 'dismisshint': hintGone = true; try { localStorage.setItem(AWAKE_HINT, '1'); } catch {} return refreshStatus();
       case 'cancel': return leave('');
       case 'leave': {
-        const msg = role === 'host' ? 'Close the room for everyone?' : 'Leave this room?';
+        const msg = role === 'host' ? 'Close the room for everyone? The game ends and nobody can rejoin.' : 'Leave this room? You can rejoin later with the room code.';
         UI.ask(msg, role === 'host' ? 'Close room' : 'Leave', true).then(ok => { if (ok) leave(''); });
         return;
       }
@@ -849,7 +1033,7 @@ const MP = (() => {
       case 'kick': {
         const m = member(b.dataset.id); if (!m) return;
         if (m.bot) return send({ t: 'kick', id: m.id });          // computer players go instantly (+ adds them back)
-        UI.ask(`Remove ${m.name} from the room?`, 'Remove', true).then(ok => { if (ok) send({ t: 'kick', id: m.id }); });
+        UI.ask(`Remove ${m.name} from the room? They won’t be able to rejoin it.`, 'Remove', true).then(ok => { if (ok) send({ t: 'kick', id: m.id }); });
         return;
       }
       case 'bots': return send({ t: 'settings', patch: { bots: view.settings.bots + +b.dataset.d } });
@@ -915,17 +1099,23 @@ const MP = (() => {
     el = container;
     el.dataset.kind = '';
     el.onclick = onClick; el.onchange = onChange; el.oninput = onInput; el.onkeydown = onKey;
-    if (opts.code && !role) { prefill = opts.code.toUpperCase(); error = ''; }
+    if (!opts.code) invite = null;
+    if (opts.code && !role) {   // opened from an invite link: "#join/CODE" or "#join/CODE/HostName"
+      const [c, h] = String(opts.code).split('/');
+      let hostName = ''; try { hostName = decodeURIComponent(h || '').slice(0, 16); } catch {}
+      prefill = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); error = nameErr = joinErr = '';
+      invite = prefill.length === 5 ? { code: prefill, host: hostName } : null;
+    }
     if (!role) {
       const hs = JSON.parse(sessionStorage.getItem(HOSTKEY) || 'null');
       if (hs && hs.code && myName()) { render(); createRoom(hs); return; }
       const saved = JSON.parse(sessionStorage.getItem(SESSION) || 'null');
-      if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true); return; }
-      if (prefill && myName()) { render(); joinRoom(prefill, true); prefill = ''; return; }
+      if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true, true); return; }
     }
     render();
   }
   function unmount() {
+    turnAttention(false); wasMyTurn = false;
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();

@@ -319,7 +319,7 @@ const SeqView = (() => {
       const last = st.last && st.last.cell === i && st.last.kind === 'place';
       let style = '';
       if (last && ctx.anim) { cls.push('fresh'); style = ` style="--d:-${ctx.anim}ms"`; }
-      inner += `<i class="sq-chip t${t}${lk ? ' lk' : ''}"${style}></i>`;
+      inner += `<i class="sq-chip t${t}${lk ? ' lk' : ''}"${style}><b class="sq-g" aria-hidden="true"></b></i>`;
       label += `, ${SEQ.TEAM[t]} chip${lk ? ' (in a sequence)' : ''}`;
     }
     if (st.last && st.last.cell === i) { cls.push(st.last.kind === 'remove' ? 'gone' : 'last'); if (st.last.kind === 'remove') label += ', chip just removed'; }
