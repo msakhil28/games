@@ -138,7 +138,7 @@ const UI = (() => {
     const spots = order.map((s, i) => {
       const a = (n === 1 ? 90 : 150 - 120 * i / (n - 1)) * Math.PI / 180;
       const x = 50 + 37 * Math.cos(a), y = 30 + 44 * Math.sin(a);
-      const size = s.me ? (s.hands.length > 1 ? 'md' : 'lg') : 'sm';
+      const size = s.me ? (s.hands.length > 1 || (n >= 4 && window.innerWidth <= 520) ? 'md' : 'lg') : 'sm';
       const hands = s.hands.map((h, j) => {
         const cards = h.cards.map((c, k) => `<div class="casc" style="--k:${k}">${card(c, `${m.round}:${s.id}:${j}:${k}`, size)}</div>`).join('');
         const res = h.result ? `<div class="result ${h.net > 0 ? 'win' : h.net < 0 ? 'lose' : 'push'}">${esc(h.result)}</div>` : '';
