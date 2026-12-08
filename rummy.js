@@ -312,7 +312,7 @@ const RumView = (() => {
     const hand = me ? [...me.groups.flat(), ...me.loose] : [];
     let acts = '';
     if (me && !over && !dealover) {
-      if (you === 'draw') acts = `<span class="your-turn">Your turn — draw a card${o.timer || ''}</span>${pr.data.canDrop ? '<button class="b b-ghost small-b2" data-r="drop">Drop (20)</button>' : '<button class="b b-ghost small-b2" data-r="drop">Drop (40)</button>'}`;
+      if (you === 'draw') acts = `<span class="your-turn">Your turn — draw a card${o.timer || ''}</span>${pr.data.canDrop ? '<button class="b b-ghost small-b2" data-r="drop" aria-label="Drop out of this deal and take 20 points" title="Leave this deal and take 20 points">Drop (20 pts)</button>' : '<button class="b b-ghost small-b2" data-r="drop" aria-label="Drop out of this deal and take 40 points" title="Leave this deal and take 40 points">Drop (40 pts)</button>'}`;
       else if (you === 'discard') {
         const one = sel.size === 1 ? [...sel][0] : null;
         const idx = one !== null ? hand.findIndex(c => c.i === one) : -1;

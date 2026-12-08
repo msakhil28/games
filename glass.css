@@ -627,3 +627,92 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 
 /* Pop-ups ("Dad joined", "Poker started") sit at the bottom so they never cover the room code or the Room button. */
 .toasts { top: auto; bottom: calc(78px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
+
+/* ---- Connection, join screen and lobby rework ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* header "Rules" button: icon + word (the word drops out on very narrow phones) */
+.bar .help-btn { width: auto; min-width: 44px; padding: 0 12px 0 10px; border-radius: 22px; display: inline-flex; align-items: center; gap: 6px; }
+.bar .help-btn .help-t { font: 650 14px var(--sans); }
+@media (max-width: 379px) { .bar .help-btn { padding: 0; width: 44px; justify-content: center; } .bar .help-btn .help-t { display: none; } }
+
+/* home: Join first, Create second */
+.mp-home .error { color: #ffb4ae; text-align: left; min-height: 0; margin: 0; font-size: 14px; line-height: 1.35; }
+.mp-home .error:empty { display: none; }
+.mp-home .notice { padding: 10px 12px; border-radius: 14px; background: rgba(255, 69, 58, .14); border: 1px solid rgba(255, 105, 97, .4); }
+.join-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: #202a3b; border: 1px solid #ffffff24; }
+.join-box .jb-h { font-weight: 650; font-size: 15px; }
+.join-box .row { display: flex; gap: 8px; align-items: stretch; }
+.join-box #mp-code { min-width: 0; flex: 1 1 auto; min-height: 48px; font-size: 20px; letter-spacing: .3em; }
+.join-box .btn.scan { flex: 0 0 auto; min-height: 48px; padding: 0 14px; white-space: nowrap; }
+.rejoin-card, .invite-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; border: 1px solid rgba(64, 156, 255, .6); background: linear-gradient(160deg, rgba(10, 132, 255, .26), rgba(10, 132, 255, .08)), #1b2538; }
+.rejoin-card .rj-t, .invite-card { font-size: 15px; }
+.rejoin-card small, .invite-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.invite-card b { font-size: 19px; }
+.rejoin-card .rj-a { display: flex; gap: 8px; align-items: center; }
+.rejoin-card .rj-a .primary { flex: 1; min-height: 52px; font-size: 16px; }
+.btn.linky { background: none !important; border: 0 !important; box-shadow: none !important; color: #cfd6e6; text-decoration: underline; min-height: 44px; padding: 0 10px; }
+.mp-home.has-invite .join-box { border-color: rgba(64, 156, 255, .6); }
+.mp-home .btn.big { min-height: 52px; }
+.mp-center .slow { color: #ffd666; min-height: 1.3em; margin: 0; max-width: 28em; }
+
+/* banners */
+.banner { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.banner small { opacity: .9; font-size: .8rem; }
+.banner.hint-banner { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; text-align: left; background: rgba(255, 214, 102, .16); border-color: rgba(255, 214, 102, .5); padding: 8px 10px; }
+.banner.hint-banner .btn { flex: none; min-height: 40px; }
+
+/* lobby: game picker first */
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gt { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "i n" "r r" "f f"; gap: 2px 8px; align-items: center; text-align: left; padding: 8px 10px; min-height: 0; border-radius: 16px; cursor: pointer; color: var(--ink);
+  background: #ffffff0d; border: 1px solid #ffffff22; font-family: var(--sans); }
+.gt .gt-i { grid-area: i; font-size: 22px; } .gt .gt-n { grid-area: n; font-weight: 700; font-size: 15px; } .gt .gt-r { grid-area: r; font-size: 12px; color: var(--muted); }
+.gt .gt-f { grid-area: f; font-size: 12px; line-height: 1.3; } .gt .gt-f.ok { color: #7fe0a0; } .gt .gt-f.no { color: #ffc46b; }
+.gt.on { background: #fff; color: #0d1424; border-color: #fff; box-shadow: 0 4px 14px #0004; } .gt.on .gt-r { color: #46506a; } .gt.on .gt-f.ok { color: #12713a; } .gt.on .gt-f.no { color: #8a4a00; }
+.chosen { display: flex; align-items: center; gap: 12px; } .chosen .gt-i { font-size: 30px; } .chosen b { display: block; font-size: 17px; } .chosen small { color: var(--muted); font-size: 13px; }
+.gloss { color: var(--muted); font-size: .85em; font-weight: 400; }
+
+/* invite box: small QR + code */
+#lb-code.code-box { flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; text-align: left; padding: 14px; }
+.qr-btn { position: relative; flex: none; padding: 0; background: none; border: 0; cursor: pointer; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.qr-btn .qr { width: 128px; height: 128px; display: block; padding: 5px; } .qr-btn .qr svg { width: 100%; height: 100%; display: block; }
+.qr-zoom { font-size: 11px; }
+.inv-t { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.inv-t small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+button.code { background: none; border: 1px dashed #ffffff40; border-radius: 12px; padding: 4px 10px 4px 14px; cursor: pointer; font-size: 34px; min-height: 52px; }
+.copied { min-height: 1.2em; font-size: 13px; font-weight: 650; color: #7fe0a0; }
+dialog.qr-dlg { width: min(92vw, 360px); text-align: center; }
+.qr.big { width: min(78vw, 280px); height: min(78vw, 280px); margin: 0 auto 10px; padding: 10px; }
+.qr-dlg .qr-code { font: 700 30px var(--serif); letter-spacing: .2em; margin: 4px 0; }
+
+/* player pills */
+.pill { display: inline-block; vertical-align: middle; font: 650 11px var(--sans); letter-spacing: .02em; padding: 2px 8px; border-radius: 99px; margin-left: 4px; }
+.pill.host { background: rgba(255, 214, 102, .2); color: #ffd666; border: 1px solid rgba(255, 214, 102, .5); }
+.pill.cpu { background: rgba(120, 170, 255, .16); color: #aecbff; border: 1px solid rgba(120, 170, 255, .45); }
+
+/* sticky Start bar */
+.lb-bar { position: sticky; bottom: 0; z-index: 5; margin: 12px calc(-1 * max(12px, env(safe-area-inset-left))) calc(-1 * max(12px, env(safe-area-inset-bottom)));
+  padding: 10px max(12px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; align-items: stretch;
+  background: rgba(16, 21, 33, .94); border-top: 1px solid #ffffff22; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.lb-bar .waiting { margin: 0; padding: 12px 0; font-size: 16px; color: #e3e8f4; }
+.lb-bar .bar-why { margin: 0; text-align: center; font-size: 13px; color: #ffc46b; line-height: 1.35; }
+.lb-bar .btn.big { margin: 0; }
+#lb-leave:empty { display: none; } #lb-leave .btn { width: 100%; }
+#view[data-kind="lobby"] .toasts { bottom: calc(150px + env(safe-area-inset-bottom)); }
+
+@media (min-width: 700px) {
+  .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* wide screens: invite on the left, picker + players on the right */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  #view.mp .lobby { grid-template-areas: "code games" "code members" "code voice" "code wins" "code settings" "code leave"; }
+  #lb-games { grid-area: games; } #lb-wins { grid-area: wins; } #lb-leave { grid-area: leave; }
+  #lb-code.code-box { flex-direction: column; text-align: center; align-items: center; }
+  .inv-t { align-items: center; }
+}
+@media (max-width: 400px) {
+  #lb-code.code-box { gap: 12px; padding: 12px; }
+  .qr-btn .qr { width: 120px; height: 120px; }
+  button.code { font-size: 30px; padding-left: 10px; }
+}
+/* Rules dialog: Skip / Got it stay in view while the rules scroll */
+#help-dlg .set.help > .row.end { position: sticky; bottom: -18px; margin: 12px -18px -18px; padding: 12px 18px; gap: 10px; background: #252525; border-top: 1px solid #ffffff1f; display: flex; justify-content: flex-end; }

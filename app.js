@@ -12,7 +12,7 @@ const $ = s => document.querySelector(s);
 })();
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
-const arcadeGames = {poker:'Texas Hold’em',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
+const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
 function arcadeDecorate() {
  for(const tile of view.querySelectorAll('.tiles a.tile')){
   const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
@@ -23,6 +23,8 @@ function arcadeDecorate() {
 
 function route() {
   let name = location.hash.slice(1), joinCode = '';
+  const qc = new URLSearchParams(location.search).get('code');   // an invite can also be "?code=ABCDE"
+  if (!name && qc) { const u = new URL(location.href); u.searchParams.delete('code'); history.replaceState(null, '', u.pathname + u.search); name = 'join/' + qc; }
   if (name.startsWith('join/')) { joinCode = name.slice(5); name = 'mp'; history.replaceState(null, '', '#mp'); }
   if (screen === 'poker') Poker.unmount();
   if (screen === 'blackjack') Blackjack.unmount();
@@ -51,7 +53,7 @@ function route() {
           : `<a class="tile t-friends" href="#mp"><div class="art">${UI.chipStack(600, 'art')}</div><div class="txt"><b>Play with friends</b><small>Private table · join from any phone</small></div><span class="go">›</span></a>`}
         <a class="tile t-poker" href="#poker">
           <div class="art">${UI.card({ r: 14, s: '♠' }, null, 'sm')}${UI.card({ r: 14, s: '♥' }, null, 'sm')}</div>
-          <div class="txt"><b>Texas Hold’em</b><small>Up to 6 sharp opponents</small></div><span class="go">›</span></a>
+          <div class="txt"><b>Poker</b><small>Texas Hold’em · up to 6 computer players</small></div><span class="go">›</span></a>
         <a class="tile t-bj" href="#blackjack">
           <div class="art">${UI.card({ r: 14, s: '♣' }, null, 'sm')}${UI.card({ r: 13, s: '♦' }, null, 'sm')}</div>
           <div class="txt"><b>Blackjack</b><small>Beat the dealer · pays 3 to 2</small></div><span class="go">›</span></a>
@@ -121,7 +123,7 @@ function route() {
     view.className = 'mp';
     MP.mount(view, { code: joinCode });
   } else {
-    title.textContent = screen === 'poker' ? 'Hold’em' : 'Blackjack';
+    title.textContent = screen === 'poker' ? 'Poker' : 'Blackjack';
     view.className = screen;
     (screen === 'poker' ? Poker : Blackjack).mount(view);
   }
@@ -147,15 +149,15 @@ function settingsHTML() {
         <label class="cs-field"><span>Set balance to</span>${group('set-bank', '', 'exact amount', 'Set', 'data-setbank')}</label>
       </section>`;
   const bots = `<section class="cs-card">
-        <div class="cs-title"><div><h3>Poker opponents</h3><small>Computer players at your table</small></div>
+        <div class="cs-title"><div><h3>Poker computer players</h3><small>Computer players at your table</small></div>
           <span class="cs-step"><button type="button" data-botcount="-1" ${s.botCount <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button><b>${s.botCount}</b><button type="button" data-botcount="1" ${s.botCount >= 6 ? 'disabled' : ''} aria-label="More">+</button></span></div>
         <ul class="cs-bots">${Store.activeBots().map((b, i) => `<li>${UI.avatar(b.name, b.name + 's' + (i + 1), true)}<span class="cs-name">${b.name}<small>${fmt(b.stack)}</small></span>
           ${group('bot' + i, b.stack, '0', 'Set', `data-bot="${i}"`)}</li>`).join('')}</ul>
-        <label class="cs-field"><span>Give every opponent</span>${group('all-bots', '', 'chips each', 'Apply', 'data-allbots')}</label>
+        <label class="cs-field"><span>Give every computer player</span>${group('all-bots', '', 'chips each', 'Apply', 'data-allbots')}</label>
         <label class="cs-field"><span>Re-buy when broke</span>${group('buyin', s.botBuyIn, '1000', 'Save', 'data-buyin')}</label>
       </section>`;
   const reset = `<section class="cs-card cs-danger">
-        <div><b>${hasBots ? 'Reset money &amp; opponents' : 'Reset money'}</b><small>${hasBots ? 'Balance and computer players back to defaults' : 'Balance back to the default'}</small></div>
+        <div><b>${hasBots ? 'Reset money &amp; computer players' : 'Reset money'}</b><small>${hasBots ? 'Balance and computer players back to defaults' : 'Balance back to the default'}</small></div>
         <button type="button" class="cs-reset" data-reset>Reset</button>
       </section>`;
   const game = hasMoney ? `${sec(gameHead[0], gameHead[1])}${money}${hasBots ? bots : ''}${reset}` : '';
@@ -355,10 +357,11 @@ const pokerRanks = () => [
   ['High card', 'None of the above — highest card plays', [[14, '♠'], [11, '♥'], [8, '♦'], [6, '♣'], [3, '♠']]]
 ].map(([n, d, c], i) => `<div class="rk"><b class="n">${i + 1}</b><div class="t"><b>${n}</b><small>${d}</small></div>${hands5(c)}</div>`).join('');
 const RULES = {
-  poker: ['Texas Hold’em', () => `${li([
+  poker: ['Poker', () => `${li([
     'You get <b>2 private cards</b>. Five shared cards are dealt in stages: <b>flop</b> (3), <b>turn</b> (1), <b>river</b> (1).',
     'Each round you can <b>fold</b>, <b>check</b>/<b>call</b> or <b>bet/raise</b>. All-in puts every chip in.',
     'Your hand is the <b>best 5 cards out of your 2 + the 5 shared</b>. Best hand at showdown — or the last player left — wins the pot.',
+    '<b>Blinds</b> are small forced bets the two players after the dealer put in before cards are dealt. They give everyone something to play for.',
     'Ties split the pot. Suits never break ties.'])}
     <h4>Hand ranking — best to worst</h4><div class="ranks">${pokerRanks()}</div>`],
   blackjack: ['Blackjack', () => li([
@@ -370,7 +373,7 @@ const RULES = {
   ludo: ['Ludo', () => li([
     'Roll a <b>6</b> to bring a token out of your yard onto the start square.',
     'Move a token by the number rolled. A <b>6</b> gives you another roll.',
-    'Landing on an opponent’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe star</b> square.',
+    'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe star</b> square.',
     'You need the exact number to reach the home triangle.',
     'First player to bring <b>all four tokens home</b> wins.'])],
   business: ['Business', () => li([
@@ -389,34 +392,44 @@ const RULES = {
   tambola: ['Tambola', () => li([
     'Each player has a ticket of 15 numbers (from 1–90). Numbers are called one at a time.',
     'Tap a number on your ticket when it is called.',
-    'Claim a prize as soon as you complete it: <b>Early Five</b>, <b>Top/Middle/Bottom line</b>, <b>Corners</b>, <b>Full House</b>.',
-    'A wrong claim is rejected, so check before you tap. Each prize is won once — first valid claim wins.'])],
+    'Claim a prize as soon as you complete it: <b>Early Five</b> (the first five numbers you have marked), <b>Top/Middle/Bottom line</b>, <b>Corners</b>, <b>Full House</b> (all 15).',
+    'A wrong claim (a “bogus” claim) is rejected and you are out of that prize, so check before you tap. Each prize is won once — the first correct claim wins.'])],
   rummy: ['Rummy', () => li([
     'Each player gets 13 cards. On your turn <b>draw</b> one card (stock or discard pile), then <b>discard</b> one.',
     'Group cards into <b>sets</b> (same rank, different suits) and <b>runs</b> (same suit, in order). Jokers and the wild-joker rank can fill gaps.',
     'You need at least <b>one pure run</b> (no joker) and one more run before a hand is valid.',
-    'Declare when every card is grouped. Opponents score points for ungrouped cards (face cards and Aces = 10). <b>Lowest total wins.</b>'])],
+    'Declare when every card is grouped. Everyone else scores points for ungrouped cards (face cards and Aces = 10). <b>Lowest total wins.</b>',
+    '<b>Drop</b> lets you leave a deal early: it costs <b>20</b> points if you drop before drawing, or <b>40</b> after you have drawn.'])],
   carrom: ['Carrom', () => li([
     'Place the striker on your baseline, aim, and flick to pocket your coins (white or black).',
-    'Pocket one of your coins to <b>keep your turn</b>. Pocketing an opponent’s coin gives it to them.',
+    'Pocket one of your coins to <b>keep your turn</b>. Pocketing the other side’s coin gives it to them.',
     'The <b>queen</b> must be pocketed and then <b>covered</b> by pocketing one of your own coins on the same turn.',
     'Pocketing the striker is a foul — you return a coin.',
     'First to clear all their coins (after covering the queen) wins the board.'])],
   sequence: ['Sequence', () => li([
     'Play a card from your hand and put your chip on a matching space on the board. Draw a new card.',
     'Make <b>five chips in a row</b> (across, down or diagonal) for a <b>sequence</b>. The four corners count as free chips for everyone.',
-    '<b>Two-eyed Jacks</b> are wild — place a chip anywhere empty. <b>One-eyed Jacks</b> remove an opponent’s chip (not one in a finished sequence).',
-    'If both spaces for a card are taken it’s a <b>dead card</b> — swap it once per turn.',
+    '<b>Two-eyed Jacks</b> (♦ ♣, the Jacks showing two eyes) are wild: place a chip on any empty space. <b>One-eyed Jacks</b> (♠ ♥) remove another team’s chip, unless it is in a finished sequence.',
+    'A <b>dead card</b> is one whose two spaces on the board are both covered. You can swap it for a new card, once per turn.',
     'Teams play opposite each other. First side to the target number of sequences wins.'])]
 };
 const helpDlg = document.createElement('dialog');
-helpDlg.id = 'help-dlg'; helpDlg.setAttribute('closedby', 'any'); helpDlg.setAttribute('aria-label', 'How to play');
+helpDlg.id = 'help-dlg'; helpDlg.setAttribute('closedby', 'any'); helpDlg.setAttribute('aria-label', 'Rules');
 document.body.appendChild(helpDlg);
 helpDlg.addEventListener('click', e => { if (e.target.closest('[data-close]')) helpDlg.close(); });
-$('#help').onclick = () => {
-  const k = screen === 'mp' ? (MP.gameKind && MP.gameKind()) : screen, r = RULES[k];
-  helpDlg.innerHTML = `<div class="set help"><h2>How to play</h2>${r ? `<h3>${esc(r[0])}</h3>${r[1]()}`
-    : `<p class="how-p">Create or join a room, then the host picks a game. Tap ⓘ again to see its rules.</p>`}
-    <div class="row end"><button type="button" class="btn primary" data-close>Got it</button></div></div>`;
+function showRules(k, first) {
+  const r = RULES[k];
+  helpDlg.innerHTML = `<div class="set help"><h2>${first && r ? `How to play ${esc(r[0])}` : 'Rules'}</h2>${r ? `${first ? '' : `<h3>${esc(r[0])}</h3>`}${r[1]()}`
+    : `<p class="how-p">Create or join a room, then the host picks a game. Tap Rules again once a game is chosen to read how it works.</p>`}
+    <div class="row end">${first ? '<button type="button" class="btn" data-close>Skip</button>' : ''}<button type="button" class="btn primary" data-close>${first ? 'Got it, let’s play' : 'Got it'}</button></div></div>`;
   helpDlg.showModal();
+}
+$('#help').onclick = () => showRules(screen === 'mp' ? (MP.gameKind && MP.gameKind()) : screen, false);
+// In a multiplayer room, show a game's rules the first time it starts for you (remembered per game on this device).
+window.showRulesOnce = k => {
+  if (!RULES[k]) return;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem('cardroom.rulesSeen') || '[]'); } catch {}
+  if (seen.includes(k)) return;
+  try { localStorage.setItem('cardroom.rulesSeen', JSON.stringify([...seen, k])); } catch {}
+  showRules(k, true);
 };
