@@ -10,6 +10,17 @@ const $ = s => document.querySelector(s);
   window.screen.orientation?.addEventListener?.('change', () => [50, 200, 500].forEach(t => setTimeout(setH, t)));
   document.addEventListener('visibilitychange', setH);
 })();
+// Appearance: 'auto' follows the phone, or force light / dark. Applied early by a script in index.html too.
+const THEME_KEY = 'cardroom.theme';
+const getTheme = () => { try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch { return 'auto'; } };
+function applyTheme(t) {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  try { if (t === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16120E' : '#FBF4E6');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(getTheme()));
+applyTheme(getTheme());
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
 const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
@@ -165,7 +176,12 @@ function settingsHTML() {
   // APP section: applies everywhere, whichever game is open.
   const inGame = ['poker', 'blackjack'].includes(screen);   // that game's settings first; on the menu, app settings first
   const on = Sfx.enabled();
+  const th = getTheme();
   const app = `${sec('App', 'All games')}
+      <section class="cs-card">
+        <div class="cs-title"><div><h3>Appearance</h3><small>Menus and lobby. Game tables stay dark.</small></div></div>
+        <div class="seg" role="radiogroup" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${th === v}" data-theme-set="${v}">${l}</button>`).join('')}</div>
+      </section>
       <section class="cs-card cs-row">
         <div><b>Sound effects</b><small>${on ? 'On' : 'Off'}</small></div>
         <button type="button" class="cs-switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-sound aria-label="Sound effects"><i></i></button>
@@ -209,6 +225,7 @@ dlg.addEventListener('click', e => {
   else if ('allbots' in d) { if (document.getElementById('all-bots').value !== '') { const n = num('all-bots'); Store.activeBots().forEach((_, i) => Store.setBotStack(i, n)); } }
   else if ('buyin' in d) { Store.s.botBuyIn = Math.max(10, num('buyin')); Store.changed(); }
   else if ('update' in d) { onUpdateClick(); return; }
+  else if ('themeSet' in d) { applyTheme(d.themeSet); }
   else if ('sound' in d) { Sfx.toggle(); paintSound(); }
   else if ('savename' in d) {
     const v = document.getElementById('player-name').value.trim().slice(0, 16);

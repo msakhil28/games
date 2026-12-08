@@ -1,0 +1,446 @@
+/* ============================================================
+   TACTILE WARM — the app's look (loaded last, so it re-skins styles.css / newgames.css / glass.css).
+   Warm cream (or warm dark) rooms, chunky pressable buttons and tiles, a colour per game.
+   Menus, lobby, join and dialogs follow Light / Dark / Auto.  Game tables stay a warm dark
+   "table room" in both themes, so every board, card and chip keeps its tuned contrast.
+   ============================================================ */
+@font-face { font-family: 'Nunito'; src: url(fonts/nunito-var.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --t-bg: #FBF4E6; --t-well: #F2E8D2; --t-surface: #FFFBF2; --t-surface2: #FFFFFF; --t-line: #E4D5B8;
+  --t-ink: #1F1A17; --t-ink2: #5A5047; --t-focus: #1F1A17;
+  --t-sh-a: rgb(70 45 20 / .10); --t-sh-b: rgb(70 45 20 / .24);
+  --t-ok: #17663F; --t-warn: #8A4B00;
+  --yellow: #FFC531; --yellow-edge: #C99A12; --mint: #5ED1B1; --orange: #F2812F; --pink: #FF8FB1; --tan: #D9A15B;
+  --felt-d: #1F6B4F; --t-red: #C62B43; --purple: #6B4EE6; --t-blue: #2A63D8; --t-go: #5BD694;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --t-font: 'Nunito', ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* dark set — used by the OS dark mode, the forced Dark setting, and always inside game tables */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --t-bg: #16120E; --t-well: #1F1914; --t-surface: #262019; --t-surface2: #302820; --t-line: #3B3128;
+    --t-ink: #F8EFDD; --t-ink2: #C4B8A6; --t-focus: #FFE9A8; --t-sh-a: rgb(0 0 0 / .35); --t-sh-b: rgb(0 0 0 / .55);
+    --t-ok: #7BE0AA; --t-warn: #FFC87A;
+  }
+}
+:root[data-theme="dark"] {
+  --t-bg: #16120E; --t-well: #1F1914; --t-surface: #262019; --t-surface2: #302820; --t-line: #3B3128;
+  --t-ink: #F8EFDD; --t-ink2: #C4B8A6; --t-focus: #FFE9A8; --t-sh-a: rgb(0 0 0 / .35); --t-sh-b: rgb(0 0 0 / .55);
+  --t-ok: #7BE0AA; --t-warn: #FFC87A;
+}
+/* game tables: always the warm dark set */
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, [data-kind^="game-"])) {
+  color-scheme: dark;
+  --t-bg: #16120E; --t-well: #1F1914; --t-surface: #262019; --t-surface2: #302820; --t-line: #3B3128;
+  --t-ink: #F8EFDD; --t-ink2: #C4B8A6; --t-focus: #FFE9A8; --t-sh-a: rgb(0 0 0 / .35); --t-sh-b: rgb(0 0 0 / .55);
+  --t-ok: #7BE0AA; --t-warn: #FFC87A;
+}
+
+/* ---- map the older token names onto the new palette, so every older rule re-skins ---- */
+html, body {
+  --ink: var(--t-ink); --muted: var(--t-ink2); --line: var(--t-line); --glass: var(--t-surface);
+  --g-fill: var(--t-surface); --g-fill2: var(--t-surface2); --g-stroke: var(--t-line);
+  --g-hi: inset 0 2px 0 rgb(255 255 255 / .28);
+  --g-shadow: 0 10px 22px -12px var(--t-sh-b);
+  --sans: var(--t-font); --serif: var(--t-font);
+  --c-red: var(--t-red); --c-green: #2FA866; --c-blue: var(--t-blue);
+}
+/* the older layers' own token names, pointed at the new palette (specificity beats their :root blocks) */
+html:root, html:root body {
+  --g-canvas: var(--t-bg); --g-bar: var(--t-surface); --g-raised: var(--t-surface); --g-line: var(--t-line); --g-icon: var(--t-ink2);
+  --g-text2: var(--t-ink2); --g-selected: var(--yellow); --g-primary: var(--yellow);
+  --n-glass: var(--t-surface); --n-control: var(--t-surface2); --n-primary: var(--yellow); --n-border: var(--t-line);
+  --n-ink: var(--t-ink); --n-muted: var(--t-ink2); --n-rim: inset 0 2px 0 rgb(255 255 255 / .28);
+  --sp-primary: var(--yellow); --sp-control: var(--t-surface2); --sp-ring: inset 0 2px 0 rgb(255 255 255 / .28);
+}
+html { background: var(--t-bg); }
+body { background: var(--t-bg); color: var(--t-ink); font-family: var(--t-font); font-weight: 600; -webkit-font-smoothing: antialiased; }
+body, button, input, select, textarea { font-family: var(--t-font); }
+/* tactile = no frosted glass anywhere */
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 3px; }
+
+/* ---------------- header ---------------- */
+.bar, body:has(#view.menu) .bar { background: var(--t-bg); border: 0; box-shadow: none; }
+.bar h1, body:has(#view.menu) .bar h1 { color: var(--t-ink); -webkit-text-fill-color: var(--t-ink); font-weight: 900; letter-spacing: -.03em; font-family: var(--t-font); }
+.icon-btn {
+  background: var(--t-surface); color: var(--t-ink); border: 0; border-radius: 999px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 3px 0 var(--t-line), 0 8px 14px -8px var(--t-sh-b);
+  transition: transform .3s var(--spring), box-shadow .3s var(--spring);
+}
+.icon-btn:active { transform: translateY(3px) !important; box-shadow: 0 0 0 var(--t-line); transition-duration: 80ms; }
+.bank {
+  background: var(--t-surface); color: var(--t-ink); border: 0; font-weight: 900; border-radius: 999px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 3px 0 var(--t-line);
+}
+body:has(#view:not(.menu)) .help-t { color: var(--t-ink); }
+
+/* ---------------- pressable buttons ---------------- */
+.b, .btn, .cs-go, .cs-upd-btn, .cs-reset {
+  --c: var(--t-surface2); --on: var(--t-ink); --depth: 4px; --edge: var(--t-line);
+  position: relative; text-transform: none; letter-spacing: .005em; font-weight: 900; font-family: var(--t-font);
+  border: 0; border-radius: 18px; background: var(--c); color: var(--on); margin-bottom: var(--depth);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .32), 0 var(--depth) 0 var(--edge), 0 calc(var(--depth) + 6px) 12px -6px var(--t-sh-b);
+  transition: transform .3s var(--spring), box-shadow .3s var(--spring), filter .2s;
+}
+.b:active:not(:disabled), .btn:active:not(:disabled), .cs-go:active, .cs-upd-btn:active, .cs-reset:active {
+  transform: translateY(var(--depth)); filter: none; transition-duration: 80ms;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .18), 0 0 0 var(--edge), 0 1px 3px -1px var(--t-sh-b);
+}
+.b:disabled, .btn:disabled, .cs-go:disabled, .cs-upd-btn:disabled { filter: saturate(.25) opacity(.55); cursor: not-allowed; }
+.b-ghost, .btn { --c: var(--t-surface2); --on: var(--t-ink); --edge: var(--t-line); background: var(--c); color: var(--on); border: 0; }
+.b-raise, .btn.primary, .cs-go.primary, .cs-upd-btn.primary { --c: var(--yellow); --on: #1F1A17; --edge: var(--yellow-edge); background: var(--c); color: var(--on); border: 0; }
+.b-call { --c: #5BD694; --on: #10261A; --edge: #2E9B66; background: var(--c); color: var(--on); border: 0; }
+.b-fold, .btn.danger { --c: var(--t-red); --on: #fff; --edge: #8F1C2F; background: var(--c); color: var(--on); border: 0; }
+.b b, .b-raise b, .btn.primary b { color: inherit; }
+.btn.big, .b.big { min-height: 56px; font-size: 1.0625rem; border-radius: 20px; }
+
+/* segmented controls & switches */
+.seg { background: var(--t-well); border: 1px solid var(--t-line); border-radius: 999px; box-shadow: none; padding: 4px; }
+.seg button { border-radius: 999px; color: var(--t-ink2); font-weight: 900; min-height: 44px; }
+.seg button.on, .seg button[aria-checked="true"] { background: var(--t-ink); color: var(--t-bg); box-shadow: 0 3px 0 color-mix(in oklab, var(--t-ink), #000 40%); }
+.cs-switch { background: var(--t-line); box-shadow: inset 0 2px 0 rgb(0 0 0 / .12); }
+.cs-switch.on { background: var(--t-go); }
+.cs-switch i { background: var(--t-surface2); box-shadow: 0 2px 0 rgb(0 0 0 / .2); }
+
+/* inputs */
+input:not([type=range]):not([type=checkbox]), select, textarea {
+  background: var(--t-surface2); color: var(--t-ink); border: 2px solid var(--t-line); border-radius: 16px; font-weight: 800;
+  box-shadow: inset 0 3px 0 var(--t-well);
+}
+input:focus { outline: none; border-color: var(--t-ink); }
+input:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
+::placeholder { color: var(--t-ink2); opacity: .7; }
+.error { color: var(--t-red); } :root[data-theme="dark"] .error { color: #FF9AA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .error { color: #FF9AA8; } }
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, [data-kind^="game-"])) .error { color: #FF9AA8; }
+
+/* ---------------- cards / surfaces ---------------- */
+.tile, .code-box, .lobby > div, .wins, .members li, .board-list li, .opts label, .cs-card, .join-box, .blog {
+  background: var(--t-surface); border: 1px solid var(--t-line); color: var(--t-ink);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 8px 18px -12px var(--t-sh-b);
+}
+.lobby > div { border-radius: 26px; }
+.members li, .board-list li { border-radius: 18px; box-shadow: 0 3px 0 var(--t-line); }
+.lobby h3, .set h3, .cs-title h3 { color: var(--t-ink2); font-weight: 900; letter-spacing: .08em; }
+
+/* dialogs & settings: a warm sheet */
+dialog, #settings, body:has(#view.menu) #settings {
+  background: var(--t-surface); color: var(--t-ink); --ink: var(--t-ink); --muted: var(--t-ink2);
+  border: 0; border-radius: 32px; box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 30px 60px -20px rgb(0 0 0 / .55);
+}
+dialog::backdrop { background: rgb(31 20 8 / .5); }
+.cs-head { border-bottom: 1px solid var(--t-line); }
+.cs-head h2, dialog h2 { font-weight: 900; letter-spacing: -.03em; }
+.cs-head small, .cs-card small, dialog small { color: var(--t-ink2); }
+.cs-card, body:has(#view.menu) #settings .cs-card { background: var(--t-well); border: 1px solid var(--t-line); border-radius: 22px; box-shadow: none; }
+.cs-close { background: var(--t-well); color: var(--t-ink); border: 0; box-shadow: 0 3px 0 var(--t-line); }
+.cs-foot { background: var(--t-surface); border-top: 1px solid var(--t-line); }
+.cs-step button, .cs-quick button { background: var(--t-surface2); color: var(--t-ink); border: 0; box-shadow: 0 3px 0 var(--t-line); font-weight: 900; }
+.cs-danger { border-color: color-mix(in srgb, var(--t-red) 45%, var(--t-line)); }
+.cs-cur { color: var(--t-ink2); }
+.cs-group { background: var(--t-surface2); border: 2px solid var(--t-line); border-radius: 18px; box-shadow: inset 0 3px 0 var(--t-well); }
+.cs-group input { border: 0; box-shadow: none; background: transparent; }
+.cs-group .cs-go { margin-bottom: 0; --depth: 3px; border-radius: 14px; }
+.how, .how li, #help-dlg .how { color: var(--t-ink); }
+
+/* ============================================================
+   HOME — bento of colourful, pressable game tiles
+   ============================================================ */
+body:has(#view.menu) { background: var(--t-bg); }
+#view.menu { color: var(--t-ink); --arc-ink: var(--t-ink); --arc-muted: var(--t-ink2); --arc-surface: var(--t-surface); --arc-dock: var(--t-surface); gap: 16px; }
+.launcher-welcome { padding: 2px 0 0; }
+.arcade-kicker { color: var(--t-ink2) !important; letter-spacing: .14em; font-weight: 900; }
+.launcher-welcome h2 { margin: 0; font-size: clamp(2rem, 1.3rem + 3.6vw, 3.25rem); line-height: 1; letter-spacing: -.045em; font-weight: 900; color: var(--t-ink); }
+.arcade-heading { display: none; }   /* the big heading above says it; the dock's Library still scrolls to the tiles */
+#view.menu .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; grid-auto-flow: dense; scroll-margin-top: 8px; }
+.arcade-game-card { display: flex; min-width: 0; }
+.arcade-game-card:has(.t-poker) { grid-column: span 2; }
+
+#view.menu .tile {
+  --c: var(--t-ink); --on: var(--t-bg); --depth: 6px; --edge: color-mix(in oklab, var(--c), #000 32%);
+  position: relative; isolation: isolate; width: 100%; min-height: 150px; padding: 14px 14px 14px; gap: 6px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
+  border: 0; border-radius: 28px; overflow: hidden; color: var(--on); text-decoration: none; margin-bottom: var(--depth);
+  background: radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / .24), transparent 60%), var(--c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .34), 0 var(--depth) 0 var(--edge), 0 calc(var(--depth) + 10px) 20px -8px var(--t-sh-b);
+  transition: transform .35s var(--spring), box-shadow .35s var(--spring);
+}
+#view.menu .tile:active { transform: translateY(var(--depth)); transition-duration: 80ms; box-shadow: inset 0 2px 0 rgb(255 255 255 / .2), 0 0 0 var(--edge), 0 2px 4px -1px var(--t-sh-b); }
+@media (hover: hover) { #view.menu .tile:hover { transform: translateY(-4px); } #view.menu .tile:hover:active { transform: translateY(var(--depth)); } }
+#view.menu .tile::after { display: none; }
+#view.menu .tile .art {
+  position: absolute; z-index: -1; top: 10px; right: 8px; width: 56%; height: 58%; aspect-ratio: auto; background: none; display: flex; align-items: center; justify-content: center; gap: 0;
+  transition: transform .5s var(--spring);
+}
+@media (hover: hover) { #view.menu .tile:hover .art { transform: rotate(-4deg) scale(1.06); } }
+#view.menu .tile .art .pc { --w: clamp(38px, 11vw, 64px); }
+#view.menu .tile .art .pc + .pc { margin-left: -14px; transform: rotate(8deg); }
+#view.menu .tile .biz-art { font-size: clamp(40px, 12vw, 68px); filter: drop-shadow(0 4px 0 rgb(0 0 0 / .2)); }
+#view.menu .tile .txt { padding: 0; min-width: 0; }
+#view.menu .tile .txt b { color: inherit; font: 900 1.3rem/1.05 var(--t-font); letter-spacing: -.03em; display: block; }
+#view.menu .tile .txt small { color: inherit; opacity: .92; font: 700 .8125rem/1.25 var(--t-font); margin-top: 3px; }
+#view.menu .tile .go { display: none; }
+#view.menu .tile:first-child { grid-column: 1 / -1; flex-direction: column; min-height: 118px; }
+#view.menu .tile:first-child .art { width: 34%; min-height: 0; height: 100%; top: 0; align-self: auto; }
+
+.t-poker { --c: #1F6B4F; --on: #fff; }
+.t-bj { --c: #C62B43; --on: #fff; }
+.t-ludo { --c: #FFC531; --on: #1F1A17; }
+.t-biz { --c: #5ED1B1; --on: #1F1A17; }
+.t-catan { --c: #F2812F; --on: #1F1A17; }
+.t-tambola { --c: #6B4EE6; --on: #fff; }
+.t-rummy { --c: #FF8FB1; --on: #1F1A17; }
+.t-carrom { --c: #D9A15B; --on: #1F1A17; }
+.t-sequence { --c: #2A63D8; --on: #fff; }
+@media (min-width: 620px) {
+  #view.menu .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  #view.menu .tile { min-height: 168px; }
+  #view.menu .tile .txt b { font-size: 1.45rem; }
+}
+@media (min-width: 1100px) {
+  #view.menu { max-width: 1180px; }
+  #view.menu .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .arcade-game-card:has(.t-poker) { grid-column: span 2; }
+}
+@keyframes t-pop { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+@media (prefers-reduced-motion: no-preference) { #view.menu .arcade-game-card, #view.menu .tile:first-child { animation: t-pop .55s var(--spring) backwards; }
+  #view.menu .arcade-game-card:nth-child(2) { animation-delay: 40ms; } #view.menu .arcade-game-card:nth-child(3) { animation-delay: 80ms; } #view.menu .arcade-game-card:nth-child(4) { animation-delay: 120ms; } #view.menu .arcade-game-card:nth-child(5) { animation-delay: 160ms; } #view.menu .arcade-game-card:nth-child(n+6) { animation-delay: 200ms; } }
+.hint, #install-hint { color: var(--t-ink2); }
+
+/* bottom dock */
+.arcade-dock {
+  background: var(--t-surface) !important; border: 1px solid var(--t-line) !important; border-radius: 999px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 5px 0 var(--t-line), 0 16px 26px -10px var(--t-sh-b) !important;
+}
+.arcade-dock button, .arcade-dock a { color: var(--t-ink2); font-family: var(--t-font); border-radius: 999px; transition: transform .3s var(--spring), background .2s; }
+.arcade-dock span { font-weight: 900; }
+.arcade-dock :is(button, a):active { transform: scale(.94); background: var(--t-well); }
+.arcade-dock [aria-current="true"] { background: var(--yellow) !important; color: #1F1A17 !important; border-color: transparent !important; box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 3px 0 var(--yellow-edge) !important; }
+
+/* ============================================================
+   JOIN / LOBBY
+   ============================================================ */
+#view .mp-home .hero, #view .seg { background: var(--t-well); border-color: var(--t-line); }
+#view .mp-home .hero { border: 0; border-radius: 32px; color: var(--t-ink); box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 6px 0 var(--t-line); }
+.mp-home .hero span { color: var(--t-ink); filter: drop-shadow(0 3px 0 rgb(0 0 0 / .12)); } .mp-home .hero .red { color: var(--t-red); }
+.mp-home .field > span, .field > span { color: var(--t-ink2); font-weight: 900; }
+.join-box { border-radius: 28px; padding: 16px; }
+.jb-h { font-weight: 900; font-size: 1.25rem; letter-spacing: -.02em; color: var(--t-ink); }
+.join-box input#mp-code { text-align: center; letter-spacing: .3em; font-weight: 900; font-size: 1.5rem; text-transform: uppercase; }
+.rejoin-slot > *, .invite-slot > * { border-radius: 22px; }
+.or { color: var(--t-ink2); }
+
+/* the room card: dark ink panel with yellow letter tiles */
+.code-box {
+  background: var(--t-ink); color: var(--t-bg); border: 0; border-radius: 32px; position: relative; overflow: hidden;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .12), 0 6px 0 color-mix(in oklab, var(--t-ink), #000 45%), 0 18px 30px -12px var(--t-sh-b);
+}
+:root[data-theme="dark"] .code-box, body:has(#view[data-kind^="game-"]) .code-box { background: #2D241C; color: #F8EFDD; box-shadow: inset 0 2px 0 rgb(255 255 255 / .1), 0 6px 0 #0E0B08, 0 18px 30px -12px var(--t-sh-b); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .code-box { background: #2D241C; color: #F8EFDD; box-shadow: inset 0 2px 0 rgb(255 255 255 / .1), 0 6px 0 #0E0B08, 0 18px 30px -12px var(--t-sh-b); } }
+.code-box small { color: inherit; opacity: .8; font-weight: 800; }
+.code-box .code { display: flex; gap: 8px; background: none; border: 0; box-shadow: none; padding: 4px 0; letter-spacing: 0; -webkit-text-fill-color: initial; text-shadow: none; justify-content: center; }
+.code-box .code i {
+  font-style: normal; flex: 1; max-width: 62px; aspect-ratio: .86; display: grid; place-items: center; border-radius: 16px; background: var(--yellow); color: #1F1A17;
+  font: 900 clamp(2rem, 9vw, 2.9rem)/1 var(--t-font); box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 5px 0 var(--yellow-edge), 0 10px 12px -6px rgb(0 0 0 / .5);
+}
+.code-box .code i:nth-child(odd) { transform: rotate(-3deg); } .code-box .code i:nth-child(even) { transform: rotate(2.5deg); }
+.code-box .btn { --c: rgb(255 255 255 / .14); --on: inherit; --edge: rgb(0 0 0 / .35); color: inherit; }
+.qr { background: #FFFBF2; border-radius: 18px; box-shadow: 0 4px 0 rgb(0 0 0 / .3); }
+
+/* game picker in the lobby */
+.gt {
+  background: var(--t-surface2); color: var(--t-ink); border: 2px solid var(--t-line); border-radius: 20px; box-shadow: 0 4px 0 var(--t-line); margin-bottom: 4px;
+  transition: transform .3s var(--spring), box-shadow .3s var(--spring), border-color .2s;
+}
+.gt:active { transform: translateY(4px); box-shadow: 0 0 0 var(--t-line); transition-duration: 80ms; }
+.gt .gt-r { color: var(--t-ink2); }
+.gt .gt-f.ok { color: var(--t-ok); } .gt .gt-f.no { color: var(--t-warn); }
+.gt.on { background: var(--t-surface2); color: var(--t-ink); border-color: var(--t-ink); box-shadow: 0 4px 0 var(--t-ink); transform: translateY(-2px); }
+.gt.on .gt-r { color: var(--t-ink2); } .gt.on .gt-f.ok { color: var(--t-ok); } .gt.on .gt-f.no { color: var(--t-warn); }
+.gt.on::after { content: ""; position: absolute; top: -8px; right: -6px; width: 26px; height: 26px; border-radius: 50%; background: var(--t-go) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%2310261A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat; box-shadow: 0 2px 0 rgb(0 0 0 / .25); }
+.gt { position: relative; }
+.chosen b { color: var(--t-ink); }
+
+/* sticky Start bar */
+.lb-bar { background: color-mix(in srgb, var(--t-bg) 94%, transparent); border-top: 1px solid var(--t-line); }
+.lb-bar .btn.primary, .lb-bar .b { margin-bottom: var(--depth, 4px); }
+.pill { background: color-mix(in srgb, var(--t-ink) 12%, transparent); color: var(--t-ink); font-weight: 900; }
+.pill.host { background: color-mix(in srgb, var(--yellow) 45%, transparent); color: var(--t-ink); }
+.members .avatar, .avatar { box-shadow: 0 2px 0 rgb(0 0 0 / .18); }
+.chips-l, .board-list li > b { color: var(--t-ink); }
+body:has(#view.menu) .chips-l { color: var(--t-ink); }
+.warn, .banner-warn, .wake-warn { border-radius: 20px; }
+
+/* ============================================================
+   IN-GAME CHROME (tables are always the warm dark room)
+   ============================================================ */
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, [data-kind^="game-"])) { background: radial-gradient(120% 80% at 50% 0%, #2a2118, var(--t-bg) 70%); }
+.turn-strip { border-radius: 16px; border: 0; background: var(--t-surface); box-shadow: 0 3px 0 var(--t-line); color: var(--t-ink); }
+.turn-strip .ts-txt b { color: inherit; }
+.turn-strip.mine { background: var(--yellow); color: #1F1A17; box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 4px 0 var(--yellow-edge); border: 0; }
+.turn-strip.info { color: var(--t-ink2); }
+.dock, .seat .plate, .bplayers, .cat-players, .ludo-players, .rum-opps, .tam-side, .sq-side, .p-actions, .mp-game > #g-emotes { color: var(--t-ink); }
+.mp-sheet, .over-sheet, .go-sheet { background: var(--t-surface); color: var(--t-ink); border-radius: 32px 32px 0 0; border: 0; box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 -20px 50px -20px rgb(0 0 0 / .6); }
+.rank, .scoremini, .score-mini { color: var(--t-ink); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ============================================================
+   Specificity bumps — the older layers use #view / body:has() selectors, so match them here
+   ============================================================ */
+html body:has(#view.menu), html:has(#view.menu), html:has(#view.menu) body { background: var(--t-bg); }
+html body .bar .icon-btn, html body:has(#view.menu) .bar .icon-btn {
+  background: var(--t-surface); color: var(--t-ink); border: 0;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 3px 0 var(--t-line), 0 8px 14px -8px var(--t-sh-b);
+}
+html body .bar .bank, html body:has(#view.menu) .bar .bank { background: var(--t-surface); color: var(--t-ink); border: 0; box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 3px 0 var(--t-line); }
+html body .bar, html body:has(#view.menu) .bar { background: var(--t-bg); }
+html body .bar .help-btn { box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 3px 0 var(--t-line); }
+
+/* tiles */
+#view.menu .tile, #view.menu .arcade-game-card .tile {
+  background: radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / .24), transparent 60%), var(--c); border: 0;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .34), 0 var(--depth) 0 var(--edge), 0 calc(var(--depth) + 10px) 20px -8px var(--t-sh-b);
+  color: var(--on); text-align: left;
+}
+#view.menu .tile .txt, #view.menu .tile .txt b, #view.menu .tile .txt small { text-align: left; color: inherit; }
+#view.menu .tile.t-friends { --c: var(--t-ink); --on: var(--t-bg); }
+#view.menu .tile.t-live { --c: var(--t-go); --on: #10261A; }
+#view.menu .tile.t-poker { --c: #1F6B4F; --on: #fff; }
+#view.menu .tile.t-bj { --c: #C62B43; --on: #fff; }
+#view.menu .tile.t-ludo { --c: #FFC531; --on: #1F1A17; }
+#view.menu .tile.t-biz { --c: #5ED1B1; --on: #1F1A17; }
+#view.menu .tile.t-catan { --c: #F2812F; --on: #1F1A17; }
+#view.menu .tile.t-tambola { --c: #6B4EE6; --on: #fff; }
+#view.menu .tile.t-rummy { --c: #FF8FB1; --on: #1F1A17; }
+#view.menu .tile.t-carrom { --c: #D9A15B; --on: #1F1A17; }
+#view.menu .tile.t-sequence { --c: #2A63D8; --on: #fff; }
+#view.menu .tile.t-friends .txt b { font-size: 1.5rem; }
+#view.menu .tile.t-poker { min-height: 168px; }
+#view.menu .tile.t-poker .art { width: 46%; }
+#view.menu .tile.t-poker .txt b { font-size: 2rem; }
+#view.menu .tile.t-friends .art { width: 30%; top: 0; height: 100%; }
+#view.menu .tile.t-friends .art .chip { --w: 64px; }
+
+/* dock */
+html body #view.menu .arcade-dock, html body .arcade-dock {
+  background: var(--t-surface); border: 1px solid var(--t-line); height: auto; min-height: 0; max-height: none; padding: 6px; border-radius: 999px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 5px 0 var(--t-line), 0 16px 26px -10px var(--t-sh-b);
+}
+html body #view.menu .arcade-dock > :is(button, a) { color: var(--t-ink2); height: 56px; min-height: 56px; border-radius: 999px; font-weight: 900; }
+html body #view.menu .arcade-dock > :is(button, a) span { font: 900 11px/14px var(--t-font); }
+html body #view.menu .arcade-dock > :is(button, a)[aria-current=true] { background: var(--yellow); color: #1F1A17; box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 3px 0 var(--yellow-edge); }
+
+/* surfaces in rooms and lobby */
+#view :is(.dock, .tam-caller, .tam-over, .rum-hand, .rum-result, .car-team, .sq-dock, .blog, .ludo-setup .opts, .code-box, .plate, .lobby > div, .members li, .opts label),
+#view .seg, #view .mp-home .hero { border-color: var(--t-line); }
+#view :is(.lobby > div, .members li, .join-box, .opts label) { background: var(--t-surface); color: var(--t-ink); box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 8px 18px -12px var(--t-sh-b); }
+#view .members li { box-shadow: 0 3px 0 var(--t-line); }
+#view .code-box { background: var(--t-ink); color: var(--t-bg); border: 0; }
+:root[data-theme="dark"] #view .code-box, #view[data-kind^="game-"] .code-box { background: #2D241C; color: #F8EFDD; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #view .code-box { background: #2D241C; color: #F8EFDD; } }
+#view .mp-home .hero { background: var(--t-well); }
+#view .seg { background: var(--t-well); }
+#view .seg button.on { background: var(--t-ink); color: var(--t-bg); }
+
+/* buttons: the older neutral layer paints them white-on-grey; repaint */
+#view .stepper button, .cs-step button, .b-ghost, .btn:not(.primary):not(.danger), .cs-go:not(.primary), .cs-upd-btn:not(.primary), .cs-close, .cs-quick button {
+  background: var(--t-surface2); color: var(--t-ink); border: 0;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 4px 0 var(--t-line), 0 8px 12px -8px var(--t-sh-b);
+}
+.b-raise, .btn.primary, .cs-go.primary, .cs-upd-btn.primary { background: var(--yellow); color: #1F1A17; border: 0; box-shadow: inset 0 2px 0 rgb(255 255 255 / .4), 0 4px 0 var(--yellow-edge), 0 8px 12px -8px var(--t-sh-b); }
+.b-call { background: #5BD694; color: #10261A; box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 4px 0 #2E9B66; }
+.b-fold, .btn.danger { background: var(--t-red); color: #fff; box-shadow: inset 0 2px 0 rgb(255 255 255 / .25), 0 4px 0 #8F1C2F; }
+.b:active:not(:disabled), .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+dialog, #settings, body:has(#view.menu) #settings { background: var(--t-surface); color: var(--t-ink); --ink: var(--t-ink); --muted: var(--t-ink2); border: 0; }
+.cs-card, body:has(#view.menu) #settings .cs-card { background: var(--t-well); border-color: var(--t-line); }
+body:has(#view.menu) #settings :is(.cs-head h2, .cs-balance b, .cs-step b, input) { color: var(--t-ink); }
+body:has(#view.menu) #settings :is(.cs-close, .cs-quick button, .cs-go:not(.primary), .cs-upd-btn:not(.primary)) { background: var(--t-surface2); color: var(--t-ink); border: 0; }
+#view :is(.btn, .b) b { color: inherit; }
+
+/* lobby game picker + start bar */
+.lb-bar, #lb-buttons { background: var(--t-bg); border-top: 1px solid var(--t-line); }
+
+/* tile internals (beat the older .arcade-game-card rules) */
+#view.menu .arcade-game-card .tile { min-height: 150px; border-radius: 28px; justify-content: flex-end; }
+#view.menu .arcade-game-card .tile.t-poker { min-height: 168px; }
+#view.menu .arcade-game-card .tile .art {
+  position: absolute; z-index: -1; top: 10px; right: 6px; left: auto; width: 58%; height: 62%; min-height: 0; aspect-ratio: auto;
+  display: flex; align-items: center; justify-content: center; background: none;
+}
+#view.menu .arcade-game-card .tile.t-poker .art { width: 52%; height: 78%; }
+#view.menu .arcade-game-card .tile .art .pc { --w: clamp(44px, 12vw, 70px); }
+#view.menu .arcade-game-card .tile .art .pc:first-child { transform: rotate(-9deg); }
+#view.menu .arcade-game-card .tile .art .pc + .pc { margin-left: -16px; transform: rotate(8deg) translateY(4px); }
+#view.menu .arcade-game-card .tile .biz-art { font-size: clamp(52px, 15vw, 76px); filter: drop-shadow(0 4px 0 rgb(0 0 0 / .2)); }
+#view.menu .arcade-game-card .tile .txt { flex: 0 0 auto; padding: 0; text-align: left; }
+#view.menu .arcade-game-card .tile .txt b { font: 900 1.25rem/1.05 var(--t-font); letter-spacing: -.03em; text-align: left; }
+#view.menu .arcade-game-card .tile.t-poker .txt b { font-size: 2rem; }
+#view.menu .arcade-game-card .tile .txt small { display: block; font: 700 .8125rem/1.25 var(--t-font); opacity: .92; text-align: left; max-width: 92%; }
+#view.menu .tile.t-friends, #view.menu .tile.t-live { flex-direction: row; align-items: center; justify-content: flex-start; padding: 16px 18px; min-height: 104px; }
+#view.menu .tile.t-friends .txt, #view.menu .tile.t-live .txt { text-align: left; }
+#view.menu .tile.t-friends .txt b, #view.menu .tile.t-live .txt b { font-size: 1.5rem; text-align: left; }
+#view.menu .tile.t-friends .txt small, #view.menu .tile.t-live .txt small { display: block; text-align: left; opacity: .85; }
+#view.menu .tile.t-friends .art, #view.menu .tile.t-live .art { width: 34%; height: 100%; top: 0; right: 8px; }
+
+/* lobby: room code first (it's what you share), then players, then the game picker */
+.lobby { display: flex; flex-direction: column; }
+.lobby > #lb-code { order: 0; } .lobby > #lb-members { order: 1; } .lobby > #lb-games { order: 2; }
+.lobby > #lb-voice { order: 3; } .lobby > #lb-wins { order: 4; } .lobby > #lb-settings { order: 5; } .lobby > #lb-leave { order: 6; }
+
+/* banners: warm notes with dark text on every theme */
+.banner { background: var(--t-red); color: #fff; border: 0; border-radius: 18px; box-shadow: 0 3px 0 #8F1C2F; }
+.banner.hint-banner { background: #FFE3A3; color: #3A2A00; border: 0; box-shadow: 0 3px 0 #D9B25A; }
+.banner.hint-banner .btn { --c: #fff; --on: #1F1A17; }
+.banner.upd { background: var(--t-ink); color: var(--t-bg); box-shadow: 0 3px 0 color-mix(in oklab, var(--t-ink), #000 40%); }
+
+/* keep tile art clear of the text */
+#view.menu .arcade-game-card .tile:not(.t-poker) .art { height: 52%; top: 12px; }
+#view.menu .arcade-game-card .tile:not(.t-poker) .art .pc { --w: clamp(40px, 10.5vw, 60px); }
+#view.menu .arcade-game-card .tile:not(.t-poker) .biz-art { font-size: clamp(44px, 12.5vw, 62px); }
+#view.menu .arcade-game-card .tile { min-height: 172px; }
+#view.menu .arcade-game-card .tile .txt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .78rem; }
+#view.menu .arcade-game-card .tile .txt b { font-size: 1.2rem; }
+@media (min-width: 620px) { #view.menu .arcade-game-card .tile { min-height: 190px; } #view.menu .arcade-game-card .tile.t-poker { min-height: 190px; } }
+
+#view.menu .tile.t-friends .art::before, #view.menu .tile.t-friends .art::after, #view.menu .tile.t-live .art::before, #view.menu .tile.t-live .art::after { display: none; }
+#view.menu .tile.t-friends .art { filter: none; background: none; }
+/* disabled Start: a quiet well, not a faded yellow */
+.lb-bar .btn:disabled, #lb-buttons .btn.primary:disabled { filter: none; background: var(--t-well); color: var(--t-ink2); box-shadow: 0 4px 0 var(--t-line); opacity: 1; }
+
+/* ---- per-game setup screens ---- */
+.wordmark, #view .wordmark.small, #view .wordmark { background: none; -webkit-text-fill-color: var(--t-ink); color: var(--t-ink); filter: none; font-family: var(--t-font); font-weight: 900; letter-spacing: -.04em; text-shadow: none; }
+.tagline { color: var(--t-ink2); font-weight: 800; letter-spacing: .1em; }
+.ludo-hero { filter: drop-shadow(0 4px 0 rgb(0 0 0 / .18)); }
+.online-cta.tile, #view .online-cta.tile {
+  --c: var(--yellow); --on: #1F1A17; --depth: 6px; position: relative; display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px;
+  min-height: 84px; border: 0; border-radius: 26px; overflow: hidden; text-align: left; text-decoration: none; margin-bottom: var(--depth); color: var(--on);
+  background: radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / .35), transparent 60%), var(--c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 var(--depth) 0 var(--yellow-edge), 0 calc(var(--depth) + 10px) 18px -8px var(--t-sh-b);
+  transition: transform .3s var(--spring), box-shadow .3s var(--spring);
+}
+.online-cta.tile:active { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--yellow-edge); transition-duration: 80ms; }
+.online-cta .art { position: static; width: auto; height: auto; background: none; flex: none; display: grid; place-items: center; }
+.online-cta .art::before, .online-cta .art::after { display: none; }
+.online-cta .biz-art { font-size: 2.4rem; }
+.online-cta .txt { text-align: left; padding: 0; flex: 1; min-width: 0; }
+.online-cta .txt b { color: inherit; font: 900 1.2rem/1.1 var(--t-font); letter-spacing: -.02em; }
+.online-cta .txt small { display: block; color: inherit; opacity: .85; font-weight: 700; }
+.online-cta .go { display: block; color: inherit; font-size: 1.8rem; opacity: .7; }
+.or span { color: var(--t-ink2); font-weight: 900; }
+.or::before, .or::after { border-color: var(--t-line); background: var(--t-line); }
+.ludo-setup .opts label, .opts label { background: var(--t-surface); color: var(--t-ink); border: 1px solid var(--t-line); box-shadow: 0 3px 0 var(--t-line); border-radius: 20px; }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 16px; }
+/* the plain code text stays in the page (copy, find, tests) but the letter tiles are what you see */
+.code-box .code { position: relative; }
+.code-box .code .code-txt { position: absolute; inset: 0; opacity: 0; overflow: hidden; pointer-events: none; font-size: 1px; }
+
+/* small contrast + hierarchy fixes */
+.cs-sec span, .cs-sec small, #settings .cs-sec { color: var(--t-ink2); }
+.cs-sec span { font-weight: 900; }
+#view .mp-home .btn[data-c="create"] { --c: var(--t-ink); --on: var(--t-bg); --edge: color-mix(in oklab, var(--t-ink), #000 40%); background: var(--t-ink); color: var(--t-bg); box-shadow: inset 0 2px 0 rgb(255 255 255 / .15), 0 4px 0 color-mix(in oklab, var(--t-ink), #000 40%); }
