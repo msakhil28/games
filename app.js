@@ -243,6 +243,8 @@ function paintSound() {
     ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
     : '<path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>');
   soundBtn.setAttribute('aria-pressed', String(Sfx.enabled()));
+  soundBtn.setAttribute('aria-label', 'Sound effects');
+  soundBtn.title = Sfx.enabled() ? 'Sound on' : 'Sound off';
 }
 soundBtn.onclick = () => { Sfx.toggle(); paintSound(); };
 paintSound();

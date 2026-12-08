@@ -473,7 +473,7 @@ const MP = (() => {
     else if (g.kind === 'carrom') renderCarrom(g);
     else if (g.kind === 'sequence') renderSequence(g);
     else renderBusiness(g);
-    patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}">${e}</button>`).join(''));
+    patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}" aria-label="${EMOTE_LABELS[e] || 'Reaction'}"><span aria-hidden="true">${e}</span></button>`).join(''));
   }
 
   /* ---------- Ludo & Business ---------- */

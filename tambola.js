@@ -155,7 +155,7 @@ const TamView = (() => {
     return `<div class="tam-ticket">${t.map(row => row.map(n => {
       if (!n) return '<span class="tc blank"></span>';
       const m = marks.has(n), hot = !m && called.has(n);
-      return `<button class="tc${m ? ' on' : ''}${hot ? ' hot' : ''}${called.has(n) ? ' called' : ''}" data-tn="${n}" ${mine ? '' : 'disabled'}>${n}</button>`;
+      return `<button class="tc${m ? ' on' : ''}${hot ? ' hot' : ''}${called.has(n) ? ' called' : ''}" data-tn="${n}" aria-pressed="${m}" aria-label="${n}${m ? ', marked' : hot ? ', called, not marked yet' : ''}" ${mine ? '' : 'disabled'}>${n}</button>`;
     }).join('')).join('')}</div>`;
   }
   function boardHTML(called, last) {
