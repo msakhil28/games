@@ -520,3 +520,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
 #view .ludo-side .b { min-width: 0; max-width: 100%; box-sizing: border-box; padding-left: 8px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #view .car-top > .car-team strong { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 #view .car-top > .car-team span { flex: none; }
+
+/* If the measured app height is ever shorter than the real screen (a bad reading at PWA launch), never
+   shrink the page below the real viewport. */
+body { height: max(var(--app-h, 0px), 100dvh); }

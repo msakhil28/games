@@ -5,6 +5,11 @@ const $ = s => document.querySelector(s);
 (() => {
   const setH = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
   setH();
+  // A home-screen app can report a short height for a moment at cold start, with no resize event after it.
+  // Re-measure a few times after launch, and whenever the page comes back or gains focus.
+  [100, 300, 700, 1500, 3000].forEach(t => setTimeout(setH, t));
+  addEventListener('load', setH); addEventListener('pageshow', setH); addEventListener('focus', setH);
+  window.visualViewport?.addEventListener('resize', setH);
   addEventListener('resize', setH);
   addEventListener('orientationchange', () => [50, 200, 500, 900].forEach(t => setTimeout(setH, t)));
   window.screen.orientation?.addEventListener?.('change', () => [50, 200, 500].forEach(t => setTimeout(setH, t)));
