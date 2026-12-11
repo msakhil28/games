@@ -31,6 +31,7 @@ const Blackjack = (() => {
   }
 
   let el, shoe = [], dealer = [], hands = [], active = 0, phase = 'bet', bet = 0, lastBet = 0, lastSideMsg = '', side = { pp: 0, t3: 0 }, sideStake = null, msg = '', gen = 0, hideHole = true;
+  const logBook = { log: [] }, log = t => GameLog.add(logBook, t);
 
   const val = c => Math.min(c.r, 10);
   function total(cards) {
@@ -99,7 +100,9 @@ const Blackjack = (() => {
     for (const who of [hands[0].cards, dealer, hands[0].cards, dealer]) {
       who.push(draw()); render(); await sleep(220); if (g !== gen) return;
     }
+    log(`Round ${roundId}: you bet ${Store.fmt(stake)} — you have ${GameLog.cards(hands[0].cards)}, dealer shows ${GameLog.card(dealer[0])}`);
     const sideMsg = lastSideMsg = settleSides(sides);
+    if (sideMsg) log(sideMsg);
     sideStake = null;
     const pBJ = isBJ(hands[0]), dBJ = total(dealer).t === 21;
     if (pBJ || dBJ) { hideHole = false; return settle(); }
@@ -169,6 +172,9 @@ const Blackjack = (() => {
       if (total(h.cards).t >= 21 || h.cards[0].r === 1) h.done = true; // split aces get one card
       if (h.cards[0].r === 1) second.aceSplit = true;
     }
+    const tag = hands.length > 1 ? ` (hand ${active + 1})` : '', now = total(h.cards).t;
+    log(a === 'stand' ? `You stand on ${now}${tag}` : a === 'split' ? `You split — ${hands.map(x => GameLog.cards(x.cards)).join(' / ')}`
+      : `You ${a === 'hit' ? 'hit' : 'double down'}${tag}: ${GameLog.card(h.cards[h.cards.length - 1])} → ${now}${now > 21 ? ' (bust)' : ''}`);
     render();
     if (h.done) { await sleep(450); if (g !== gen) return; nextHand(); }
   }
@@ -206,6 +212,7 @@ const Blackjack = (() => {
     msg = sideNote + (net > 0 ? `You won ${Store.fmt(net)}!` : net < 0 ? `You lost ${Store.fmt(-net)}.` : 'Push — bet returned.');
     if (net > 0) UI.burst(hands.some(h => h.result === 'Blackjack!') ? 'Blackjack!' : `+${Store.fmt(net)}`, hands.some(h => h.result === 'Blackjack!') ? 'big' : 'win');
     else if (net < 0) Sfx.lose();
+    log(`Dealer ${d > 21 ? 'busts with' : 'has'} ${d} (${GameLog.cards(dealer)}) — ${hands.map(h => h.result).join(' / ')}. ${net > 0 ? `You won ${Store.fmt(net)}` : net < 0 ? `You lost ${Store.fmt(-net)}` : 'Push'}`);
     if (Store.s.bank < MIN_BET) msg += ' Out of money? Tap ⚙ to add some.';
     bet = 0;
     phase = 'bet';
@@ -258,5 +265,5 @@ const Blackjack = (() => {
     setup(o) { shoe = o.shoe; dealer = o.dealer; hands = o.hands; active = o.active || 0; phase = 'play'; hideHole = true; roundId++; gen++; },
     act, get state() { return { phase, active, hands, dealer }; },
   };
-  return { mount, unmount, _test };
+  return { mount, unmount, _test, log: () => logBook.log };
 })();

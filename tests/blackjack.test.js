@@ -10,7 +10,7 @@ function load(bank = 1000) {
   };
   const Sfx = new Proxy({}, { get: () => () => {} });
   const ctx = vm.createContext({ Store, UI, Sfx, setTimeout, clearTimeout, console, Math });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'blackjack.js'), 'utf8') + ';this.Blackjack = Blackjack;', ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gamelog.js'), 'utf8') + ';' + fs.readFileSync(path.join(__dirname, '..', 'blackjack.js'), 'utf8') + ';this.Blackjack = Blackjack;', ctx);
   ctx.Blackjack.mount({ innerHTML: '' });
   return { BJ: ctx.Blackjack, Store, log };
 }

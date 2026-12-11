@@ -1129,5 +1129,6 @@ const MP = (() => {
     : 'Updating reloads the app. You’ll rejoin this room automatically in a few seconds. Update now?';
   async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
   return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,
+    gameLog: () => (status === 'room' && view && view.phase !== 'lobby' && view.game) ? (view.game.log || (view.game.st && view.game.st.log) || []) : null,
     gameKind: () => (view && (view.game ? view.game.kind : view.settings && view.settings.game)) || null };
 })();

@@ -13,7 +13,9 @@ class PokerEngine {
     this.gen = 0; this.handNo = 0; this.dealerId = null; this.paused = false;
     this.reset();
     this.phase = 'waiting'; this.msg = 'Shuffling up…';
+    this.log = [];
   }
+  note(t) { GameLog.add(this, t); }
   reset() {
     this.seats = []; this.board = []; this.pot = 0; this.currentBet = 0; this.minRaise = 0;
     this.turn = null; this.pending = null; this.turnUntil = null; this.turnKey = 0; this.won = null; this.nextAt = null;
@@ -122,6 +124,7 @@ class PokerEngine {
     sbSeat.note = 'SB'; bbSeat.note = 'BB';
     this.currentBet = Math.max(sbSeat.bet, bbSeat.bet);
     this.minRaise = this.bb;
+    this.note(`Hand #${this.handNo} — ${sbSeat.m.name} posts ${Store.fmt(sbSeat.bet)}, ${bbSeat.m.name} posts ${Store.fmt(bbSeat.bet)}`);
     this.update();
     await this.wait(g, 700);
     if (this.canAct().length > 1 || this.needsToAct()) await this.betRound(g, preFirst);
@@ -130,6 +133,7 @@ class PokerEngine {
       this.endRound();
       for (let i = 0; i < k; i++) this.board.push(this.deck.pop());
       this.msg = ['', '', '', 'The flop', 'The turn', 'The river'][this.board.length];
+      this.note(`${['', '', '', 'Flop', 'Turn', 'River'][this.board.length]}: ${GameLog.cards(this.board)}`);
       this.update();
       await this.wait(g, this.canAct().length > 1 ? 600 : 1300);
       if (this.canAct().length > 1) await this.betRound(g, postFirst);
@@ -216,6 +220,7 @@ class PokerEngine {
       s.note = amt === 0 ? 'Check' : s.allIn ? 'All-in' : `Call ${fmt(amt)}`;
       this.msg = amt === 0 ? `${name} ${a.auto ? 'timed out and checks' : 'checks'}.` : `${name} calls ${fmt(amt)}${s.allIn ? ' — all-in!' : '.'}`;
     }
+    this.note(this.msg);
   }
 
   /* ---------- computer players ---------- */
@@ -294,6 +299,8 @@ class PokerEngine {
         const s = this.seats.find(x => x.id === id);
         return `${s.m.name} wins ${Store.fmt(n)}${how[id] ? ' with ' + how[id] : ''}`;
       }).join(' · ');
+    if (contenders.length > 1) contenders.forEach(s => this.note(`${s.m.name} shows ${GameLog.cards(s.hole)} — ${s.handName}`));
+    this.note(this.msg);
     this.update();
   }
 
@@ -302,7 +309,7 @@ class PokerEngine {
     const now = Date.now();
     const mine = this.pending && this.pending.id === id ? this.seats.find(s => s.id === id) : null;
     return {
-      kind: 'poker', phase: this.phase, msg: this.msg, handNo: this.handNo, sb: this.sb, bb: this.bb, pot: this.pot,
+      kind: 'poker', phase: this.phase, msg: this.msg, log: this.log, handNo: this.handNo, sb: this.sb, bb: this.bb, pot: this.pot,
       board: this.board, paused: this.paused, blindsUp: this.room.settings.blindsUp,
       turnKey: this.turnKey, timerSeq: this.timerSeq || 0, timerTotal: this.timerTotal || 0, turnRemaining: this.turnUntil ? Math.max(0, this.turnUntil - now) : null,
       nextIn: this.nextAt ? Math.max(0, this.nextAt - now) : null,

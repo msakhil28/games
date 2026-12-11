@@ -38,7 +38,7 @@ class LudoGame {
     this.io = io; this.gen = 0;
     this.st = {
       players: seats.map((s, i) => ({ id: s.id || 'p' + i, color: i, kind: s.kind, name: s.name, tokens: [0, 1, 2, 3].map(() => ({ t: -1, h: -1 })), kills: 0, rank: 0 })),
-      turn: 0, dice: 6, sixes: 0, killRule, ranks: 0, over: false, msg: '', phase: 'roll', movable: [], rolling: false, seq: 0,
+      turn: 0, dice: 6, sixes: 0, killRule, ranks: 0, over: false, msg: '', log: [], phase: 'roll', movable: [], rolling: false, seq: 0,
     };
     this.st.turn = Math.max(0, this.st.players.findIndex(p => p.kind !== 'none'));
   }
@@ -46,6 +46,7 @@ class LudoGame {
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(LudoGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
   stop() { this.gen++; }
+  log(t) { GameLog.add(this.st, t); }
 
   /* rules */
   canEnterHome(p) { return !this.st.killRule || p.kills > 0; }
@@ -119,12 +120,14 @@ class LudoGame {
       const d = await this.roll();
       if (d === 6) st.sixes++; else st.sixes = 0;
       st.rollNo = (st.rollNo || 0) + 1; st.phase = 'rolled';
-      if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${p.name} loses the turn!`; this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
+      this.log(`${p.name} rolled ${d}`);
+      if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${p.name} loses the turn!`; this.log(st.msg); this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
       const moves = this.legalMoves(pi, d);
       const same0 = moves.every(m => JSON.stringify(p.tokens[m.ti]) === JSON.stringify(p.tokens[moves[0].ti]));
       st.lastRoll = { no: st.rollNo, pi, n: d, moves: moves.length, pick: p.kind !== 'cpu' && moves.length > 1 && !same0 };
       if (!moves.length) {
         st.msg = d === 6 ? 'No move — but a 6 rolls again' : `${p.name} has no move`;
+        this.log(d === 6 ? `${p.name} has no move — a 6 rolls again` : st.msg);
         this.up(); await this.sleep(950);
         if (d !== 6) this.next();
         continue;
@@ -143,14 +146,18 @@ class LudoGame {
       const done = p.tokens.every(tk => tk.h === 5);
       if (done && !p.rank) {
         p.rank = ++st.ranks;
-        st.msg = `${p.name} finishes ${['', '1st', '2nd', '3rd'][p.rank]}!`;
+        st.msg = `${p.name} finishes ${['', '1st', '2nd', '3rd'][p.rank]}!`; this.log(st.msg);
         this.io.fx('finish', pi, p.rank);
         if (this.live().length <= 1) {
           const last = this.live()[0]; if (last) last.rank = ++st.ranks;
+          this.log('Game over');
           st.over = true; st.phase = 'over'; this.up(); return;
         }
       }
       const extra = !p.rank && (d === 6 || res.captured || res.home);
+      if (res.captured) this.log(`${p.name} captured ${res.captured}`);
+      else if (res.home) this.log(`${p.name} got a token home`);
+      else if (mv.path[0].t === 0 && p.tokens[mv.ti].t === 0 && mv.path.length === 1) this.log(`${p.name} brought a token out`);
       if (res.captured) st.msg = `${p.name} captured ${res.captured}! Roll again`;
       else if (res.home && !done) st.msg = `${p.name} got a token home! Roll again`;
       else if (d === 6 && extra) st.msg = `${p.name} rolled a six! Roll again`;
@@ -196,7 +203,7 @@ class LudoGame {
   }
   forfeit(pi) {   // a player left the room: a computer takes over their colour
     const p = this.st.players[pi];
-    if (p && p.kind === 'human') { p.kind = 'cpu'; p.name = p.name + ' 🤖'; this.up(); }
+    if (p && p.kind === 'human') { this.log(`${p.name} left — a computer takes over`); p.kind = 'cpu'; p.name = p.name + ' 🤖'; this.up(); }
   }
 }
 LudoGame.ABORT = Symbol('abort');

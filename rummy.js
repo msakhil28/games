@@ -99,13 +99,14 @@ class RummyGame {
     this.st = {
       players: players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, kind: p.kind, groups: [], loose: [], score: 0, out: false, drew: false, pts: null })),
       deal: 0, deals, dealer: -1, stock: [], discard: [], cut: null, wild: 0, turn: 0, phase: 'start',
-      msg: 'Shuffling…', result: null, over: false, seq: 0, nextAt: 0, nextNow: false, winner: -1,
+      msg: 'Shuffling…', log: [], result: null, over: false, seq: 0, nextAt: 0, nextNow: false, winner: -1,
     };
   }
   static restore(st, io) { const g = Object.create(RummyGame.prototype); g.io = io; g.gen = 0; g.st = st; return g; }
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(RummyGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
   stop() { this.gen++; }
+  log(t) { GameLog.add(this.st, t); }
   P(pi) { return this.st.players[pi]; }
   hand(pi) { const p = this.P(pi); return [...p.groups.flat(), ...p.loose]; }
   active() { return this.st.players.map((p, i) => i).filter(i => !this.P(i).out); }
@@ -147,6 +148,7 @@ class RummyGame {
     st.turn = (st.dealer + 1) % n; st.phase = 'draw';
     st.players.forEach(p => p.loose.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : a.r - b.r)));
     st.msg = `Deal ${st.deal}${st.deals > 1 ? ' of ' + st.deals : ''} — wild card ${cut.r === 1 ? 'A' : { 11: 'J', 12: 'Q', 13: 'K' }[cut.r] || cut.r}`;
+    this.log(st.msg + ` · ${this.P(st.turn).name} starts`);
     this.io.fx('deal', -1); this.up();
   }
 
@@ -172,6 +174,7 @@ class RummyGame {
     if (!c) return;
     p.loose.push(c); p.drew = true;
     st.msg = `${p.name} took a card from the ${from === 'discard' ? 'discard pile' : 'stock'}`;
+    this.log(from === 'discard' ? `${p.name} picked up ${GameLog.card(c)} from the discard pile` : st.msg);
     this.io.fx('card', pi);
   }
   removeCard(pi, id) {
@@ -187,20 +190,20 @@ class RummyGame {
       const card = this.removeCard(pi, id), rest = this.hand(pi);
       const sol = new RUM.Hand(rest, st.wild).solve();
       if (sol.ok && sol.dead === 0) {
-        st.discard.push(card); st.msg = `${p.name} declares!`; this.io.fx('declare', pi);
+        st.discard.push(card); st.msg = `${p.name} declares!`; this.log(st.msg); this.io.fx('declare', pi);
         return this.endDeal(pi);
       }
       // wrong declaration: 80 points and out of this deal
-      p.loose.push(card); p.out = true; p.pts = 80; st.msg = `${p.name} made a wrong declaration — 80 points!`; this.io.fx('lose', pi);
+      p.loose.push(card); p.out = true; p.pts = 80; st.msg = `${p.name} made a wrong declaration — 80 points!`; this.log(st.msg); this.io.fx('lose', pi);
       return this.afterOut(pi);
     }
     const c = this.removeCard(pi, id); st.discard.push(c);
-    st.msg = `${p.name} discarded`; this.io.fx('card', pi);
+    st.msg = `${p.name} discarded`; this.log(`${p.name} discarded ${GameLog.card(c)}`); this.io.fx('card', pi);
     this.advance();
   }
   drop(pi) {
     const st = this.st, p = this.P(pi);
-    p.out = true; p.pts = p.drew ? 40 : 20; st.msg = `${p.name} dropped (${p.pts} points)`; this.io.fx('lose', pi);
+    p.out = true; p.pts = p.drew ? 40 : 20; st.msg = `${p.name} dropped (${p.pts} points)`; this.log(st.msg); this.io.fx('lose', pi);
     this.afterOut(pi);
   }
   afterOut(pi) {
@@ -228,16 +231,17 @@ class RummyGame {
     });
     st.result = { winner, rows };
     st.phase = 'dealover'; st.nextAt = Date.now() + 30000; st.nextNow = false;
-    st.msg = `${this.P(winner).name} wins the deal!`; this.io.fx(winner >= 0 ? 'win' : 'lose', winner);
+    st.msg = `${this.P(winner).name} wins the deal!`;
+    this.log(`${st.msg} Scores: ${rows.map(r => `${this.P(r.pi).name} ${r.pts}`).join(' · ')}`); this.io.fx(winner >= 0 ? 'win' : 'lose', winner);
     this.up();
   }
   finish() {
     const st = this.st, min = Math.min(...st.players.map(p => p.score));
     st.over = true; st.winner = st.players.findIndex(p => p.score === min); st.phase = 'over';
-    st.msg = `${this.P(st.winner).name} wins the game with ${min} points!`;
+    st.msg = `${this.P(st.winner).name} wins the game with ${min} points!`; this.log(st.msg);
     this.io.fx('winner', st.winner); this.up();
   }
-  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') p.kind = 'cpu'; }
+  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') { p.kind = 'cpu'; this.log(`${p.name} left — a computer plays on`); } }
 
   // person rearranging their hand (any time): groups of card ids + the loose ones
   arrange(pi, a) {

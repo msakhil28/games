@@ -101,7 +101,7 @@ class CarromGame {
     this.st = {
       players: players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, kind: p.kind, seat: n === 2 ? i * 2 : i, team: n === 2 ? i : i % 2 })),
       coins: CAR.layout(), turn: 0, taken: { w: 0, b: 0 }, queen: { s: 'board', by: -1 }, level,
-      msg: 'Break! Pocket your coins to keep your turn.', over: false, winner: -1, points: 0, seq: 0, shots: 0, last: null,
+      msg: 'Break! Pocket your coins to keep your turn.', log: [], over: false, winner: -1, points: 0, seq: 0, shots: 0, last: null,
     };
   }
   static restore(st, io) { const g = Object.create(CarromGame.prototype); g.io = io; g.gen = 0; g.st = st; return g; }
@@ -190,6 +190,7 @@ class CarromGame {
     if (ownN && !foul) notes.unshift(`${ownN} coin${ownN > 1 ? 's' : ''}`);
     st.msg = `${p.name}: ${notes.length ? notes.join(', ') : 'no pocket'}`;
     st.shots++;
+    GameLog.add(st, st.msg);
     // winner?
     for (const t of [p.team, 1 - p.team]) {
       const k = t === 0 ? 'w' : 'b';
@@ -199,11 +200,13 @@ class CarromGame {
         st.points = other + (st.queen.s === k ? 3 : 0);
         const first = st.players.findIndex(q => q.team === t);
         st.msg = `${st.players.filter(q => q.team === t).map(q => q.name).join(' & ')} win${st.players.filter(q => q.team === t).length > 1 ? '' : 's'} the board — ${st.points} point${st.points === 1 ? '' : 's'}!`;
+        GameLog.add(st, st.msg);
         this.io.fx('winner', first);
         break;
       }
     }
     if (!st.over && !keep) st.turn = (st.turn + 1) % st.players.length;
+    else if (!st.over && keep) GameLog.add(st, `${p.name} keeps the turn`);
     const events = sim.events;
     st.last = { who: pi, foul, own: ownN, opp: oppN };
     if (foul) this.io.fx('lose', pi); else if (ownN || queenIn) this.io.fx('pocket', pi);
@@ -251,7 +254,7 @@ class CarromGame {
   }
   // a person whose time ran out
   auto(pi) { return this.aiShot(pi); }
-  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') p.kind = 'cpu'; }
+  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') { p.kind = 'cpu'; GameLog.add(this.st, `${p.name} left — a computer plays on`); } }
   static viewFor(st) { return st; }
 }
 CarromGame.ABORT = Symbol('abort');

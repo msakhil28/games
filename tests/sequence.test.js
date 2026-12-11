@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), vm = require
 
 function load() {
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, Math, JSON, UI: { esc: s => String(s), card: () => '' } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'sequence.js'), 'utf8') + ';this.SEQ = SEQ; this.SequenceGame = SequenceGame;', ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gamelog.js'), 'utf8') + ';' + fs.readFileSync(path.join(__dirname, '..', 'sequence.js'), 'utf8') + ';this.SEQ = SEQ; this.SequenceGame = SequenceGame;', ctx);
   return ctx;
 }
 const { SEQ, SequenceGame } = load();
