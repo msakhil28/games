@@ -134,7 +134,7 @@ class BizGame {
 
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(BizGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
-  log(text) { const st = this.st; st.msg = text; st.log.unshift(text); st.log.length = Math.min(st.log.length, 40); }
+  log(text) { this.st.msg = text; GameLog.add(this.st, text); }
   stop() { this.gen++; }
 
   /* money */
@@ -191,6 +191,7 @@ class BizGame {
       else { st.msg = `${p.name}: roll the dice`; await this.decide(pi, 'roll'); }
       const d = await this.roll();
       const doubles = d[0] === d[1];
+      GameLog.add(st, `${p.name} rolled ${d[0]} + ${d[1]}${doubles ? ' (doubles)' : ''}`);
       if (doubles && ++p.dbl === 3) { this.log(`${p.name} rolled doubles three times — off to jail!`); await this.toJail(pi); this.next(); continue; }
       await this.move(pi, d[0] + d[1]);
       await this.land(pi, d[0] + d[1], 0);

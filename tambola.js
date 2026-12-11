@@ -60,7 +60,7 @@ class TambolaGame {
       players: players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, kind: p.kind, tickets: Array.from({ length: tickets }, () => TAM.ticket()), marks: [], auto: p.kind === 'cpu', out: {}, won: [] })),
       bag: TAM.shuffle(Array.from({ length: 90 }, (_, i) => i + 1)), called: [], last: 0, speed,
       prizes: TAM.PRIZES.map(p => ({ id: p.id, winners: [], closedAt: -1 })),
-      endAt: -1, over: false, paused: false, msg: 'Get ready — numbers are coming!', seq: 0,
+      endAt: -1, over: false, paused: false, msg: 'Get ready — numbers are coming!', seq: 0, log: [],
     };
   }
   static restore(st, io) { const g = Object.create(TambolaGame.prototype); g.io = io; g.gen = 0; g.st = st; return g; }
@@ -79,6 +79,7 @@ class TambolaGame {
       if (st.endAt >= 0 || !st.bag.length || st.prizes.every(p => p.winners.length)) return this.finish();
       const n = st.bag.pop(); st.called.push(n); st.last = n;
       st.msg = `Number ${n}${TAM.NICK[n] ? ' — ' + TAM.NICK[n] : ''}`;
+      GameLog.add(st, `Called ${st.msg.slice(7)}`);
       st.players.forEach(p => { if (p.auto && !p.marks.includes(n) && p.tickets.some(t => TAM.nums(t).includes(n))) p.marks.push(n); });
       this.io.fx('number');
       this.up();
@@ -89,6 +90,7 @@ class TambolaGame {
     const st = this.st; st.over = true;
     const tally = st.players.map(p => p.won.length);
     st.msg = Math.max(...tally) ? 'Game over!' : 'All numbers called — no winners.';
+    GameLog.add(st, st.msg);
     this.io.fx('over', -1);
     this.up();
   }
@@ -115,10 +117,10 @@ class TambolaGame {
     if (p.out[id]) return 'bad';
     if (pr.winners.length && pr.closedAt !== st.called.length) return 'late';
     if (!p.tickets.some(t => TAM.done(t, this.calledSet(), id))) {
-      p.out[id] = true; st.msg = `${p.name} made a wrong claim for ${info.name} and is out of that prize.`; this.io.fx('bogus', pi); this.up(); return 'bogus';
+      p.out[id] = true; st.msg = `${p.name} made a wrong claim for ${info.name} and is out of that prize.`; GameLog.add(st, st.msg); this.io.fx('bogus', pi); this.up(); return 'bogus';
     }
     pr.winners.push(pi); pr.closedAt = st.called.length; p.won.push(id);
-    st.msg = `${p.name} wins ${info.name}!`; this.io.fx('prize', pi);
+    st.msg = `${p.name} wins ${info.name}!`; GameLog.add(st, st.msg); this.io.fx('prize', pi);
     if (id === 'full') st.endAt = st.called.length;
     this.up();
     return 'ok';

@@ -57,6 +57,7 @@ const Poker = (() => {
   let el, players = [], deck = [], board = [], pot = 0, dealer = 0;
   let currentBet = 0, minRaise = BB, phase = 'idle', msg = '', gen = 0, busy = false;
   let pending = null, current = null, raiseTo = 0, curGen = 0;
+  const logBook = { log: [] }, log = t => GameLog.add(logBook, t);
 
   function makePlayers() {
     const mk = (name, human, ref, key) => {
@@ -233,6 +234,7 @@ const Poker = (() => {
       if (amt) Sfx.chip();
     }
     p.acted = true;
+    log(msg);
   }
 
   async function takeTurn(p) {
@@ -298,6 +300,8 @@ const Poker = (() => {
       putIn(sb, SB); putIn(bb, BB);
       sb.note = 'SB'; bb.note = 'BB';
       currentBet = Math.max(sb.bet, bb.bet);
+      if (rebought.length) log(`${rebought.join(' & ')} re-bought`);
+      log(`Hand #${handId} — ${sb.name} posts ${Store.fmt(sb.bet)}, ${bb.name} posts ${Store.fmt(bb.bet)} · your cards ${GameLog.cards(players[0].hole)}`);
       render();
       await wait(500);
       if (canAct().length > 1) await betRound(heads ? dealer : dealer + 3);
@@ -305,6 +309,7 @@ const Poker = (() => {
         if (live().length <= 1) break;
         endRound();
         for (let k = 0; k < n; k++) board.push(deck.pop());
+        log(`${['', '', '', 'Flop', 'Turn', 'River'][board.length]}: ${GameLog.cards(board)}`);
         render();
         await wait(canAct().length > 1 ? 400 : 1000);
         if (canAct().length > 1) await betRound(dealer + 1);
@@ -353,6 +358,8 @@ const Poker = (() => {
     msg = parts.length > 2
       ? 'Split pot · ' + [...won].map(([p, n]) => `${p.human ? 'You' : p.name} ${Store.fmt(n)}`).join(' · ')   // short: the seat tags already say the hand
       : parts.join(' · ') + '.';
+    if (contenders.length > 1) contenders.forEach(p => { if (!p.human) log(`${p.name} shows ${GameLog.cards(p.hole)} — ${p.handName}`); });
+    log(msg);
     phase = 'over';
     render();
   }
@@ -386,5 +393,5 @@ const Poker = (() => {
     render();
   });
 
-  return { mount, unmount, _eval: { best, handName, catOf } };
+  return { mount, unmount, _eval: { best, handName, catOf }, log: () => logBook.log };
 })();

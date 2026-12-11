@@ -7,7 +7,9 @@ class BlackjackEngine {
     this.phase = 'waiting'; this.msg = 'Shuffling the shoe…';
     this.players = []; this.dealer = []; this.turn = null; this.turnKey = 0; this.turnUntil = null; this.pending = null;
     this.betUntil = null; this.betWaiter = null; this.hideHole = true; this.nextAt = null;
+    this.log = [];
   }
+  note(t) { GameLog.add(this, t); }
   get minBet() { return this.room.settings.minBet; }
   start() { this.loop(); }
   stop() {
@@ -136,6 +138,7 @@ class BlackjackEngine {
       this.dealer.push(this.draw()); this.update(); await this.wait(g, 250);
     }
     const T = BlackjackEngine.total;
+    this.note(`Round ${this.roundNo}: ${this.players.map(p => `${p.m.name} bets ${Store.fmt(p.bet)} (${GameLog.cards(p.hands[0].cards)})`).join(' · ')} — dealer shows ${GameLog.card(this.dealer[0])}`);
     const dealerBJ = T(this.dealer).t === 21;
     if (dealerBJ) {
       this.hideHole = false;
@@ -153,10 +156,12 @@ class BlackjackEngine {
             if (h.cards.length === 1) { h.cards.push(this.draw()); this.update(); await this.wait(g, 300); }
             if (h.aceSplit || T(h.cards).t >= 21) { h.done = true; break; }
             const a = await this.decision(g, p, i);
-            if (a.type === 'stand') { h.done = true; if (a.auto) this.msg = `${p.m.name} ran out of time and stands.`; break; }
-            if (a.type === 'hit') { h.cards.push(this.draw()); this.msg = `${p.m.name} hits.`; }
+            const tag = p.hands.length > 1 ? ` (hand ${i + 1})` : '';
+            if (a.type === 'stand') { h.done = true; if (a.auto) this.msg = `${p.m.name} ran out of time and stands.`; this.note(`${p.m.name} ${a.auto ? 'ran out of time and stands' : 'stands'} on ${T(h.cards).t}${tag}`); break; }
+            if (a.type === 'hit') { h.cards.push(this.draw()); this.msg = `${p.m.name} hits.`; this.note(`${p.m.name} hits${tag}: ${GameLog.card(h.cards[h.cards.length - 1])} → ${T(h.cards).t}${T(h.cards).t > 21 ? ' (bust)' : ''}`); }
             else if (a.type === 'double' && h.cards.length === 2 && p.m.chips >= h.bet) {
               p.m.chips -= h.bet; h.bet *= 2; h.cards.push(this.draw()); h.done = true; this.msg = `${p.m.name} doubles down.`;
+              this.note(`${p.m.name} doubles down${tag}: ${GameLog.card(h.cards[h.cards.length - 1])} → ${T(h.cards).t}${T(h.cards).t > 21 ? ' (bust)' : ''}`);
               this.update(); await this.wait(g, 500); break;
             } else if (a.type === 'split' && this.canSplit(p, h)) {
               p.m.chips -= h.bet;
@@ -164,7 +169,7 @@ class BlackjackEngine {
               h.split = true; h.aceSplit = second.aceSplit;
               p.hands.splice(i + 1, 0, second);
               h.cards.push(this.draw());
-              this.msg = `${p.m.name} splits.`;
+              this.msg = `${p.m.name} splits.`; this.note(`${p.m.name} splits`);
             }
             this.update();
             await this.wait(g, 250);
@@ -233,6 +238,7 @@ class BlackjackEngine {
     const ws = this.players.filter(p => p.net > 0);
     if (ws.length) this.room.record('Blackjack', ws.map(p => ({ id: p.id, name: p.m.name })), ws.length === 1 ? `won ${Store.fmt(ws[0].net)}${ws[0].hands.some(h => BlackjackEngine.isBJ(h)) ? ' with Blackjack' : ''}` : ws.map(p => `${p.m.name} +${Store.fmt(p.net)}`).join(' · '));
     this.msg = (d > 21 ? 'Dealer busts! ' : `Dealer has ${d}. `) + (lines.join(' · ') || 'All pushes.');
+    this.note(`Dealer ${d > 21 ? 'busts with' : 'has'} ${d} (${GameLog.cards(this.dealer)}) — ${lines.join(' · ') || 'all pushes'}`);
   }
 
   /* ---------- per-player view ---------- */
@@ -249,7 +255,7 @@ class BlackjackEngine {
     const me = this.room.member(id);
     const mine = this.players.find(x => x.id === id);
     return {
-      kind: 'blackjack', round: this.roundNo, phase: this.phase, msg: this.msg, minBet: this.minBet, paused: this.paused,
+      kind: 'blackjack', round: this.roundNo, phase: this.phase, msg: this.msg, log: this.log, minBet: this.minBet, paused: this.paused,
       dealer: { cards: dealerCards, total: vis.length ? T(vis).t : 0, hidden: !showDealer && this.dealer.length > 1 },
       turn: this.turn, turnKey: this.turnKey, timerSeq: this.timerSeq || 0, timerTotal: this.timerTotal || 0, turnRemaining: this.turnUntil ? Math.max(0, this.turnUntil - now) : null,
       betRemaining: this.betUntil ? Math.max(0, this.betUntil - now) : null,

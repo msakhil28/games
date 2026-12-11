@@ -448,6 +448,15 @@ function showRules(k, first) {
     <div class="row end">${first ? '<button type="button" class="btn" data-close>Skip</button>' : ''}<button type="button" class="btn primary" data-close>${first ? 'Got it, let’s play' : 'Got it'}</button></div></div>`;
   helpDlg.showModal();
 }
+// Game log: the header button opens a dropdown with the current game's history.
+const BOARD_GAMES = { ludo: Ludo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence };
+GameLog.init($('#log'), () => {
+  if (screen === 'poker') return Poker.log();
+  if (screen === 'blackjack') return Blackjack.log();
+  if (screen === 'mp') return MP.gameLog();
+  const g = BOARD_GAMES[screen]?.game;
+  return g ? (g.st.log || (g.st.log = [])) : null;
+});
 $('#help').onclick = () => showRules(screen === 'mp' ? (MP.gameKind && MP.gameKind()) : screen, false);
 // In a multiplayer room, show a game's rules the first time it starts for you (remembered per game on this device).
 window.showRulesOnce = k => {

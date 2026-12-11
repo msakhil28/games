@@ -167,13 +167,14 @@ class SequenceGame {
       players: players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, kind: p.kind, team: i % teams, hand: [] })),
       teams, need: SEQ.needFor(teams), handSize: SEQ.handSize(n),
       deck: [], discard: [], chips: Array(100).fill(-1), seqs: [], turn: 0, exchanged: false,
-      phase: 'start', msg: 'Shuffling…', last: null, over: false, winner: -1, moves: 0, passes: 0, seq: 0,
+      phase: 'start', msg: 'Shuffling…', log: [], last: null, over: false, winner: -1, moves: 0, passes: 0, seq: 0,
     };
   }
   static restore(st, io) { const g = Object.create(SequenceGame.prototype); g.io = io; g.gen = 0; g.st = st; return g; }
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(SequenceGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
   stop() { this.gen++; }
+  log(t) { GameLog.add(this.st, t); }
   P(pi) { return this.st.players[pi]; }
   board() { const st = this.st; return { chips: st.chips, seqs: st.seqs, need: st.need }; }
   teamName(t) { const st = this.st, solo = st.teams === st.players.length, p = solo && st.players.find(q => q.team === t); return p ? p.name : SEQ.TEAM[t]; }
@@ -201,7 +202,7 @@ class SequenceGame {
     for (let k = 0; k < st.handSize; k++) for (const p of st.players) p.hand.push(d.pop());
     st.deck = d; st.discard = []; st.chips = Array(100).fill(-1); st.seqs = []; st.last = null;
     st.turn = Math.floor(Math.random() * st.players.length); st.exchanged = false; st.phase = 'play';
-    st.msg = `Cards dealt — ${this.P(st.turn).name} starts`;
+    st.msg = `Cards dealt — ${this.P(st.turn).name} starts`; this.log(st.msg);
     this.io.fx('deal', -1); this.up();
   }
 
@@ -239,7 +240,7 @@ class SequenceGame {
   exchange(pi, id) {
     const st = this.st, p = this.P(pi), card = this.takeCard(pi, id);
     st.discard.push(card); this.draw(pi); st.exchanged = true;
-    st.msg = `${p.name} swapped a dead card`;
+    st.msg = `${p.name} swapped a dead card`; this.log(`${p.name} swapped a dead ${SequenceGame.cardName(card)}`);
     this.io.fx('card', pi); this.up();
   }
   play(pi, id, cell) {
@@ -249,7 +250,7 @@ class SequenceGame {
     if (SEQ.oneEyed(card)) {
       const foe = st.chips[cell]; st.chips[cell] = -1;
       st.last = { cell, team: foe, by: p.team, pi, kind: 'remove', card, n: st.moves };
-      st.msg = `${p.name} removed a ${this.teamName(foe)} chip`;
+      st.msg = `${p.name} removed a ${this.teamName(foe)} chip`; this.log(`${p.name} played ${SequenceGame.cardName(card)} and removed a ${this.teamName(foe)} chip`);
       this.io.fx('capture', pi);
     } else {
       st.chips[cell] = p.team;
@@ -257,6 +258,7 @@ class SequenceGame {
       const made = SEQ.newSequences(st.chips, st.seqs, p.team, cell);
       made.forEach(cells => st.seqs.push({ team: p.team, cells }));
       st.msg = made.length ? `${p.name} made a sequence${made.length > 1 ? ' — two at once' : ''}!` : `${p.name} played ${SequenceGame.cardName(card)}`;
+      this.log(`${p.name} played ${SequenceGame.cardName(card)}${made.length ? ` and made ${made.length > 1 ? 'two sequences' : 'a sequence'}!` : ''}`);
       this.io.fx(made.length ? 'sequence' : 'chip', pi);
       if (this.teamSeqs(p.team) >= st.need) { this.draw(pi); return this.finish(p.team, pi); }
     }
@@ -266,7 +268,7 @@ class SequenceGame {
   }
   pass(pi) {
     const st = this.st;
-    st.passes++; st.msg = `${this.P(pi).name} has no playable card — turn passes`;
+    st.passes++; st.msg = `${this.P(pi).name} has no playable card — turn passes`; this.log(st.msg);
     if (st.passes >= st.players.length * 2) return this.finish(-1, pi);
     this.advance();
   }
@@ -275,9 +277,10 @@ class SequenceGame {
     const st = this.st;
     st.over = true; st.phase = 'over'; st.winner = team;
     st.msg = team < 0 ? 'No more moves — it’s a draw' : st.teams === st.players.length ? `${this.P(pi).name} wins!` : `${this.teamName(team)} team wins!`;
+    this.log(st.msg);
     this.io.fx(team < 0 ? 'draw' : 'winner', team < 0 ? -1 : pi); this.up();
   }
-  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') p.kind = 'cpu'; }
+  forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') { p.kind = 'cpu'; this.log(`${p.name} left — a computer plays on`); } }
 
   /* ---------------- computer players (also used when a person's time runs out) ---------------- */
   auto(pi) {

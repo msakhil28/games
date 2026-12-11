@@ -524,3 +524,29 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; backgr
 /* If the measured app height is ever shorter than the real screen (a bad reading at PWA launch), never
    shrink the page below the real viewport. */
 body { height: max(var(--app-h, 0px), 100dvh); }
+
+/* ---------------- game log: header button + dropdown ---------------- */
+.bar .log-btn { position: relative; }
+.bar .log-btn .log-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--t-surface); transform: scale(0); transition: transform .3s var(--spring); }
+.bar .log-btn.unread .log-dot { transform: scale(1); }
+.bar .log-btn[aria-expanded="true"] { background: var(--t-ink); color: var(--t-bg); }
+.log-panel {
+  position: fixed; z-index: 60; right: var(--log-right, 8px); top: 64px;
+  width: min(380px, calc(100vw - 16px)); max-height: min(70dvh, 560px); display: flex; flex-direction: column;
+  background: var(--t-surface); color: var(--t-ink); border: 1px solid var(--t-line); border-radius: 24px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .2), 0 24px 48px -16px rgb(0 0 0 / .6);
+  animation: log-drop .22s var(--spring);
+}
+.log-panel[hidden] { display: none; }
+@keyframes log-drop { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .log-panel { animation: none; } }
+@media (max-width: 479px) { .log-panel { left: 8px; right: 8px; width: auto; } }
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 8px 18px; border-bottom: 1px solid var(--t-line); }
+.log-head h2 { margin: 0; font: 900 1.05rem/1.2 var(--t-font); letter-spacing: -.02em; }
+.log-head .log-x { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; }
+.log-head .log-x svg { width: 18px; height: 18px; }
+.log-list { list-style: none; margin: 0; padding: 6px 8px 10px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.log-list li { padding: 9px 10px; border-radius: 12px; font: 650 .9rem/1.4 var(--t-font); color: var(--t-ink2); }
+.log-list li + li { border-top: 1px solid color-mix(in oklab, var(--t-line), transparent 40%); border-radius: 0; }
+.log-list li.new { color: var(--t-ink); background: var(--t-well); font-weight: 800; border-radius: 12px; }
+.log-none { margin: 0; padding: 18px; color: var(--t-ink2); font: 650 .9rem/1.45 var(--t-font); }

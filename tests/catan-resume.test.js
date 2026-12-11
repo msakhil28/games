@@ -12,7 +12,7 @@ function load(randoms) {
     document: { addEventListener: noop, body: {}, querySelector: noop, getElementById: noop },
     MutationObserver: class { observe() {} }, MouseEvent: class {},
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'catan.js'), 'utf8') + ';this.CatanGame = CatanGame; this.CAT = CAT;', ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gamelog.js'), 'utf8') + ';' + fs.readFileSync(path.join(__dirname, '..', 'catan.js'), 'utf8') + ';this.CatanGame = CatanGame; this.CAT = CAT;', ctx);
   ctx.script = a => { seq = [...a]; };
   return ctx;
 }

@@ -186,7 +186,7 @@ class CatanGame {
   static restore(st, io) { const g = Object.create(CatanGame.prototype); g.io = io; g.gen = 0; g.st = st; st.rolling = false; st.offer = null; return g; }
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(CatanGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
-  log(t) { this.st.msg = t; this.st.log.unshift(t); this.st.log.length = Math.min(this.st.log.length, 10); }
+  log(t) { this.st.msg = t; GameLog.add(this.st, t); }
   stop() { this.gen++; }
   P(pi) { return this.st.players[pi]; }
   name(pi) { return this.P(pi).name; }

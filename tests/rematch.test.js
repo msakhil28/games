@@ -10,7 +10,7 @@ function world() {
     UI: { esc: s => String(s), card: () => '' }, Store: { fmt: n => '$' + n }, Net: {},
     Voice: { VoiceRoster: class { drop() {} view() { return []; } handle() { return { out: [], changed: false }; } } },
   });
-  vm.runInContext(['scoreboard.js', 'sequence.js', 'mp-host.js', 'mp-games.js'].map(read).join('\n') + ';this.RoomHost = RoomHost; this.Scoreboard = Scoreboard;', ctx);
+  vm.runInContext(['gamelog.js', 'scoreboard.js', 'sequence.js', 'mp-host.js', 'mp-games.js'].map(read).join('\n') + ';this.RoomHost = RoomHost; this.Scoreboard = Scoreboard;', ctx);
   return { ctx, store, RoomHost: ctx.RoomHost };
 }
 const tick = (ms = 5) => new Promise(r => setTimeout(r, ms));
