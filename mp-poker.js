@@ -89,7 +89,7 @@ class PokerEngine {
 
   async playHand(g) {
     const R = this.room;
-    R.members.forEach(m => { if (m.bot && m.chips <= 0) { m.chips = R.settings.startChips; R.toast(`${m.name} re-bought`); } });
+    R.members.forEach(m => { if (m.bot && m.chips <= 0) { m.chips = R.settings.startChips; R.toast(`${m.name} re-bought`); this.note(`💰 ${m.name} re-bought for ${Store.fmt(m.chips)}`); } });
     const players = R.members.filter(m => m.chips > 0 && (m.bot || m.online));
     if (players.length < 2) {
       this.reset();

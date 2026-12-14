@@ -110,6 +110,7 @@ class RoomHost {
       m = { id, name, chips: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
       this.members.push(m);
       this.toast(`${name} joined`);
+      this.chipLog(`💰 ${name} bought in with ${Store.fmt(m.chips)}`);
     } else {
       if (m.conn && m.conn !== conn) m.conn.close();
       if (!m.online) this.toast(`${name} is back`);
@@ -169,7 +170,7 @@ class RoomHost {
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
         if (typeof p.megaKill === 'boolean') s.megaKill = p.megaKill;
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
-        if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; }); }
+        if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
         if (p.bots >= 0) { s.bots = Math.min(MAX_MEMBERS - 1, Math.round(p.bots)); this.syncBots(); }
         if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
@@ -186,7 +187,12 @@ class RoomHost {
       case 'chips': {
         const m = this.member(msg.id);
         const n = Math.round(+msg.amount || 0);
-        if (m && n) { m.chips = Math.max(0, m.chips + n); this.toast(`${m.name} ${n > 0 ? 'got' : 'lost'} ${Store.fmt(Math.abs(n))} chips from the host`); }
+        if (m && n) {
+          const before = m.chips; m.chips = Math.max(0, m.chips + n);
+          const moved = m.chips - before;
+          this.toast(`${m.name} ${n > 0 ? 'got' : 'lost'} ${Store.fmt(Math.abs(n))} chips from the host`);
+          if (moved) this.chipLog(moved > 0 ? `💰 Host added ${Store.fmt(moved)} for ${m.name} (now ${Store.fmt(m.chips)})` : `💰 Host took ${Store.fmt(-moved)} from ${m.name} (now ${Store.fmt(m.chips)})`);
+        }
         break;
       }
       case 'kick': {
@@ -329,6 +335,8 @@ class RoomHost {
     for (const m of this.members) if (m.conn) m.conn.send(e);
     this.onLocalEvent(e);
   }
+  // Money going into (or out of) a stack in Poker / Blackjack is written into that game's log too, so the table can see every buy-in.
+  chipLog(text) { const e = this.engine; if (e && typeof e.note === 'function') e.note(text); }
   toast(text, ms) { this.event(ms ? { t: 'toast', text, ms } : { t: 'toast', text }); }
   sendTo(id, msg) {
     if (id === this.me.id) this.onLocalEvent(msg);
