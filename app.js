@@ -32,6 +32,27 @@ const $ = s => document.querySelector(s);
     requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); dispatchEvent(new Event('resize')); setH(); });
   };
   [150, 500, 1000, 2000, 3500].forEach(t => setTimeout(kick, t));
+  // TEMPORARY diagnostics (standalone only): shows what iOS reports so the launch gap can be diagnosed. Tap to hide.
+  if (standalone()) {
+    const snap = () => {
+      const vv = window.visualViewport, de = document.documentElement;
+      const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;bottom:0;width:0;visibility:hidden'; document.body?.appendChild(probe);
+      const fixedH = probe.offsetHeight; probe.remove();
+      return `inner ${innerWidth}x${innerHeight} | vv ${Math.round(vv?.width||0)}x${Math.round(vv?.height||0)} | client ${de.clientWidth}x${de.clientHeight} | fixed ${fixedH} | screen ${window.screen.width}x${window.screen.height} | appH ${getComputedStyle(de).getPropertyValue('--app-h')} | body ${document.body?.offsetHeight} | kicks ${kicks}`;
+    };
+    const log = [];
+    const el = document.createElement('pre');
+    el.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99999;margin:0;padding:6px 8px;max-width:calc(100% - 12px);background:rgba(0,0,0,.85);color:#7CFC8A;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:8px;user-select:text;-webkit-user-select:text';
+    el.addEventListener('click', () => el.remove());
+    const render = () => { el.textContent = 'DEBUG (tap to hide)\n' + log.join('\n'); };
+    const add = tag => { log.push(tag + ' ' + snap()); if (log.length > 12) log.splice(1, 1); render(); };
+    document.addEventListener('DOMContentLoaded', () => document.body.appendChild(el), { once: true });
+    if (document.readyState !== 'loading') document.body.appendChild(el);
+    add('t0');
+    [300, 1000, 2500, 5000].forEach(t => setTimeout(() => add('t' + t), t));
+    addEventListener('resize', () => add('resize'));
+    addEventListener('orientationchange', () => setTimeout(() => add('rotate'), 400));
+  }
   // Keep re-measuring for the first few seconds and on the first touch, since no event fires for the stale launch height.
   const early = setInterval(setH, 250); setTimeout(() => clearInterval(early), 5000);
   addEventListener('touchstart', setH, { passive: true });
