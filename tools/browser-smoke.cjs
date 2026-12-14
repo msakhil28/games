@@ -24,7 +24,7 @@ const routes=['poker','blackjack','ludo','megaludo','business','catan','tambola'
  try{
  await page.goto(url);await page.locator('.arcade-dock').waitFor();
  const dock=await page.locator('.arcade-dock').evaluate(el=>Array.from(el.children).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
- assert.equal(dock.length,4);
+ assert.equal(dock.length,3);
  const vertical=width>=760 && width>height;
  assert.ok(dock.every(r=>r.w>=40 && r.h>=40 && (vertical?Math.abs(r.x-dock[0].x)<3:Math.abs(r.y-dock[0].y)<3)),'dock wraps or clips');
  await page.locator('#open-settings').click();await page.locator('#settings[open]').waitFor();
