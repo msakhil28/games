@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s);
     // In standalone mode the page fills the whole screen, so the matching screen dimension is the truth.
     if (standalone()) {
       const portrait = window.innerHeight >= window.innerWidth;
-      const s = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      const s = portrait ? Math.max(window.screen.width, window.screen.height) : Math.min(window.screen.width, window.screen.height);
       if (s > h && s - h < 120) h = s; // only trust it when the gap looks like the stale-strip bug
     }
     return h;
