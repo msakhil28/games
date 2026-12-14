@@ -77,6 +77,29 @@ class LudoRoomEngine extends BoardRoomEngine {
   }
 }
 
+class MegaLudoRoomEngine extends BoardRoomEngine {
+  constructor(room) {
+    super(room, 'megaludo');
+    const ms = room.members.slice(0, MEGA.MAX), L = MEGA.layout(ms.length), s = room.settings;
+    const seats = Array.from({ length: L.arms }, (_, i) => { const m = ms[L.seats.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
+    this.game = new MegaLudoGame({ seats, killRule: s.megaKill === true, tokens: s.megaTokens || 4 }, this.io());
+  }
+  auto(p) { return p.phase === 'pick' ? this.game.aiPick(p.pi, p.moves).ti : 'roll'; }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank), w = order[0];
+    if (!w || w.rank !== 1) return null;
+    return { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}`,
+      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: p.kills ? `${p.kills} capture${p.kills > 1 ? 's' : ''}` : '' })) };
+  }
+  act(id, a) {
+    const p = this.pending, pi = this.seatOf(id);
+    if (!p || p.pi !== pi) return;
+    if (p.phase === 'roll' && a.type === 'roll') this.resolve('roll');
+    else if (p.phase === 'pick' && a.type === 'pick' && p.moves.some(m => m.ti === +a.ti)) this.resolve(+a.ti);
+  }
+}
+
 class BusinessRoomEngine extends BoardRoomEngine {
   constructor(room) {
     super(room, 'business');

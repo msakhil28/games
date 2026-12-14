@@ -64,7 +64,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ap
 applyTheme(getTheme());
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
-const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
+const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence'};
 function arcadeDecorate() {
  for(const tile of view.querySelectorAll('.tiles a.tile')){
   const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
@@ -82,18 +82,19 @@ function route() {
   if (screen === 'blackjack') Blackjack.unmount();
   if (screen === 'mp') MP.unmount();
   if (screen === 'ludo') Ludo.unmount();
+  if (screen === 'megaludo') MegaLudo.unmount();
   if (screen === 'business') Business.unmount();
   if (screen === 'catan') Catan.unmount();
   if (screen === 'tambola') Tambola.unmount();
   if (screen === 'rummy') Rummy.unmount();
   if (screen === 'carrom') Carrom.unmount();
   if (screen === 'sequence') Sequence.unmount();
-  screen = ['poker', 'blackjack', 'mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
+  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(name) ? name : 'menu';
   view.onscroll = null;
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
+  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(screen);
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
@@ -112,6 +113,9 @@ function route() {
         <a class="tile t-ludo" href="#ludo">
           <div class="art"><span class="token t-red static"></span><span class="token t-green static"></span><span class="token t-yellow static"></span><span class="token t-blue static"></span></div>
           <div class="txt"><b>Ludo</b><small>Indian rules · online with friends or vs computer</small></div><span class="go">›</span></a>
+        <a class="tile t-megaludo" href="#megaludo">
+          <div class="art"><span class="token t-orange static"></span><span class="token t-purple static"></span><span class="token t-teal static"></span><span class="token t-pink static"></span></div>
+          <div class="txt"><b>Mega Ludo</b><small>Up to 8 players · big star board · online or vs computer</small></div><span class="go">›</span></a>
         <a class="tile t-biz" href="#business">
           <div class="art"><span class="biz-art">🏙️</span></div>
           <div class="txt"><b>Business</b><small>Indian property game · online or vs computer</small></div><span class="go">›</span></a>
@@ -167,6 +171,10 @@ function route() {
     title.textContent = 'Business';
     view.className = 'biz-view';
     Business.mount(view);
+  } else if (screen === 'megaludo') {
+    title.textContent = 'Mega Ludo';
+    view.className = 'ludo-view';
+    MegaLudo.mount(view);
   } else if (screen === 'ludo') {
     title.textContent = 'Ludo';
     view.className = 'ludo-view';
@@ -436,6 +444,12 @@ const RULES = {
     'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe star</b> square.',
     'You need the exact number to reach the home triangle.',
     'First player to bring <b>all four tokens home</b> wins.'])],
+  megaludo: ['Mega Ludo', () => li([
+    'Ludo for <b>2 to 8 players</b>. The board has one arm for every player, so with 5 to 8 players it becomes a bigger star.',
+    'Roll a <b>6</b> to bring a token out of your yard onto your start square. Move a token by the number rolled.',
+    'A <b>6</b>, a <b>capture</b> or getting a token <b>home</b> gives you another roll. Three 6s in a row lose your turn.',
+    'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe</b> square (start squares and ★).',
+    'You need the exact number to reach the centre. Keep playing until everyone but one player is home — the order they finish is the ranking.'])],
   business: ['Business', () => li([
     'Roll the dice and move. Land on an unowned city or utility to <b>buy it</b>; otherwise it can’t be bought by others.',
     'When you land on someone’s property you pay <b>rent</b>. Own every city of a colour to charge more and <b>build houses</b> (4 houses = a hotel).',
@@ -485,7 +499,7 @@ function showRules(k, first) {
   helpDlg.showModal();
 }
 // Game log: the header button opens a dropdown with the current game's history.
-const BOARD_GAMES = { ludo: Ludo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence };
+const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence };
 GameLog.init($('#log'), () => {
   if (screen === 'poker') return Poker.log();
   if (screen === 'blackjack') return Blackjack.log();

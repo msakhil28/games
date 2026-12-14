@@ -10,7 +10,7 @@ const server = http.createServer((req,res)=>{
  if(!f.startsWith(root+path.sep)){res.writeHead(403).end();return;}
  fs.readFile(f,(err,data)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}).end(data);});
 });
-const routes=['poker','blackjack','ludo','business','catan','tambola','rummy','carrom','sequence','mp'];
+const routes=['poker','blackjack','ludo','megaludo','business','catan','tambola','rummy','carrom','sequence','mp'];
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/';

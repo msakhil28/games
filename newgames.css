@@ -217,3 +217,47 @@
 .sq-c.rm .sq-chip { animation:none; }
 #view .sq-board-wrap { max-width:100%;min-width:0; }
 @media(orientation:landscape) and (min-aspect-ratio:4/3) { #view .seq { grid-template-columns:minmax(0,1fr) minmax(180px,42%); } #view .sq-board-wrap { width:min(100%,max(120px,calc(var(--app-h,100dvh) - var(--chrome,76px) - 30px)));justify-self:center; } }
+
+/* ================= Mega Ludo (2–8 players, star board) ================= */
+.t-megaludo { --acc: 270 70% 66%; }
+.mludo { --orange: #f08a24; --purple: #8e5bd6; --teal: #12a39a; --pink: #ea5a9b; }
+.c-orange, .token.t-orange { --c: var(--orange, #f08a24); } .c-purple, .token.t-purple { --c: var(--purple, #8e5bd6); }
+.c-teal, .token.t-teal { --c: var(--teal, #12a39a); } .c-pink, .token.t-pink { --c: var(--pink, #ea5a9b); }
+:root { --orange: #f08a24; --purple: #8e5bd6; --teal: #12a39a; --pink: #ea5a9b; }
+/* a different shape on each colour, so colours can be told apart without relying on hue */
+.token.t-orange::before, .c-orange .sw::after { clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%); }
+.token.t-purple::before, .c-purple .sw::after { clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%); }
+.token.t-teal::before, .c-teal .sw::after { clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
+.token.t-pink::before, .c-pink .sw::after { clip-path: inset(30% 8% 30% 8% round 40%); }
+.ludo-hero .token.static { width: 30px; }
+
+.mludo-board { --tk: 4.6; }
+.mludo-grid { position: absolute; inset: 6px; border-radius: 8px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #5a3d27, #3a2416 80%); }
+.mludo-svg { display: block; width: 100%; height: 100%; }
+.mludo .token { width: calc(var(--tk) * 1%); }
+.mludo .token.small { width: calc(var(--tk) * .72%); }
+.mludo .token.done { width: calc(var(--tk) * .66%); }
+.mp-plate { fill: #fbf8ef; stroke: #fbf8ef; stroke-width: .06; stroke-linejoin: round; }
+.mp-wedge { fill: var(--c); stroke: rgba(0, 0, 0, .3); stroke-width: .05; }
+.mp-yard { fill: var(--c); stroke: rgba(0, 0, 0, .3); stroke-width: .05; }
+.mp-yard-in { fill: #fffdf7; }
+.mp-spot { fill: var(--c); opacity: .3; }
+.mp-sq { fill: #fffdf7; stroke: rgba(0, 0, 0, .28); stroke-width: .04; }
+.mp-cell.col .mp-sq, .mp-sq.col { fill: var(--c); }
+.mp-arrow { fill: rgba(255, 255, 255, .92); }
+.mp-star { fill: #9a8a6a; font: 700 .85px var(--sans, system-ui); }
+/* many players: let the badges wrap into a tidy grid */
+.mludo .ludo-players { flex-wrap: wrap; }
+.mludo .ludo-players:empty { display: none; }
+.mludo .ludo-players .lp { flex: 1 1 calc(25% - 8px); padding: 4px 6px; }
+.mludo .ludo-players .lp b { font-size: 12px; }
+@media (min-width: 900px) and (orientation: landscape) { .mludo .ludo-players .lp { flex: 1 1 100%; } }
+.mludo-setup .stepper { display: inline-flex; align-items: center; gap: 10px; }
+.mludo-setup .stepper button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--hair, rgba(255, 255, 255, .25)); background: rgba(255, 255, 255, .08); color: inherit; font: 700 18px var(--sans, system-ui); cursor: pointer; }
+.mludo-setup .stepper button:disabled { opacity: .35; cursor: default; }
+.mludo-setup .stepper b { min-width: 1.4em; text-align: center; }
+/* 7–8 players: four badges a row, so the name sits above the count instead of being squeezed */
+.mludo[data-players="7"] .ludo-players .lp, .mludo[data-players="8"] .ludo-players .lp { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 0; align-items: center; }
+.mludo[data-players="7"] .lp .sw, .mludo[data-players="8"] .lp .sw { grid-row: 1 / span 2; }
+.mludo[data-players="7"] .lp small, .mludo[data-players="8"] .lp small { margin-left: 0; font-size: 10.5px; }
+@media (min-width: 900px) and (orientation: landscape) { .mludo[data-players] .ludo-players .lp { display: flex; } .mludo[data-players] .lp small { margin-left: auto; } }

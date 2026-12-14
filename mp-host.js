@@ -14,6 +14,7 @@ const GAME_LIMITS = {
   poker: { name: 'Poker', min: 2, max: 8 },
   blackjack: { name: 'Blackjack', min: 1, max: 8 },
   ludo: { name: 'Ludo', min: 2, max: 4 },
+  megaludo: { name: 'Mega Ludo', min: 2, max: 8 },
   business: { name: 'Business', min: 2, max: 6 },
   catan: { name: 'Settlers', min: 2, max: 6 },
   tambola: { name: 'Tambola', min: 2, max: 8 },
@@ -40,7 +41,7 @@ class RoomHost {
     this.me = me;
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
-    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2 };
+    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2 };
     this.members = [{ id: me.id, name: me.name, chips: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
@@ -157,7 +158,7 @@ class RoomHost {
       case 'settings': {
         if (this.phase !== 'lobby') return;
         const s = this.settings, p = msg.patch || {};
-        if (['poker', 'blackjack', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(p.game)) s.game = p.game;
+        if (['poker', 'blackjack', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(p.game)) s.game = p.game;
         if ([1, 2, 3].includes(p.tamTickets)) s.tamTickets = p.tamTickets;
         if (p.tamSpeed >= 2 && p.tamSpeed <= 12) s.tamSpeed = p.tamSpeed;
         if ([1, 2, 3, 5].includes(p.rumDeals)) s.rumDeals = p.rumDeals;
@@ -166,9 +167,11 @@ class RoomHost {
         if (p.bizCash > 0) s.bizCash = Math.min(100000, Math.round(p.bizCash));
         if (p.bizRounds >= 0) s.bizRounds = Math.min(100, Math.round(p.bizRounds));
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
+        if (typeof p.megaKill === 'boolean') s.megaKill = p.megaKill;
+        if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
         if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; }); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
-        if (p.bots >= 0) { s.bots = Math.min(6, Math.round(p.bots)); this.syncBots(); }
+        if (p.bots >= 0) { s.bots = Math.min(MAX_MEMBERS - 1, Math.round(p.bots)); this.syncBots(); }
         if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
         if (p.timer >= 0) s.timer = Math.round(p.timer);
         if (typeof p.blindsUp === 'boolean') s.blindsUp = p.blindsUp;
@@ -235,7 +238,7 @@ class RoomHost {
   startGame() {
     if (this.phase !== 'lobby') return;
     const n = this.members.length, g = this.settings.game;
-    const NAMES = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
+    const NAMES = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
     const fit = gameFit(g, n);
     if (!fit.ok) {   // stays on screen a bit longer than a normal toast so it can be read
       const fix = n < GAME_LIMITS[g].min ? 'Invite a friend or add a computer player.' : 'Remove a player or a computer player.';
@@ -243,7 +246,7 @@ class RoomHost {
     }
     this.phase = g;
     this.result = null; this.ready = new Set(); this.sessionHands = 0;
-    this.engine = g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
+    this.engine = g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
     this.engine.start();
     this.toast(`${NAMES[g]} started — good luck!`);
   }
@@ -284,7 +287,7 @@ class RoomHost {
     const r = e.result();
     if (!r) return;
     e.logged = true;
-    const NAMES = { ludo: 'Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
+    const NAMES = { ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence' };
     const game = NAMES[e.kind] || e.kind;
     this.record(game, r.winners, r.detail);
     const ranking = (r.ranking || (r.winners || []).map(w => ({ id: w.id, name: w.name, place: 1 }))).map(x => ({ ...x, bot: !!(this.member(x.id)?.bot) || /🤖/.test(x.name) }));
