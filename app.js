@@ -4,41 +4,48 @@ const $ = s => document.querySelector(s);
 // so measure it ourselves and re-measure on every resize / rotation.
 (() => {
   const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  // Height of a CSS unit, measured with a throwaway element (0 if unsupported).
+  const cssH = v => {
+    try {
+      if (!CSS.supports('height', v) || !document.body) return 0;
+      const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;height:' + v;
+      document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h;
+    } catch { return 0; }
+  };
+  const sources = () => ({ inner: innerHeight, vv: Math.round(window.visualViewport?.height || 0), outer: outerHeight, lvh: cssH('100lvh'), vh: cssH('100vh'), fill: cssH('-webkit-fill-available') });
+  // A home-screen app can launch with a stale short height (no resize event follows). Take the tallest sane reading there.
   const measure = () => {
-    let h = Math.max(window.innerHeight, window.visualViewport?.height || 0);
-    // Cold-started home-screen apps sometimes report a short innerHeight and never correct it.
-    // In standalone mode the page fills the whole screen, so the matching screen dimension is the truth.
-    if (standalone()) {
-      // Width is reliable even when height is stale: if it matches the short side we're in portrait.
-      const long = Math.max(window.screen.width, window.screen.height), short = Math.min(window.screen.width, window.screen.height);
-      const s = Math.abs(window.innerWidth - short) <= Math.abs(window.innerWidth - long) ? long : short;
-      if (s > h && s - h < s * 0.4) h = s; // a short reading in standalone is the stale-launch bug
-    }
+    let h = Math.max(innerHeight, window.visualViewport?.height || 0);
+    if (standalone()) { const x = sources(); const t = Math.max(x.outer, x.lvh, x.vh); if (t > h && t - h < t * 0.4) h = t; }
     return h;
   };
   const setH = () => document.documentElement.style.setProperty('--app-h', measure() + 'px');
   setH();
-  // If the browser's own viewport is stuck short at launch, CSS can't fix it (fixed elements and clipping follow it).
-  // Rotating fixes it because it forces a viewport recalculation, so force one ourselves: briefly rewrite the viewport meta.
-  let kicks = 0;
+  // The browser's own viewport can also be stuck short; rotating fixes it because it forces a recalculation.
+  // We can't detect the stale state, so at every standalone launch try to force one, alternating two methods.
+  let kicks = 0; const kickLog = [];
   const kick = () => {
     if (!standalone() || kicks >= 6) return;
-    const full = measure();
-    if (window.innerHeight >= full - 2 && (window.visualViewport?.height || full) >= full - 2) return; // already full height
-    kicks++;
     const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
-    const orig = m.getAttribute('content');
-    m.setAttribute('content', orig + ', maximum-scale=1');
-    requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); dispatchEvent(new Event('resize')); setH(); });
+    const orig = m.getAttribute('content'), before = innerHeight, how = kicks % 2 ? 'replace' : 'tweak'; kicks++;
+    if (how === 'tweak') {
+      m.setAttribute('content', orig + ', minimum-scale=1');
+      requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); setH(); });
+    } else {
+      const n = m.cloneNode(); m.remove(); requestAnimationFrame(() => { document.head.appendChild(n); scrollTo(0, 0); setH(); });
+    }
+    setTimeout(() => { setH(); kickLog.push(how + ' ' + before + '->' + innerHeight); window.__kickNote?.(); }, 250);
   };
-  [150, 500, 1000, 2000, 3500].forEach(t => setTimeout(kick, t));
+  [100, 500, 1200, 2500, 4000, 6000].forEach(t => setTimeout(kick, t));
+  addEventListener('touchstart', () => { if (kicks < 6) kick(); setH(); }, { passive: true });
   // TEMPORARY diagnostics (standalone only): shows what iOS reports so the launch gap can be diagnosed. Tap to hide.
   if (standalone()) {
     const snap = () => {
       const vv = window.visualViewport, de = document.documentElement;
       const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;bottom:0;width:0;visibility:hidden'; document.body?.appendChild(probe);
       const fixedH = probe.offsetHeight; probe.remove();
-      return `inner ${innerWidth}x${innerHeight} | vv ${Math.round(vv?.width||0)}x${Math.round(vv?.height||0)} | client ${de.clientWidth}x${de.clientHeight} | fixed ${fixedH} | screen ${window.screen.width}x${window.screen.height} | appH ${getComputedStyle(de).getPropertyValue('--app-h')} | body ${document.body?.offsetHeight} | kicks ${kicks}`;
+      const x = sources();
+      return `inner ${innerWidth}x${innerHeight} | vv ${Math.round(vv?.width||0)}x${x.vv} | outer ${outerWidth}x${x.outer} | lvh ${x.lvh} | vh ${x.vh} | fill ${x.fill} | client ${de.clientHeight} | fixed ${fixedH} | appH ${getComputedStyle(de).getPropertyValue('--app-h')} | body ${document.body?.offsetHeight} | kicks ${kicks}`;
     };
     const log = [];
     const el = document.createElement('pre');
@@ -49,6 +56,7 @@ const $ = s => document.querySelector(s);
     document.addEventListener('DOMContentLoaded', () => document.body.appendChild(el), { once: true });
     if (document.readyState !== 'loading') document.body.appendChild(el);
     add('t0');
+    window.__kickNote = () => add('kick:' + kickLog[kickLog.length - 1]);
     [300, 1000, 2500, 5000].forEach(t => setTimeout(() => add('t' + t), t));
     addEventListener('resize', () => add('resize'));
     addEventListener('orientationchange', () => setTimeout(() => add('rotate'), 400));
