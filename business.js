@@ -189,10 +189,11 @@ class BizGame {
       st.card = null;
       if (p.kind === 'cpu') { st.phase = 'cpu'; st.msg = `${p.name} is rolling…`; this.up(); await this.sleep(750); }
       else { st.msg = `${p.name}: roll the dice`; await this.decide(pi, 'roll'); }
+      if (p.out || st.over) { this.next(); continue; }   // they left (or went bankrupt) while the roll prompt was open: no turn, no salary
       const d = await this.roll();
       const doubles = d[0] === d[1];
       GameLog.add(st, `${p.name} rolled ${d[0]} + ${d[1]}${doubles ? ' (doubles)' : ''}`);
-      if (doubles && ++p.dbl === 3) { this.log(`${p.name} rolled doubles three times — off to jail!`); await this.toJail(pi); this.next(); continue; }
+      if (doubles && ++p.dbl === 3) { this.log(`${p.name} rolled doubles three times — off to jail!`); await this.toJail(pi); if (this.checkOver()) return; this.next(); continue; }
       await this.move(pi, d[0] + d[1]);
       await this.land(pi, d[0] + d[1], 0);
       if (this.checkOver()) return;
@@ -296,7 +297,7 @@ class BizGame {
         if (c.a) { delta = c.a; amtTxt = c.a > 0 ? `You receive ${rs(c.a)}` : `You pay ${rs(-c.a)}`; }
         else if (c.each) { const n = st.players.filter((q, qi) => qi !== pi && !q.out).length; delta = c.each * n; amtTxt = `You collect ${rs(c.each)} from each player${n > 1 ? ` (${rs(delta)} in all)` : ''}`; }
         else if (c.repairs) { const cost = BIZ.R.ownedBy(st, pi).reduce((t, j) => t + (st.own[j].h === 4 ? c.repairs[1] : (st.own[j].h || 0) * c.repairs[0]), 0); delta = -cost; amtTxt = cost ? `You pay ${rs(cost)}` : 'No houses or hotels — you pay nothing'; }
-        const them = amtTxt.replace(/^You (\w+)/, (_, v) => p.name + ' ' + ({ receive: 'receives', pay: 'pays', collect: 'collects' }[v] || v));
+        const them = p.name === 'You' ? amtTxt : amtTxt.replace(/^You (\w+)/, (_, v) => p.name + ' ' + ({ receive: 'receives', pay: 'pays', collect: 'collects' }[v] || v));
         this.log(`${p.name} drew ${s.type === 'chance' ? 'Chance' : 'Community Chest'}: ${c.t}${them ? ' — ' + them : ''}`);
         st.card = { kind: s.type, text: c.t, who: p.name, pi, amt: amtTxt, them, dir: delta > 0 ? 'pos' : delta < 0 ? 'neg' : '' };
         this.io.fx('card'); this.up(); await this.sleep(p.kind === 'cpu' ? 1500 : 2000);
@@ -348,7 +349,7 @@ class BizGame {
     if (!this.canTrade(pi)) return 'You can only trade on your own turn';
     const err = BIZ.R.tradeError(st, t); if (err) return err;
     const me = st.players[pi], other = st.players[t.to];
-    this.log(`${me.name} offers ${other.name.replace(' 🤖', '')}: ${this.describe(t.give)} for ${this.describe(t.want)}`);
+    this.log(`${me.name} ${me.name === 'You' ? 'offer' : 'offers'} ${other.name.replace(' 🤖', '')}: ${this.describe(t.give)} for ${this.describe(t.want)}`);
     if (other.kind === 'cpu') {
       if (this.cpuAccepts(t)) this.doTrade(t);
       else this.log(`${other.name} declined the trade`);

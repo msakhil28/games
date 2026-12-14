@@ -212,9 +212,10 @@ const Poker = (() => {
   }
 
   /* ---------- betting ---------- */
+  const v = (p, verb) => p.human ? verb : verb.replace(/^(\w+)/, w => w === 'raise' ? 'raises' : w === 'bet' ? 'bets' : w + 's');   // "You call" / "Ace calls"
   function apply(p, a) {
     const toCall = Math.max(0, currentBet - p.bet);
-    if (a.type === 'fold') { p.folded = true; p.note = 'Fold'; msg = `${p.name} folds.`; Sfx.fold(); }
+    if (a.type === 'fold') { p.folded = true; p.note = 'Fold'; msg = `${p.name} ${v(p, 'fold')}.`; Sfx.fold(); }
     else if (a.type === 'raise' && p.stack > toCall) {
       const maxTo = p.bet + p.stack;
       const to = Math.max(Math.min(a.to, maxTo), Math.min(currentBet + minRaise, maxTo));
@@ -224,12 +225,12 @@ const Poker = (() => {
       else if (size > 0) { /* short all-in: does not reopen the betting */ }
       const verb = currentBet === 0 ? 'bets' : 'raises to';
       if (p.bet > currentBet) currentBet = p.bet;
-      msg = `${p.name} ${verb} ${Store.fmt(p.bet)}${p.allIn ? ' (all-in)' : ''}.`;
+      msg = `${p.name} ${v(p, verb === 'bets' ? 'bet' : 'raise to')} ${Store.fmt(p.bet)}${p.allIn ? ' (all-in)' : ''}.`;
       p.note = p.allIn ? 'All-in' : `${currentBet === p.bet && verb === 'bets' ? 'Bet' : 'Raise'} ${Store.fmt(p.bet)}`;
       Sfx.chips();
     } else { // call / check
       const amt = putIn(p, toCall);
-      msg = amt === 0 ? `${p.name} checks.` : `${p.name} calls ${Store.fmt(amt)}${p.allIn ? ' (all-in)' : ''}.`;
+      msg = amt === 0 ? `${p.name} ${v(p, 'check')}.` : `${p.name} ${v(p, 'call')} ${Store.fmt(amt)}${p.allIn ? ' (all-in)' : ''}.`;
       p.note = amt === 0 ? 'Check' : p.allIn ? 'All-in' : `Call ${Store.fmt(amt)}`;
       if (amt) Sfx.chip();
     }
@@ -301,10 +302,10 @@ const Poker = (() => {
       sb.note = 'SB'; bb.note = 'BB';
       currentBet = Math.max(sb.bet, bb.bet);
       if (rebought.length) log(`${rebought.join(' & ')} re-bought`);
-      log(`Hand #${handId} — ${sb.name} posts ${Store.fmt(sb.bet)}, ${bb.name} posts ${Store.fmt(bb.bet)} · your cards ${GameLog.cards(players[0].hole)}`);
+      log(`Hand #${handId} — ${sb.name} ${v(sb, 'post')} ${Store.fmt(sb.bet)}, ${bb.name} ${v(bb, 'post')} ${Store.fmt(bb.bet)} · your cards ${GameLog.cards(players[0].hole)}`);
       render();
       await wait(500);
-      if (canAct().length > 1) await betRound(heads ? dealer : dealer + 3);
+      if (canAct().length > 1 || canAct().some(p => p.bet < currentBet)) await betRound(heads ? dealer : dealer + 3);
       for (const n of [3, 1, 1]) {
         if (live().length <= 1) break;
         endRound();
@@ -375,6 +376,12 @@ const Poker = (() => {
     el.onclick = onClick;
     render();
   }
+  function abandonHand() {
+    if (phase === 'play') { players.forEach(p => { p.stack += p.total; p.total = 0; }); phase = 'idle'; }   // refund an abandoned hand
+    gen++; busy = false;
+    if (pending) { const p = pending; pending = null; p({ type: 'fold' }); }
+  }
+  if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (el && phase === 'play') abandonHand(); });   // a reload or closing the app mid-hand must not eat the pot
   function unmount() {
     if (phase === 'play') players.forEach(p => { p.stack += p.total; p.total = 0; }); // refund an abandoned hand
     gen++; busy = false;

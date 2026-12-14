@@ -104,7 +104,7 @@ class MegaLudoGame {
     let t = tk.t, h = tk.h;
     for (let k = 1; k <= d; k++) {
       if (h >= 0) { h++; if (h > 5) return null; }
-      else if (t === M - 2 && this.canEnterHome(p)) h = 0;
+      else if (t % M === M - 2 && this.canEnterHome(p)) h = 0;
       else t++;
       out.push({ t, h });
     }
@@ -287,7 +287,7 @@ const MegaView = (() => {
   }
   function mount(container, st, footer = '') {
     const G = MEGA.board(st.arms), T = st.tokens || 4;
-    container.dataset.arms = st.arms; container.dataset.tokens = T;
+    container.dataset.arms = st.arms; container.dataset.tokens = T; container._footer = footer;
     container.innerHTML = `<div class="ludo mludo">
       <div class="ludo-players" id="lp-top"></div>
       <div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)}"><div class="mludo-grid">${svg(G, T)}</div><div class="ludo-tokens">${
@@ -317,6 +317,8 @@ const MegaView = (() => {
   // opts: { me: seat this phone controls (-1 = watching), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.mludo-board')) return;
+    const dk = container.querySelector('.ludo-dock');
+    if (!st.over && dk && dk.dataset.over === '1') mount(container, st, container._footer || '');   // a new game on the same board (rematch): rebuild the dock
     const G = MEGA.board(st.arms), pct = v => (v + G.R) / (2 * G.R) * 100, unit = 0.22 / (2 * G.R) * 100;
     const groups = new Map();
     st.players.forEach((p, pi) => p.tokens.forEach((tk, ti) => {
@@ -391,7 +393,7 @@ const MegaView = (() => {
   }
   function resultsHTML(st, buttons = '') {
     const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank);
-    return `<div class="ludo-results"><h3>🏆 ${esc(order[0].name)} wins!</h3>${order.map(p => `<div class="lp c-${col(p.color).id}"><span class="sw"></span><b>${esc(p.name)}</b><small>${MEGA.medal(p.rank)}</small></div>`).join('')}${buttons}</div>`;
+    return `<div class="ludo-results"><h3>🏆 ${order[0].name === 'You' ? 'You win!' : esc(order[0].name) + ' wins!'}</h3>${order.map(p => `<div class="lp c-${col(p.color).id}"><span class="sw"></span><b>${esc(p.name)}</b><small>${MEGA.medal(p.rank)}</small></div>`).join('')}${buttons}</div>`;
   }
   return { mount, ensure, update, resultsHTML };
 })();
@@ -433,7 +435,7 @@ const MegaLudo = (() => {
   function renderSetup() {
     const L = MEGA.layout(setup.players);
     el.innerHTML = `<div class="ludo-setup mludo-setup">
-      <div class="ludo-hero">${MEGA.COLORS.slice(0, Math.min(6, L.arms)).map(c => `<span class="token t-${c.id} static"></span>`).join('')}</div>
+      <div class="ludo-hero">${MEGA.COLORS.slice(0, L.arms).map(c => `<span class="token t-${c.id} static"></span>`).join('')}</div>
       <h2 class="wordmark small">Mega Ludo</h2>
       <p class="tagline">Ludo for up to 8 players</p>
       <a class="tile t-friends online-cta" href="#mp"><div class="art"><span class="biz-art">📱</span></div>
@@ -444,7 +446,7 @@ const MegaLudo = (() => {
         <label>Tokens each <span class="seg mini">${[2, 3, 4].map(n => `<button data-tok="${n}" class="${setup.tokens === n ? 'on' : ''}">${n}</button>`).join('')}</span></label>
         <label class="check"><input type="checkbox" id="kill-rule" ${setup.killRule ? 'checked' : ''}> Must capture a token before entering home</label>
       </div>
-      <p class="hint small">You and ${setup.players - 1} computer player${setup.players > 2 ? 's' : ''} on a ${L.arms}-armed board. A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${setup.players > 4 ? ' Big tables are long — fewer tokens each makes a quicker game.' : ''}</p>
+      <p class="hint small">You and ${setup.players - 1} computer player${setup.players > 2 ? 's' : ''} on ${L.arms === 8 ? 'an' : 'a'} ${L.arms}-armed board. A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${setup.players > 4 ? ' Big tables are long — fewer tokens each makes a quicker game.' : ''}</p>
       ${resumable() ? '<button class="b b-ghost wide" data-l="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-l="start">Start game</button>
     </div>`;

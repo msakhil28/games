@@ -34,7 +34,13 @@ const Store = (() => {
     MAX,
     setBotCount(n) { s.botCount = Math.min(6, Math.max(1, Math.round(n))); store.changed(); },
     activeBots() { return s.bots.slice(0, s.botCount); },
-    reset() { Object.assign(s, fresh()); store.changed(); },
+    reset() {   // in place: the poker table holds references to these objects
+      const f = fresh();
+      s.bank = f.bank; s.botBuyIn = f.botBuyIn; s.botCount = f.botCount;
+      f.bots.forEach((b, i) => { if (s.bots[i]) { s.bots[i].name = b.name; s.bots[i].stack = b.stack; } else s.bots[i] = b; });
+      s.bots.length = f.bots.length;
+      store.changed();
+    },
   };
   return store;
 })();

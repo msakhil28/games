@@ -191,8 +191,8 @@ const Blackjack = (() => {
     settle();
   }
 
-  function settle() {
-    phase = 'over'; hideHole = false;
+  // pay every hand against the dealer's final total; returns the net result
+  function payHands() {
     const d = total(dealer).t, dBJ = dealer.length === 2 && d === 21;
     let net = 0;
     hands.forEach(h => {
@@ -208,6 +208,12 @@ const Blackjack = (() => {
       net += h.net;
       if (ret) Store.addMoney(ret);
     });
+    return net;
+  }
+  function settle() {
+    phase = 'over'; hideHole = false;
+    const d = total(dealer).t;
+    const net = payHands();
     const sideNote = lastSideMsg ? lastSideMsg + ' ' : '';
     msg = sideNote + (net > 0 ? `You won ${Store.fmt(net)}!` : net < 0 ? `You lost ${Store.fmt(-net)}.` : 'Push — bet returned.');
     if (net > 0) UI.burst(hands.some(h => h.result === 'Blackjack!') ? 'Blackjack!' : `+${Store.fmt(net)}`, hands.some(h => h.result === 'Blackjack!') ? 'big' : 'win');
@@ -251,9 +257,20 @@ const Blackjack = (() => {
     el.onclick = onClick;
     render();
   }
+  // Leaving (or reloading) mid-hand: the hand plays itself out — every hand stands, the dealer draws — and is paid as usual, so a
+  // losing hand can't be undone by walking away. Before the cards are out there is nothing to play, so the bet simply goes back.
+  function walkAway() {
+    if (!(phase === 'play' || phase === 'dealing' || phase === 'dealer')) return;
+    if (hands.length && hands.every(h => h.cards.length >= 2) && dealer.length >= 2) {
+      while (hands.some(h => total(h.cards).t <= 21) && total(dealer).t < 17) dealer.push(draw());
+      payHands();
+    } else hands.forEach(h => Store.addMoney(h.bet));
+    if (sideStake) Store.addMoney(sideSum(sideStake));
+    sideStake = null; phase = 'bet'; gen++;
+  }
+  if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (el) walkAway(); });
   function unmount() {
-    // leaving mid-hand: refund the stake so no money silently vanishes
-    if (phase === 'play' || phase === 'dealing' || phase === 'dealer') { hands.forEach(h => Store.addMoney(h.bet)); if (sideStake) Store.addMoney(sideSum(sideStake)); }
+    walkAway();
     sideStake = null;
     gen++; phase = 'bet';
     if (el) el.onclick = null;

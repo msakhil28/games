@@ -159,7 +159,7 @@ class CarromGame {
     const sunk = [];
     for (const b of bodies) { if (b.id === 99) continue; const c = byId.get(b.id); c.x = Math.round(b.x * 10) / 10; c.y = Math.round(b.y * 10) / 10; if (b.in) { c.in = true; sunk.push(c); } }
     const foul = striker.in;
-    let ownN = 0, oppN = 0, queenIn = false;
+    let ownN = 0, queenIn = false, oppN = 0;
     for (const c of sunk) { if (c.k === own) ownN++; else if (c.k === 'q') queenIn = true; else oppN++; if (c.k === 'w' || c.k === 'b') st.taken[c.k]++; }
     const notes = [];
     let keep = !foul && (ownN > 0 || queenIn);
@@ -185,6 +185,12 @@ class CarromGame {
     if (left(own) === 0 && (st.queen.s === 'board' || st.queen.s === 'pending')) {
       const mine = st.coins.filter(c => c.in && c.k === own);
       if (mine.length) { const c = mine[mine.length - 1]; this.putBack(c); st.taken[own]--; notes.push('queen first — last coin returns'); keep = false; }
+    }
+    // the same queen-first rule holds for the other side too: if you pocket THEIR last coin while the queen is still unsettled, it goes back
+    const oppK = own === 'w' ? 'b' : 'w';
+    if (oppN && left(oppK) === 0 && (st.queen.s === 'board' || st.queen.s === 'pending')) {
+      const theirs = st.coins.filter(c => c.in && c.k === oppK);
+      if (theirs.length) { const c = theirs[theirs.length - 1]; this.putBack(c); st.taken[oppK]--; oppN--; notes.push('queen first — their last coin returns'); }
     }
     if (oppN) notes.push(`${oppN} opponent coin${oppN > 1 ? 's' : ''} pocketed`);
     if (ownN && !foul) notes.unshift(`${ownN} coin${ownN > 1 ? 's' : ''}`);

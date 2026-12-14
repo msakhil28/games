@@ -212,16 +212,19 @@ class CatanGame {
       const pi = st.setupLeft[0], second = st.setupLeft.length <= n;
       st.turn = pi; st.phase = 'setup';
       st.msg = `${this.name(pi)}: place a ${second ? 'second ' : ''}settlement`; this.up();
-      let v;
-      for (;;) { const a = await this.ask(pi, 'setup-s', { second }); v = a && a.v; if (R.settlementSpots(st, pi, true).includes(v)) break; }
-      st.vert[v] = { o: pi, city: false }; st.last = { v };
-      if (second) CAT.geo(st).V[v].hexes.forEach(h => { const t = st.tiles[h].t; if (t !== 'desert') this.gain(pi, t); });
-      this.io.fx('build', pi); st.msg = `${this.name(pi)}: place a road`; this.up();
+      let v = st.setupPending;   // a settlement placed before a reload that is still waiting for its road: don't place (or pay for) another
+      if (!(v >= 0) || !st.vert[v] || st.vert[v].o !== pi) {
+        for (;;) { const a = await this.ask(pi, 'setup-s', { second }); v = a && a.v; if (R.settlementSpots(st, pi, true).includes(v)) break; }
+        st.vert[v] = { o: pi, city: false }; st.last = { v }; st.setupPending = v;
+        if (second) CAT.geo(st).V[v].hexes.forEach(h => { const t = st.tiles[h].t; if (t !== 'desert') this.gain(pi, t); });
+        this.io.fx('build', pi);
+      }
+      st.msg = `${this.name(pi)}: place a road`; this.up();
       let e;
       for (;;) { const a = await this.ask(pi, 'setup-r', { v }); e = a && a.e; if (R.roadSpots(st, pi, v).includes(e)) break; }
       st.edge[e] = pi; st.last = { e };
       this.log(`${this.name(pi)} placed a settlement and road`); this.io.fx('build', pi);
-      st.setupLeft.shift(); this.up(); await this.sleep(200);
+      delete st.setupPending; st.setupLeft.shift(); this.up(); await this.sleep(200);
     }
     // ---- main game ----
     // `stage` says where in a turn we are, so a resumed (or refreshed) game continues the SAME turn instead of restarting it:
@@ -232,6 +235,7 @@ class CatanGame {
     st.v = 2; delete st.setupDone;
     while (!st.over) {
       const pi = st.turn, cpu = this.P(pi).kind === 'cpu';
+      if (stage !== 'special') { this.checkWin(pi); if (st.over) break; }   // points gained off-turn count as soon as it is your turn
       if (stage === 'pre') {
         // before the roll: roll, or play a knight first
         for (;;) {
@@ -343,8 +347,9 @@ class CatanGame {
   }
   async discards() {
     const st = this.st;
-    const need = st.players.map((p, i) => ({ i, n: Math.floor(CAT.R.hand(p) / 2) })).filter(x => CAT.R.hand(st.players[x.i]) > 7);
-    if (!need.length) return;
+    const still = Array.isArray(st.discarding) ? st.discarding : null;   // resumed mid-discard: players who already discarded are not asked again
+    const need = st.players.map((p, i) => ({ i, n: Math.floor(CAT.R.hand(p) / 2) })).filter(x => CAT.R.hand(st.players[x.i]) > 7 && (!still || still.includes(x.i)));
+    if (!need.length) { st.discarding = null; return; }
     st.phase = 'discard'; st.discarding = need.map(x => x.i); this.up();
     await Promise.all(need.map(async ({ i, n }) => {
       let a = await this.ask(i, 'discard', { n });

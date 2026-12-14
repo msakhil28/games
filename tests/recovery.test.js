@@ -171,3 +171,28 @@ test('two people with the same name get different names; emotes are rate limited
   host.handle('a', { t: 'emote', e: '👍' }); host.handle('a', { t: 'emote', e: '👍' }); host.handle('a', { t: 'emote', e: '👍' });
   assert.equal(events.filter(e => e.t === 'emote').length, 1);
 });
+
+test('someone who leaves and comes back keeps their stack; a leaver’s Blackjack stake is no longer reported as chips in play after the round', () => {
+  const W = world(), host = newRoom(W, 'blackjack', 2, 0);
+  const c = () => ({ send() {}, close() {}, onData() {}, onClose() {} });
+  host.hello(c(), { id: 'p9', name: 'Gina', secret: 's9' });
+  host.member('p9').chips = 1950; host.member('p9').buyIn = 1000;
+  host.removeMember('p9', 'Gina left');
+  assert.equal(host.member('p9'), undefined);
+  host.hello(c(), { id: 'p9', name: 'Gina', secret: 's9' });
+  assert.equal(host.member('p9').chips, 1950, 'same stack as when she left');
+  assert.equal(host.member('p9').buyIn, 1000, 'same buy-in history');
+  // Blackjack: once the round is paid (phase over) nothing is "staked" any more
+  host.startGame();
+  const e = host.engine, p = { id: 'g-P1', m: host.member('g-P1'), bet: 50, ready: true, hands: [{ cards: [], bet: 50, done: true }] };
+  e.players = [p]; e.phase = 'play'; assert.equal(e.view('h').players.find(x => x.id === 'g-P1').staked, 50);
+  e.phase = 'over'; assert.equal(e.view('h').players.find(x => x.id === 'g-P1').staked, 0);
+  host.stopGame();
+});
+
+test('blackjack has no computer players: switching to it drops any that were added', () => {
+  const W = world(), host = newRoom(W, 'poker', 2, 2);
+  assert.equal(host.members.filter(m => m.bot).length, 2);
+  host.hostCommand({ t: 'settings', patch: { game: 'blackjack' } });
+  assert.equal(host.members.filter(m => m.bot).length, 0);
+});

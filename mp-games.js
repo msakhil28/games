@@ -132,8 +132,9 @@ class BusinessRoomEngine extends BoardRoomEngine {
       }
       return;
     }
-    if (a.type === 'tradeReply') { clearTimeout(this.offerTimer); this.game.answer(pi, !!a.accept); return; }
-    if (a.type === 'tradeCancel') { clearTimeout(this.offerTimer); this.game.cancelOffer(pi); return; }
+    const offer = this.game.st.offer;   // only the two people in the offer can end it (anyone else tapping must not stop its 45 s expiry)
+    if (a.type === 'tradeReply') { if (offer && offer.to === pi) { clearTimeout(this.offerTimer); this.game.answer(pi, !!a.accept); } return; }
+    if (a.type === 'tradeCancel') { if (offer && offer.from === pi) { clearTimeout(this.offerTimer); this.game.cancelOffer(pi); } return; }
     const p = this.pending;
     if (!p || p.pi !== pi) return;
     const ok = { roll: ['roll'], buy: ['buy', 'skip'], end: ['end'], again: ['end'] }[p.phase] || [];

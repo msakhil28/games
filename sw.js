@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
     try {
       // 'no-cache' revalidates with the server (cheap 304 when unchanged) instead of trusting the HTTP cache.
       const res = await fetch(req, { cache: 'no-cache' });
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+      if (res.ok && !new URL(req.url).search) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }   // no query strings: the update check (?v=…) would add an entry every time
       return res;
     } catch {
       return (await caches.match(req, { ignoreSearch: true }))

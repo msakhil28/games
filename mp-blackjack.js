@@ -60,7 +60,10 @@ class BlackjackEngine {
   }
   left(id) {
     const p = this.players.find(x => x.id === id);
-    if (p) { p.gone = true; p.hands.forEach(h => { h.done = true; }); }
+    if (p) {
+      p.gone = true; p.hands.forEach(h => { h.done = true; });
+      if (this.phase === 'betting' && p.bet && !p.hands.length) { p.m.chips += p.bet; p.bet = 0; p.ready = false; }   // a bet placed before the cards are out goes back
+    }
     if (this.pending && this.pending.id === id) this.pending.res({ type: 'stand' });
     if (this.phase === 'betting') { this.players = this.players.filter(x => x.id !== id); this.checkBets(); }
   }
@@ -157,7 +160,7 @@ class BlackjackEngine {
       await this.wait(g, 900);
     } else {
       // players' turns
-      this.phase = 'play';
+      this.phase = 'play'; this.msg = 'Cards are out — each player takes a turn.';
       for (const p of this.players) {
         for (let i = 0; i < p.hands.length; i++) {
           const h = p.hands[i];
@@ -231,7 +234,7 @@ class BlackjackEngine {
       for (const h of p.hands) {
         const t = T(h.cards).t;
         let ret = 0;
-        if (BlackjackEngine.isBJ(h)) { if (dBJ) { ret = h.bet; h.result = 'Push'; } else { ret = Math.floor(h.bet * 2.5); h.result = 'Blackjack!'; } }
+        if (BlackjackEngine.isBJ(h)) { if (dBJ) { ret = h.bet; h.result = 'Push'; } else { ret = Math.round(h.bet * 2.5); h.result = 'Blackjack!'; } }
         else if (t > 21) h.result = 'Bust';
         else if (dBJ) h.result = 'Lose';
         else if (d > 21 || t > d) { ret = h.bet * 2; h.result = 'Win'; }
@@ -239,7 +242,7 @@ class BlackjackEngine {
         else h.result = 'Lose';
         h.net = ret - h.bet;
         net += h.net;
-        if (ret && !p.gone) p.m.chips += ret;
+        if (ret) p.m.chips += ret;   // a player who left mid-round is still paid (their stack is kept for when they come back)
       }
       p.net = net;
       if (net) lines.push(`${p.m.name} ${net > 0 ? '+' : '−'}${Store.fmt(Math.abs(net))}`);
@@ -274,7 +277,7 @@ class BlackjackEngine {
       players: this.room.members.filter(m => !m.bot).map(m => {
         const p = this.players.find(x => x.id === m.id);
         return {
-          id: m.id, inRound: !!p && (p.ready || this.phase !== 'betting'), ready: !!p?.ready, sitout: !!p?.sitout, bet: p?.bet || 0, staked: p ? (p.hands.reduce((t, h) => t + h.bet, 0) || p.bet || 0) : 0, net: p?.net,
+          id: m.id, inRound: !!p && (p.ready || this.phase !== 'betting'), ready: !!p?.ready, sitout: !!p?.sitout, bet: p?.bet || 0, staked: p && ['betting', 'dealing', 'play', 'dealer'].includes(this.phase) ? (p.hands.reduce((t, h) => t + h.bet, 0) || p.bet || 0) : 0, net: p?.net,
           hands: (p?.hands || []).map(h => ({ cards: h.cards, bet: h.bet, ...T(h.cards), result: h.result || '', net: h.net, done: h.done })),
         };
       }),

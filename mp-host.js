@@ -70,7 +70,8 @@ class RoomHost {
     const chips = m => m.chips + (refund[m.id] || 0);
     return { v: 2, at: Date.now(), code: this.code, settings: this.settings, wins: this.wins,
       members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, secret: m.secret, chips: chips(m), buyIn: m.buyIn, bot: !!m.bot })),
-      hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game };
+      hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game,
+      ledger: Object.fromEntries(Object.entries(this.ledger || {}).map(([id, m]) => [id, { chips: m.chips, buyIn: m.buyIn }])) };
   }
   restore(r) {
     if (!r || (r.v !== 1 && r.v !== 2)) return;
@@ -81,6 +82,7 @@ class RoomHost {
     for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: true }
       : { id: m.id, name: m.name, secret: m.secret || '', chips: m.chips, buyIn: m.buyIn ?? m.chips, online: false, conn: null, lastSeen: Date.now() });
     this.wantCode = r.code;
+    if (r.ledger && typeof r.ledger === 'object') this.ledger = r.ledger;
     const g = r.game;   // a game that was running: rebuild its engine now, and start it once people are back (see open / finishRecovery)
     if (g && g.data && GAME_LIMITS[g.kind] && typeof g.data === 'object') {
       try {
@@ -149,10 +151,12 @@ class RoomHost {
       if (this.members.length >= MAX_MEMBERS && !this.removeOneBot()) {
         conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${MAX_MEMBERS} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
       }
-      m = { id, name: this.uniqueName(name, id), secret, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
+      const old = this.ledger?.[id];   // back after leaving: same stack as when they left
+      m = { id, name: this.uniqueName(name, id), secret, chips: old ? old.chips : this.settings.startChips, buyIn: old ? (old.buyIn ?? old.chips) : this.settings.startChips, online: true, conn, lastSeen: Date.now() };
+      if (old) delete this.ledger[id];
       this.members.push(m);
       this.toast(`${name} joined`);
-      this.chipLog(`💰 ${name} bought in with ${Store.fmt(m.chips)}`);
+      this.chipLog(old ? `💰 ${name} is back with ${Store.fmt(m.chips)}` : `💰 ${name} bought in with ${Store.fmt(m.chips)}`);
     } else {
       if (m.conn && m.conn !== conn) m.conn.close();
       if (!m.online) this.toast(`${name} is back`);
@@ -173,6 +177,8 @@ class RoomHost {
     while (taken(n)) n = name.slice(0, 13) + ' ' + i++;
     return n;
   }
+
+  notifyAway() { for (const m of this.members) { try { m.conn?.send({ t: 'away' }); } catch {} } }
 
   heartbeat() {
     const now = Date.now();
@@ -212,6 +218,7 @@ class RoomHost {
         if (this.phase !== 'lobby') return;
         const s = this.settings, p = msg.patch || {};
         if (['poker', 'blackjack', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(p.game)) s.game = p.game;
+        if (s.game === 'blackjack' && this.members.some(x => x.bot)) { s.bots = 0; this.syncBots(); }   // Blackjack has no computer players
         if ([1, 2, 3].includes(p.tamTickets)) s.tamTickets = p.tamTickets;
         if (p.tamSpeed >= 2 && p.tamSpeed <= 12) s.tamSpeed = p.tamSpeed;
         if ([1, 2, 3, 5].includes(p.rumDeals)) s.rumDeals = p.rumDeals;
@@ -235,14 +242,14 @@ class RoomHost {
       case 'lobby': this.stopGame(); this.toast('Back to the lobby'); break;
       case 'rematch': this.rematch(); break;
       case 'resetboard': this.board = Scoreboard.blank(); Scoreboard.save(this.board, this.store); this.toast('Scoreboard reset'); break;
-      case 'pause': this.engine && (this.engine.paused = !!msg.on); this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); break;
+      case 'pause': if (this.engine) { this.engine.paused = !!msg.on; this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); } break;
       case 'chips': {
         const m = this.member(msg.id);
         const n = Math.round(+msg.amount || 0);
         if (m && n) {
           const before = m.chips; m.chips = Math.max(0, m.chips + n);
           const moved = m.chips - before; m.buyIn = (m.buyIn ?? before) + moved;
-          this.toast(`${m.name} ${n > 0 ? 'got' : 'lost'} ${Store.fmt(Math.abs(n))} chips from the host`);
+          if (moved) this.toast(`${m.name} ${moved > 0 ? 'got' : 'lost'} ${Store.fmt(Math.abs(moved))} ${moved > 0 ? 'from' : 'to'} the host`);   // the amount that really moved
           if (moved) this.chipLog(moved > 0 ? `💰 Host added ${Store.fmt(moved)} for ${m.name} (now ${Store.fmt(m.chips)})` : `💰 Host took ${Store.fmt(-moved)} from ${m.name} (now ${Store.fmt(m.chips)})`);
         }
         break;
@@ -285,6 +292,7 @@ class RoomHost {
     const m = this.member(id);
     if (!m || m.host) return;
     this.engine?.left(id);
+    if (!m.bot) { (this.ledger ||= {})[id] = m; }   // the member object itself: chips paid out after they left still land on it
     this.members.splice(this.members.indexOf(m), 1);
     this.voice.drop(id);
     if (m.conn) { const c = m.conn; m.conn = null; setTimeout(() => c.close(), 300); }
@@ -322,7 +330,7 @@ class RoomHost {
     if (!this.engine) return;
     // a Poker / Blackjack session that really got going counts as one finished game: placement by chips
     if (['poker', 'blackjack'].includes(this.phase) && this.sessionHands > 0) {
-      const humans = this.members.slice().sort((a, b) => b.chips - a.chips);
+      const humans = this.members.filter(m => !m.bot).sort((a, b) => b.chips - a.chips);
       const ranking = Scoreboard.place(humans, m => m.chips).map(m => ({ id: m.id, name: m.name, place: m.place, bot: !!m.bot }));
       if (ranking.filter(r => !r.bot).length >= 2) { Scoreboard.award(this.board, ranking); Scoreboard.save(this.board, this.store); }
     }

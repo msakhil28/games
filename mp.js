@@ -20,7 +20,7 @@ const MP = (() => {
     if (role === 'host' && host && host.code) keepWrite(HOSTKEY, host.snapshot());
   }
   const saveHostSoon = () => { if (!hostSaveT) hostSaveT = setTimeout(saveHost, 400); };   // game state changes many times a second: save at most every 0.4 s…
-  addEventListener('pagehide', saveHost);                                                 // …and always right before the page goes away
+  addEventListener('pagehide', () => { saveHost(); if (role === 'host') host?.notifyAway(); });                                                 // …and always right before the page goes away
   addEventListener('beforeunload', saveHost);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveHost(); });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -104,6 +104,7 @@ const MP = (() => {
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
       case 'toast': case 'emote': onEvent(m); break;
       case 'vc': voice?.onSignal(m); break;
+      case 'away': conn?.close(); break;   // the host's page is reloading: reconnect straight away
       case 'kicked': leave('The host removed you from room ' + code + ', so you can’t rejoin it. Ask the host if that was a mistake, or join a different room.'); break;
       case 'closed': leave('The host closed room ' + code + ', so the game has ended. Ask them to make a new room, or create one yourself.'); break;
       case 'error': leave(m.msg || 'Something went wrong joining the room. Check the code and try again.', 'join'); break;
@@ -140,7 +141,7 @@ const MP = (() => {
   }
 
   function leave(reason, kind) {
-    intentional = true; wasMyTurn = false; turnAttention(false);
+    intentional = true; wasMyTurn = false; turnAttention(false, true);
     clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick); stopSlow();
     vcReset();
     if (host) { host.close(); host = null; }
@@ -163,10 +164,12 @@ const MP = (() => {
     saveHostSoon();
     vc().setRoster(v.voice || []);
     const g = v.game;
-    if (g && g.kind !== rulesFor) { rulesFor = g.kind; window.showRulesOnce?.(g.kind); } else if (!g) rulesFor = '';   // rules dialog, once per game
+    if (g && g.kind !== rulesFor) { rulesFor = g.kind; if (el) window.showRulesOnce?.(g.kind); } else if (!g) rulesFor = '';   // rules dialog, once per game
     const myTurn = !!(g && g.you && !(g.st && g.st.over));
-    if (myTurn && !wasMyTurn) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); UI.announce('Your turn'); }
-    turnAttention(myTurn);
+    const betweenDecisions = Date.now() - lastYouAt < 2500;   // after a Hit or Split the host is briefly nobody's-turn: that is still the same turn
+    if (myTurn) lastYouAt = Date.now();
+    if (myTurn && !wasMyTurn && !betweenDecisions) { navigator.vibrate?.([120, 60, 120]); Sfx.turn(); UI.announce('Your turn'); }
+    turnAttention(myTurn && !!el);
     if (g && (g.kind === 'poker' || g.kind === 'blackjack')) {
       if (g.msg !== lastMsg) {
         if (/ calls | raises | bets | all-in|doubles/.test(g.msg)) Sfx.chips();
@@ -197,8 +200,11 @@ const MP = (() => {
   }
   let rulesFor = '';
   // While it's your turn: the tab title and app badge say so (even from another tab) and the screen edge keeps pulsing until you have moved.
-  let attn = false, baseTitle = null, glow = null;
-  function turnAttention(on) {
+  let attn = false, baseTitle = null, glow = null, attnOffT = null, lastYouAt = 0;
+  function turnAttention(on, now) {
+    if (on) { clearTimeout(attnOffT); attnOffT = null; }
+    else if (attn && !now) { if (!attnOffT) attnOffT = setTimeout(() => { attnOffT = null; turnAttention(false, true); }, 1500); return; }   // ride out the gap between decisions
+    else clearTimeout(attnOffT);
     if (on === attn) return;
     attn = on;
     if (baseTitle === null) baseTitle = document.title;
@@ -354,7 +360,7 @@ const MP = (() => {
       <p id="mp-nameerr" class="error" aria-live="polite"></p>
       <div class="join-box">
         <div class="jb-h">Join a friend’s room</div>
-        <div class="row"><input id="mp-code" maxlength="5" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Room code" aria-describedby="mp-codeerr" placeholder="ROOM CODE" value="${esc(prefill)}">
+        <div class="row"><input id="mp-code" maxlength="80" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Room code" aria-describedby="mp-codeerr" placeholder="ROOM CODE" value="${esc(prefill)}">
           <button class="btn scan" data-c="scan" aria-label="Scan the room’s QR code with your camera"><span aria-hidden="true">📷</span> Scan QR</button></div>
         <button class="btn primary big" data-c="join" id="mp-join">Join room</button>
         <p id="mp-codeerr" class="error" aria-live="polite"></p>
@@ -1041,7 +1047,7 @@ const MP = (() => {
       case 'create': return createRoom();
       case 'update': return window.CardUpdate?.run();
       case 'scan': return openScanner();
-      case 'join': return joinRoom(el.querySelector('#mp-code').value);
+      case 'join': { const raw = el.querySelector('#mp-code').value; return joinRoom(codeFromScan(raw) || raw.replace(/\s+/g, '')); }
       case 'rejoin': {
         const mem = RoomMemory.load(memStore); if (!mem) { render(); return; }
         if (!myName() && mem.name) idStore.setItem('cardroom.name', mem.name);
@@ -1128,6 +1134,7 @@ const MP = (() => {
     el = container;
     el.dataset.kind = '';
     el.onclick = onClick; el.onchange = onChange; el.oninput = onInput; el.onkeydown = onKey;
+    if (status === 'room' && view && view.game && view.game.you) turnAttention(true);   // coming back to the room on your turn
     if (!opts.code) invite = null;
     if (opts.code && !role) {   // opened from an invite link: "#join/CODE" or "#join/CODE/HostName"
       const [c, h] = String(opts.code).split('/');
@@ -1144,7 +1151,7 @@ const MP = (() => {
     render();
   }
   function unmount() {
-    turnAttention(false); wasMyTurn = false;
+    turnAttention(false, true); wasMyTurn = false;
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
     carView?.destroy(); carView = null; CatanView.reset();

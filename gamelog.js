@@ -25,6 +25,7 @@ const GameLog = (() => {
 
   function init(button, src) {
     btn = button; source = src;
+    document.addEventListener('cr-panel', e => { if (e.detail !== 'log') close(); });
     panel = document.createElement('div');
     panel.id = 'log-panel'; panel.className = 'log-panel'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Game log');
@@ -56,6 +57,7 @@ const GameLog = (() => {
   }
   function open() {
     if (btn.hidden) return;
+    document.dispatchEvent(new CustomEvent('cr-panel', { detail: 'log' }));   // the buy-ins dropdown closes itself
     place(); lastHTML = ''; render(); panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     seen = key(read()); btn.classList.remove('unread');
@@ -114,7 +116,7 @@ const BuyIns = (() => {
     panel.style.top = Math.round(r.bottom + 6) + 'px';
     panel.style.setProperty('--log-right', Math.max(8, Math.round(innerWidth - b.right - 8)) + 'px');
   }
-  function open() { if (btn.hidden) return; document.getElementById('log-panel')?.setAttribute('hidden', ''); place(); lastHTML = ''; render(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); panel.querySelector('.log-x')?.focus({ preventScroll: true }); }
+  function open() { if (btn.hidden) return; document.dispatchEvent(new CustomEvent('cr-panel', { detail: 'buyins' })); place(); lastHTML = ''; render(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); panel.querySelector('.log-x')?.focus({ preventScroll: true }); }
   function close(refocus) { if (!panel || panel.hidden) return; panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus({ preventScroll: true }); }
   function tick() {
     if (!btn) return;
@@ -124,6 +126,7 @@ const BuyIns = (() => {
   }
   function init(button, src) {
     btn = button; source = src;
+    document.addEventListener('cr-panel', e => { if (e.detail !== 'buyins') close(); });
     panel = document.createElement('div');
     panel.id = 'buyins-panel'; panel.className = 'log-panel buyins-panel'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Buy-ins and standings');

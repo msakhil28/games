@@ -14,30 +14,37 @@ const $ = s => document.querySelector(s);
   };
   const sources = () => ({ inner: innerHeight, vv: Math.round(window.visualViewport?.height || 0), outer: outerHeight, lvh: cssH('100lvh'), vh: cssH('100vh'), fill: cssH('-webkit-fill-available') });
   // A home-screen app can launch with a stale short height (no resize event follows). Take the tallest sane reading there.
+  // The stale-height bug is an iOS/iPadOS home-screen one. Elsewhere (a desktop PWA window with a title bar, Android) outerHeight is
+  // taller than the page, so trusting it would leave the page taller than the window: only iOS gets the extra sources.
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const measure = () => {
     let h = Math.max(innerHeight, window.visualViewport?.height || 0);
-    if (standalone()) { const x = sources(); const t = Math.max(x.outer, x.lvh, x.vh); if (t > h && t - h < t * 0.4) h = t; }
+    if (standalone() && ios) { const x = sources(); const t = Math.max(x.outer, x.lvh, x.vh); if (t > h && t - h < t * 0.4) h = t; }
     return h;
   };
-  const setH = () => document.documentElement.style.setProperty('--app-h', measure() + 'px');
+  const setH = () => { const h = measure(); if (h > 0) document.documentElement.style.setProperty('--app-h', h + 'px'); };   // never 0: a bad early read must not collapse the boards
   setH();
   // The browser's own viewport can also be stuck short; rotating fixes it because it forces a recalculation.
   // We can't detect the stale state, so at every standalone launch try to force one, alternating two methods.
-  let kicks = 0;
+  let kicks = 0, kicking = false;
+  const VP = document.querySelector('meta[name="viewport"]')?.getAttribute('content') || '';   // the real value, captured once: a kick can never leave a changed copy behind
+  const restoreMeta = () => {
+    let cur = document.querySelector('meta[name="viewport"]');
+    if (!cur) { cur = document.createElement('meta'); cur.name = 'viewport'; document.head.appendChild(cur); }
+    cur.setAttribute('content', VP);
+  };
   const kick = () => {
-    if (!standalone() || kicks >= 6) return;
+    if (!standalone() || !ios || kicks >= 6 || kicking || !VP) return;
     const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
-    const orig = m.getAttribute('content'), how = kicks % 2 ? 'replace' : 'tweak'; kicks++;
-    if (how === 'tweak') {
-      m.setAttribute('content', orig + ', minimum-scale=1');
-      requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); setH(); });
-    } else {
-      const n = m.cloneNode(); m.remove(); requestAnimationFrame(() => { document.head.appendChild(n); scrollTo(0, 0); setH(); });
-    }
-    setTimeout(setH, 250);
+    kicking = true;
+    const how = kicks % 2 ? 'replace' : 'tweak'; kicks++;
+    const done = () => { restoreMeta(); kicking = false; scrollTo(0, 0); setH(); };
+    if (how === 'tweak') { m.setAttribute('content', VP + ', minimum-scale=1'); requestAnimationFrame(done); }
+    else { m.remove(); requestAnimationFrame(done); }
+    setTimeout(() => { if (kicking) done(); else setH(); }, 600);   // even if the frame callback never runs (page hidden) the tag is put back
   };
   [100, 500, 1200, 2500, 4000, 6000].forEach(t => setTimeout(kick, t));
-  addEventListener('touchstart', () => { if (kicks < 6) kick(); setH(); }, { passive: true });
+  addEventListener('touchstart', () => { if (kicks < 6 && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) kick(); setH(); }, { passive: true });   // not while typing: scrolling to the top would hide the field
   // Keep re-measuring for the first few seconds and on the first touch, since no event fires for the stale launch height.
   const early = setInterval(setH, 250); setTimeout(() => clearInterval(early), 5000);
   addEventListener('touchstart', setH, { passive: true });
@@ -364,7 +371,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(checkUpdate, 15 * 60 * 1000);
 
 /* ---------- misc ---------- */
-const showBank = () => { $('#bank').textContent = (+Store.s.bank || 0).toLocaleString('en-US'); };
+const showBank = () => { const n = +Store.s.bank || 0; $('#bank').textContent = n >= 1e6 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : n.toLocaleString('en-US'); };   // millions and up are abbreviated so the header never overflows
 Store.onBank(showBank);
 showBank();
 $('#gear').onclick = openSettings;
@@ -465,7 +472,7 @@ const RULES = {
   tambola: ['Tambola', () => li([
     'Each player has a ticket of 15 numbers (from 1–90). Numbers are called one at a time.',
     'Tap a number on your ticket when it is called.',
-    'Claim a prize as soon as you complete it: <b>Early Five</b> (the first five numbers you have marked), <b>Top/Middle/Bottom line</b>, <b>Corners</b>, <b>Full House</b> (all 15).',
+    'Claim a prize as soon as you complete it: <b>Early Five</b> (the first five numbers called that are on your ticket), <b>Top/Middle/Bottom line</b>, <b>Full House</b> (all 15).',
     'A wrong claim (a “bogus” claim) is rejected and you are out of that prize, so check before you tap. Each prize is won once — the first correct claim wins.'])],
   rummy: ['Rummy', () => li([
     'Each player gets 13 cards. On your turn <b>draw</b> one card (stock or discard pile), then <b>discard</b> one.',

@@ -267,3 +267,19 @@
 html body:has(#view[data-kind="lobby"]) { padding-bottom: 0; }
 body #view[data-kind="lobby"] { padding-bottom: 0; }
 body #view[data-kind="lobby"] .lb-bar { margin-bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+/* phone landscape (e.g. 844×390): badges two to a row in the side column, so the dice stays on screen with 6–8 players */
+@media (min-width: 640px) and (max-width: 899px) and (orientation: landscape) {
+  .mludo .ludo-players { flex-direction: row; flex-wrap: wrap; }
+  .mludo .ludo-players .lp { flex: 1 1 calc(50% - 8px); padding: 3px 6px; }
+}
+.ludo-hero .token.static { width: 26px; }
+
+/* very narrow phones (320px): everything in the header must stay reachable, even with the bank pill showing */
+@media (max-width: 380px) {
+  body > .bar { gap: 4px; padding-inline: 8px; }
+  body > .bar .icon-btn { width: 36px; height: 36px; min-width: 0; }
+  body > .bar .bank { padding-inline: 6px; font-size: 13px; }
+  body > .bar .bank .chip { display: none; }
+  body > .bar h1 { min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body > .bar .help-btn .help-t { display: none; }
+}

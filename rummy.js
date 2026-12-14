@@ -36,6 +36,8 @@ const RUM = (() => {
   // 'pure' (sequence without any joker) | 'seq' | 'set' | null
   function meldType(cs, w) {
     const n = cs.length; if (n < 3) return null;
+    // a card of the wild-joker rank sitting at its own face value in a same-suit run is a natural card, so the run is still pure
+    if (n <= 14 && cs.every(c => c.r !== 0 && c.s === cs[0].s) && seqOK(cs, n)) return 'pure';
     const nat = cs.filter(c => !joker(c, w)), jk = n - nat.length;
     if (!nat.length) return 'seq';
     if (n <= 14 && nat.every(c => c.s === nat[0].s) && seqOK(nat, n)) return jk ? 'seq' : 'pure';

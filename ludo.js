@@ -229,6 +229,7 @@ const LudoView = (() => {
     return `<div class="ludo-grid">${cells}</div>`;
   }
   function mount(container, footer = '') {
+    container._footer = footer;
     container.innerHTML = `<div class="ludo">
       <div class="ludo-players" id="lp-top"></div>
       <div class="ludo-board">${boardHTML()}<div class="ludo-tokens">${
@@ -253,6 +254,8 @@ const LudoView = (() => {
   // opts: { me: colour this phone controls (-1 = watching), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.ludo-board')) return;
+    const dk = container.querySelector('.ludo-dock');
+    if (!st.over && dk && dk.dataset.over === '1') mount(container, container._footer || '');   // a new game on the same board (rematch): rebuild the dock
     const groups = new Map();
     st.players.forEach((p, pi) => p.tokens.forEach((tk, ti) => {
       const [r, c] = place(st, pi, ti), k = r + ',' + c;
@@ -327,7 +330,7 @@ const LudoView = (() => {
   }
   function resultsHTML(st, buttons = '') {
     const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank);
-    return `<div class="ludo-results"><h3>🏆 ${esc(order[0].name)} wins!</h3>${order.map(p => `<div class="lp c-${COLORS[p.color].id}"><span class="sw"></span><b>${esc(p.name)}</b><small>${['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank]}</small></div>`).join('')}${buttons}</div>`;
+    return `<div class="ludo-results"><h3>🏆 ${order[0].name === 'You' ? 'You win!' : esc(order[0].name) + ' wins!'}</h3>${order.map(p => `<div class="lp c-${COLORS[p.color].id}"><span class="sw"></span><b>${esc(p.name)}</b><small>${['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank]}</small></div>`).join('')}${buttons}</div>`;
   }
   return { mount, update, resultsHTML };
 })();
