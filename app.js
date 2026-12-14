@@ -23,44 +23,21 @@ const $ = s => document.querySelector(s);
   setH();
   // The browser's own viewport can also be stuck short; rotating fixes it because it forces a recalculation.
   // We can't detect the stale state, so at every standalone launch try to force one, alternating two methods.
-  let kicks = 0; const kickLog = [];
+  let kicks = 0;
   const kick = () => {
     if (!standalone() || kicks >= 6) return;
     const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
-    const orig = m.getAttribute('content'), before = innerHeight, how = kicks % 2 ? 'replace' : 'tweak'; kicks++;
+    const orig = m.getAttribute('content'), how = kicks % 2 ? 'replace' : 'tweak'; kicks++;
     if (how === 'tweak') {
       m.setAttribute('content', orig + ', minimum-scale=1');
       requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); setH(); });
     } else {
       const n = m.cloneNode(); m.remove(); requestAnimationFrame(() => { document.head.appendChild(n); scrollTo(0, 0); setH(); });
     }
-    setTimeout(() => { setH(); kickLog.push(how + ' ' + before + '->' + innerHeight); window.__kickNote?.(); }, 250);
+    setTimeout(setH, 250);
   };
   [100, 500, 1200, 2500, 4000, 6000].forEach(t => setTimeout(kick, t));
   addEventListener('touchstart', () => { if (kicks < 6) kick(); setH(); }, { passive: true });
-  // TEMPORARY diagnostics (standalone only): shows what iOS reports so the launch gap can be diagnosed. Tap to hide.
-  if (standalone()) {
-    const snap = () => {
-      const vv = window.visualViewport, de = document.documentElement;
-      const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;bottom:0;width:0;visibility:hidden'; document.body?.appendChild(probe);
-      const fixedH = probe.offsetHeight; probe.remove();
-      const x = sources();
-      return `inner ${innerWidth}x${innerHeight} | vv ${Math.round(vv?.width||0)}x${x.vv} | outer ${outerWidth}x${x.outer} | lvh ${x.lvh} | vh ${x.vh} | fill ${x.fill} | client ${de.clientHeight} | fixed ${fixedH} | appH ${getComputedStyle(de).getPropertyValue('--app-h')} | body ${document.body?.offsetHeight} | kicks ${kicks}`;
-    };
-    const log = [];
-    const el = document.createElement('pre');
-    el.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99999;margin:0;padding:6px 8px;max-width:calc(100% - 12px);background:rgba(0,0,0,.85);color:#7CFC8A;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:8px;user-select:text;-webkit-user-select:text';
-    el.addEventListener('click', () => el.remove());
-    const render = () => { el.textContent = 'DEBUG (tap to hide)\n' + log.join('\n'); };
-    const add = tag => { log.push(tag + ' ' + snap()); if (log.length > 12) log.splice(1, 1); render(); };
-    document.addEventListener('DOMContentLoaded', () => document.body.appendChild(el), { once: true });
-    if (document.readyState !== 'loading') document.body.appendChild(el);
-    add('t0');
-    window.__kickNote = () => add('kick:' + kickLog[kickLog.length - 1]);
-    [300, 1000, 2500, 5000].forEach(t => setTimeout(() => add('t' + t), t));
-    addEventListener('resize', () => add('resize'));
-    addEventListener('orientationchange', () => setTimeout(() => add('rotate'), 400));
-  }
   // Keep re-measuring for the first few seconds and on the first touch, since no event fires for the stale launch height.
   const early = setInterval(setH, 250); setTimeout(() => clearInterval(early), 5000);
   addEventListener('touchstart', setH, { passive: true });
