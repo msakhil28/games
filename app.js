@@ -3,8 +3,23 @@ const $ = s => document.querySelector(s);
 // Real screen height. Installed iOS apps keep a stale 100% height after rotating (the black strip),
 // so measure it ourselves and re-measure on every resize / rotation.
 (() => {
-  const setH = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const measure = () => {
+    let h = Math.max(window.innerHeight, window.visualViewport?.height || 0);
+    // Cold-started home-screen apps sometimes report a short innerHeight and never correct it.
+    // In standalone mode the page fills the whole screen, so the matching screen dimension is the truth.
+    if (standalone()) {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const s = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      if (s > h && s - h < 120) h = s; // only trust it when the gap looks like the stale-strip bug
+    }
+    return h;
+  };
+  const setH = () => document.documentElement.style.setProperty('--app-h', measure() + 'px');
   setH();
+  // Keep re-measuring for the first few seconds and on the first touch, since no event fires for the stale launch height.
+  const early = setInterval(setH, 250); setTimeout(() => clearInterval(early), 5000);
+  addEventListener('touchstart', setH, { passive: true });
   // A home-screen app can report a short height for a moment at cold start, with no resize event after it.
   // Re-measure a few times after launch, and whenever the page comes back or gains focus.
   [100, 300, 700, 1500, 3000].forEach(t => setTimeout(setH, t));
