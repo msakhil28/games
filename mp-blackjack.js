@@ -264,7 +264,7 @@ class BlackjackEngine {
       players: this.room.members.filter(m => !m.bot).map(m => {
         const p = this.players.find(x => x.id === m.id);
         return {
-          id: m.id, inRound: !!p && (p.ready || this.phase !== 'betting'), ready: !!p?.ready, sitout: !!p?.sitout, bet: p?.bet || 0, net: p?.net,
+          id: m.id, inRound: !!p && (p.ready || this.phase !== 'betting'), ready: !!p?.ready, sitout: !!p?.sitout, bet: p?.bet || 0, staked: p ? (p.hands.reduce((t, h) => t + h.bet, 0) || p.bet || 0) : 0, net: p?.net,
           hands: (p?.hands || []).map(h => ({ cards: h.cards, bet: h.bet, ...T(h.cards), result: h.result || '', net: h.net, done: h.done })),
         };
       }),

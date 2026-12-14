@@ -1139,5 +1139,11 @@ const MP = (() => {
   async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
   return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,
     gameLog: () => (status === 'room' && view && view.phase !== 'lobby' && view.game) ? (view.game.log || (view.game.st && view.game.st.log) || []) : null,
+    buyins: () => {   // who has put in what, for Poker / Blackjack rooms
+      if (status !== 'room' || !view || !['poker', 'blackjack'].includes(view.game ? view.game.kind : view.settings && view.settings.game)) return null;
+      const g = view.game, live = g && (g.seats || g.players) || [];   // chips already pushed into the pot / onto a bet still belong to the player
+      const staked = id => (live.find(x => x.id === id) || {}).staked || 0;
+      return { rows: view.members.map(m => ({ id: m.id, name: m.name, bought: m.buyIn ?? m.chips, chips: m.chips + staked(m.id), me: m.id === myId, bot: !!m.bot })) };
+    },
     gameKind: () => (view && (view.game ? view.game.kind : view.settings && view.settings.game)) || null };
 })();

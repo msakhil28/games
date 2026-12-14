@@ -498,6 +498,7 @@ function showRules(k, first) {
 }
 // Game log: the header button opens a dropdown with the current game's history.
 const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence };
+BuyIns.init($('#buyins'), () => screen === 'mp' ? MP.buyins() : null);
 GameLog.init($('#log'), () => {
   if (screen === 'poker') return Poker.log();
   if (screen === 'blackjack') return Blackjack.log();

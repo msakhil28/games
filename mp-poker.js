@@ -89,7 +89,7 @@ class PokerEngine {
 
   async playHand(g) {
     const R = this.room;
-    R.members.forEach(m => { if (m.bot && m.chips <= 0) { m.chips = R.settings.startChips; R.toast(`${m.name} re-bought`); this.note(`💰 ${m.name} re-bought for ${Store.fmt(m.chips)}`); } });
+    R.members.forEach(m => { if (m.bot && m.chips <= 0) { m.chips = R.settings.startChips; m.buyIn = (m.buyIn ?? 0) + m.chips; R.toast(`${m.name} re-bought`); this.note(`💰 ${m.name} re-bought for ${Store.fmt(m.chips)}`); } });
     const players = R.members.filter(m => m.chips > 0 && (m.bot || m.online));
     if (players.length < 2) {
       this.reset();
@@ -316,7 +316,7 @@ class PokerEngine {
       seats: this.room.members.map(m => {
         const s = this.seats.find(x => x.id === m.id);
         return {
-          id: m.id, inHand: !!s, folded: !!s?.folded, allIn: !!s?.allIn, bet: s?.bet || 0, note: s?.note || '',
+          id: m.id, inHand: !!s, folded: !!s?.folded, allIn: !!s?.allIn, bet: s?.bet || 0, staked: s?.total || 0, note: s?.note || '',
           dealer: m.id === this.dealerId && !!s, turn: this.turn?.id === m.id,
           cards: s ? (s.id === id || s.reveal ? s.hole : s.hole.map(() => null)) : [],
           handName: s?.reveal ? s.handName : '', won: this.won?.[m.id] || 0,

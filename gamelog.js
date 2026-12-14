@@ -81,3 +81,60 @@ const GameLog = (() => {
   }
   return { add, card, cards, init, refresh: tick, CAP };
 })();
+
+// Buy-ins: a header button + dropdown beside the game log. For a Poker / Blackjack room it lists what everyone has put in this
+// session, what they hold now, and who is up or down. The source function gives { rows: [{ id, name, bought, chips, me, bot }] } or null.
+const BuyIns = (() => {
+  let btn = null, panel = null, source = () => null, lastHTML = '';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
+  const read = () => { try { const d = source(); return d && Array.isArray(d.rows) ? d : null; } catch { return null; } };
+  const isOpen = () => panel && !panel.hidden;
+  function html(d) {
+    const rows = d.rows.map(r => ({ ...r, net: r.chips - r.bought })).sort((a, b) => b.chips - a.chips || a.name.localeCompare(b.name));
+    const tot = rows.reduce((t, r) => ({ bought: t.bought + r.bought, chips: t.chips + r.chips }), { bought: 0, chips: 0 });
+    const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
+    return `<div class="log-head"><h2>Buy-ins &amp; standings</h2><button type="button" class="icon-btn log-x" data-bi-close aria-label="Close buy-ins">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+      <div class="bi-wrap"><table class="bi-table"><thead><tr><th scope="col">Player</th><th scope="col">Bought in</th><th scope="col">Chips now</th><th scope="col">Up / down</th></tr></thead><tbody>
+      ${rows.map(r => `<tr${r.me ? ' class="me"' : ''}><th scope="row">${esc(r.name)}${r.me ? ' <em>(you)</em>' : ''}</th><td>${money(r.bought)}</td><td>${money(r.chips)}</td><td class="${cls(r.net)}">${signed(r.net)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><th scope="row">Table</th><td>${money(tot.bought)}</td><td>${money(tot.chips)}</td><td class="${cls(tot.chips - tot.bought)}">${signed(tot.chips - tot.bought)}</td></tr></tfoot></table>
+      <p class="bi-note">Buy-ins count the starting chips, host top-ups and computer re-buys in this room. “Chips now” includes chips in the pot or on a bet. “Up / down” is that minus what each player has put in.</p></div>`;
+  }
+  function render() {
+    const d = read(); if (!d) return;
+    const h = html(d); if (h === lastHTML) return;
+    const sc = panel.querySelector('.bi-wrap'), top = sc ? sc.scrollTop : 0;
+    panel.innerHTML = h; lastHTML = h;
+    const nw = panel.querySelector('.bi-wrap'); if (nw && top) nw.scrollTop = top;
+  }
+  function place() {
+    const bar = btn.closest('header') || btn, r = bar.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    panel.style.top = Math.round(r.bottom + 6) + 'px';
+    panel.style.setProperty('--log-right', Math.max(8, Math.round(innerWidth - b.right - 8)) + 'px');
+  }
+  function open() { if (btn.hidden) return; document.getElementById('log-panel')?.setAttribute('hidden', ''); place(); lastHTML = ''; render(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); panel.querySelector('.log-x')?.focus({ preventScroll: true }); }
+  function close(refocus) { if (!panel || panel.hidden) return; panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus({ preventScroll: true }); }
+  function tick() {
+    if (!btn) return;
+    const d = read();
+    if (btn.hidden !== !d) { btn.hidden = !d; if (!d) close(); }
+    if (d && isOpen()) render();
+  }
+  function init(button, src) {
+    btn = button; source = src;
+    panel = document.createElement('div');
+    panel.id = 'buyins-panel'; panel.className = 'log-panel buyins-panel'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Buy-ins and standings');
+    document.body.appendChild(panel);
+    btn.addEventListener('click', e => { e.stopPropagation(); isOpen() ? close() : open(); });
+    panel.addEventListener('click', e => { if (e.target.closest('[data-bi-close]')) close(true); });
+    document.addEventListener('pointerdown', e => { if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) close(); }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) close(true); });
+    addEventListener('resize', () => { if (isOpen()) place(); });
+    addEventListener('hashchange', () => { close(); setTimeout(tick, 0); });
+    setInterval(tick, 400);
+  }
+  return { init, refresh: tick };
+})();

@@ -42,7 +42,7 @@ class RoomHost {
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
     this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2 };
-    this.members = [{ id: me.id, name: me.name, chips: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
+    this.members = [{ id: me.id, name: me.name, chips: 1000, buyIn: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
     this.wins = { tally: {}, log: [] };   // who has won what in this room (kept until the room closes)
@@ -61,16 +61,17 @@ class RoomHost {
   // The host reloaded (an app update, say): bring the room back as a lobby with the same people, chips, settings and wins.
   snapshot() {
     return { v: 1, code: this.code, settings: this.settings, wins: this.wins,
-      members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, chips: m.chips, bot: !!m.bot })),
-      hostChips: this.members[0].chips };
+      members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn, bot: !!m.bot })),
+      hostChips: this.members[0].chips, hostBuyIn: this.members[0].buyIn };
   }
   restore(r) {
     if (!r || r.v !== 1) return;
     Object.assign(this.settings, r.settings || {});
     this.wins = r.wins && r.wins.tally && Array.isArray(r.wins.log) ? r.wins : this.wins;
     this.members[0].chips = r.hostChips ?? this.members[0].chips;
-    for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, online: true }
-      : { id: m.id, name: m.name, chips: m.chips, online: false, conn: null, lastSeen: Date.now() });
+    this.members[0].buyIn = r.hostBuyIn ?? this.members[0].chips;
+    for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: true }
+      : { id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: false, conn: null, lastSeen: Date.now() });
     this.wantCode = r.code;
   }
 
@@ -107,7 +108,7 @@ class RoomHost {
       if (this.members.length >= MAX_MEMBERS && !this.removeOneBot()) {
         conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${MAX_MEMBERS} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
       }
-      m = { id, name, chips: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
+      m = { id, name, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
       this.members.push(m);
       this.toast(`${name} joined`);
       this.chipLog(`💰 ${name} bought in with ${Store.fmt(m.chips)}`);
@@ -170,7 +171,7 @@ class RoomHost {
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
         if (typeof p.megaKill === 'boolean') s.megaKill = p.megaKill;
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
-        if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }
+        if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; m.buyIn = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
         if (p.bots >= 0) { s.bots = Math.min(MAX_MEMBERS - 1, Math.round(p.bots)); this.syncBots(); }
         if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
@@ -189,7 +190,7 @@ class RoomHost {
         const n = Math.round(+msg.amount || 0);
         if (m && n) {
           const before = m.chips; m.chips = Math.max(0, m.chips + n);
-          const moved = m.chips - before;
+          const moved = m.chips - before; m.buyIn = (m.buyIn ?? before) + moved;
           this.toast(`${m.name} ${n > 0 ? 'got' : 'lost'} ${Store.fmt(Math.abs(n))} chips from the host`);
           if (moved) this.chipLog(moved > 0 ? `💰 Host added ${Store.fmt(moved)} for ${m.name} (now ${Store.fmt(m.chips)})` : `💰 Host took ${Store.fmt(-moved)} from ${m.name} (now ${Store.fmt(m.chips)})`);
         }
@@ -216,7 +217,7 @@ class RoomHost {
     for (const name of BOT_NAMES) {
       if (bots.length >= this.settings.bots || this.members.length >= MAX_MEMBERS) break;
       if (bots.some(b => b.name === name)) continue;
-      const b = { id: 'bot-' + name, name, bot: true, chips: this.settings.startChips, online: true };
+      const b = { id: 'bot-' + name, name, bot: true, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true };
       this.members.push(b); bots.push(b);
     }
     this.settings.bots = bots.length;
@@ -311,7 +312,7 @@ class RoomHost {
   viewFor(id) {
     return {
       code: this.code, hostId: this.me.id, you: id, phase: this.phase, settings: this.settings,
-      members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
+      members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
       game: this.engine ? this.engine.view(id) : null,
       over: this.result ? { ...this.result, ready: [...this.ready].filter(x => this.member(x)) } : null,
       watching: this.engine && this.engine.seatOf ? this.members.filter(m => this.engine.seatOf(m.id) < 0).map(m => m.id) : [],
