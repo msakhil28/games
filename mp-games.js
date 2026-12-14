@@ -35,6 +35,9 @@ class BoardRoomEngine {
     p.res(v);
   }
   start() { this.game.run(); }
+  // Reload recovery: the whole game state is plain data (the same data single-player saves), so it is the snapshot.
+  snapshot() { return { st: this.game.st, turnKey: this.turnKey }; }
+  restoreSnapshot(s) { this.game = this.game.constructor.restore(s.st, this.game.io); this.turnKey = s.turnKey || 0; }
   stop() { this.game.stop(); if (this.pending) { clearTimeout(this.pending.timer); this.pending = null; } }
   presence(id) { if (this.pending && this.game.st.players[this.pending.pi]?.id === id) { this.arm(); this.room.update(); } }
   left(id) {
@@ -162,6 +165,8 @@ class CatanRoomEngine {
   }
   resolve(pi, v) { const p = this.pend[pi]; if (!p) return; clearTimeout(p.timer); delete this.pend[pi]; p.res(v); this.room.update(); }
   start() { this.game.run(); }
+  snapshot() { return { st: this.game.st, turnKey: this.turnKey }; }
+  restoreSnapshot(s) { this.game = CatanGame.restore(s.st, this.game.io); this.turnKey = s.turnKey || 0; }
   result() {
     const st = this.game.st; if (!st.over || st.winner < 0) return null;
     const w = st.players[st.winner];
@@ -209,6 +214,8 @@ class TambolaRoomEngine {
   set paused(v) { this.game.st.paused = !!v; this.game.up(); }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
   start() { this.game.run(); }
+  snapshot() { return { st: this.game.st }; }
+  restoreSnapshot(s) { this.game = TambolaGame.restore(s.st, this.game.io); }
   stop() { this.game.stop(); }
   presence() {}
   left(id) { const pi = this.seatOf(id); if (pi >= 0) this.game.forfeit(pi); }

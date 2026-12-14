@@ -12,6 +12,16 @@ class BlackjackEngine {
   note(t) { GameLog.add(this, t); }
   get minBet() { return this.room.settings.minBet; }
   start() { this.loop(); }
+  // Reload recovery: a round in progress is cancelled and every bet goes back to its stack (the room adds `refund` to each stack).
+  snapshot() {
+    const refund = {};
+    if (['betting', 'dealing', 'play', 'dealer'].includes(this.phase)) this.players.forEach(p => { refund[p.id] = (refund[p.id] || 0) + (p.hands.reduce((t, h) => t + h.bet, 0) || p.bet || 0); });
+    return { roundNo: Math.max(0, this.roundNo - (refund && Object.keys(refund).length ? 1 : 0)), shoe: this.shoe, log: this.log, refund };
+  }
+  restoreSnapshot(s) {
+    this.roundNo = Math.max(0, +s.roundNo || 0); this.shoe = Array.isArray(s.shoe) ? s.shoe : []; this.log = Array.isArray(s.log) ? s.log : [];
+    this.note('🔄 The host reloaded the app. The round that was in progress was cancelled and all bets were returned.');
+  }
   stop() {
     // refund bets of a round that hasn't been settled yet
     if (['betting', 'dealing', 'play', 'dealer'].includes(this.phase)) this.players.forEach(p => { p.m.chips += p.hands.reduce((t, h) => t + h.bet, 0) || p.bet; });

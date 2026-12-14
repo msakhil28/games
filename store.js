@@ -8,8 +8,13 @@ const Store = (() => {
     botCount: 3,                                  // computer players at the single-player poker table (1–6)
     bots: BOT_NAMES.map(name => ({ name, stack: 1000 })),
   });
+  const MAX = 1e9;   // the most money anyone can hold: stops a typo like 1e308 from turning the bank into Infinity (which saves as null)
+  const clean = (v, d) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(+v) ? Math.min(MAX, Math.max(0, Math.round(+v))) : d;
   let s;
   try { s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { s = fresh(); }
+  if (!s || typeof s !== 'object') s = fresh();
+  s.bank = clean(s.bank, 1000); s.botBuyIn = clean(s.botBuyIn, 1000);   // a damaged save (null, text, huge) falls back instead of blanking the app
+  if (Array.isArray(s.bots)) s.bots = s.bots.filter(b => b && typeof b === 'object').map(b => ({ name: b.name, stack: clean(b.stack, 1000) }));
   if (!Array.isArray(s.bots)) s.bots = [];
   // older saves had 3 bots: keep their chips and add the new seats
   BOT_NAMES.forEach((name, i) => { if (!s.bots[i] || typeof s.bots[i].stack !== 'number') s.bots[i] = { name, stack: s.botBuyIn || 1000 }; s.bots[i].name = name; });
@@ -24,8 +29,9 @@ const Store = (() => {
     touch() { store.save(); bankListeners.forEach(f => f()); },   // money moved, no full re-render needed
     onBank(f) { bankListeners.push(f); },
     onChange(f) { listeners.push(f); },
-    addMoney(n) { s.bank = Math.max(0, Math.round(s.bank + n)); store.changed(); },
-    setBotStack(i, n) { s.bots[i].stack = Math.max(0, Math.round(n)); store.changed(); },
+    addMoney(n) { s.bank = clean(s.bank + (Number.isFinite(+n) ? +n : 0), 0); store.changed(); },
+    setBotStack(i, n) { s.bots[i].stack = clean(n, 0); store.changed(); },
+    MAX,
     setBotCount(n) { s.botCount = Math.min(6, Math.max(1, Math.round(n))); store.changed(); },
     activeBots() { return s.bots.slice(0, s.botCount); },
     reset() { Object.assign(s, fresh()); store.changed(); },

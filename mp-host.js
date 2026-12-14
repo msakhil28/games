@@ -6,6 +6,7 @@ const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', 
 const EMOTE_LABELS = { '👍': 'Thumbs up', '😂': 'Laughing', '😱': 'Shocked', '🔥': 'On fire', '💸': 'Money', '🤔': 'Thinking', '🙈': 'Oops', '🎉': 'Celebrate', '👉': 'Poke', '⏰': 'Hurry up', '👀': 'Watching', '😴': 'Waiting' };   // accessible names for the emote buttons
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;
+const RECOVERY_MS = 30000;   // how long a restored game waits for its players to come back
 
 // How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
 // picker, the Start button and the host's start check all read it. Edit a game's limits here and nowhere else.
@@ -59,20 +60,53 @@ class RoomHost {
   }
 
   // The host reloaded (an app update, say): bring the room back as a lobby with the same people, chips, settings and wins.
+  // Everything needed to bring the room back after the host's page reloads — including the game in progress.
+  // Poker / Blackjack: the hand in progress is cancelled and what was staked goes back to each stack (see their snapshot()).
   snapshot() {
-    return { v: 1, code: this.code, settings: this.settings, wins: this.wins,
-      members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn, bot: !!m.bot })),
-      hostChips: this.members[0].chips, hostBuyIn: this.members[0].buyIn };
+    let game = null, refund = {};
+    if (this.engine && this.phase !== 'lobby' && typeof this.engine.snapshot === 'function' && !this.engine.game?.st?.over && !this.result) {
+      try { const data = this.engine.snapshot(); refund = data.refund || {}; game = { kind: this.phase, data }; } catch (e) { console.error(e); }
+    }
+    const chips = m => m.chips + (refund[m.id] || 0);
+    return { v: 2, at: Date.now(), code: this.code, settings: this.settings, wins: this.wins,
+      members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, secret: m.secret, chips: chips(m), buyIn: m.buyIn, bot: !!m.bot })),
+      hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game };
   }
   restore(r) {
-    if (!r || r.v !== 1) return;
+    if (!r || (r.v !== 1 && r.v !== 2)) return;
     Object.assign(this.settings, r.settings || {});
     this.wins = r.wins && r.wins.tally && Array.isArray(r.wins.log) ? r.wins : this.wins;
     this.members[0].chips = r.hostChips ?? this.members[0].chips;
     this.members[0].buyIn = r.hostBuyIn ?? this.members[0].chips;
     for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: true }
-      : { id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: false, conn: null, lastSeen: Date.now() });
+      : { id: m.id, name: m.name, secret: m.secret || '', chips: m.chips, buyIn: m.buyIn ?? m.chips, online: false, conn: null, lastSeen: Date.now() });
     this.wantCode = r.code;
+    const g = r.game;   // a game that was running: rebuild its engine now, and start it once people are back (see open / finishRecovery)
+    if (g && g.data && GAME_LIMITS[g.kind] && typeof g.data === 'object') {
+      try {
+        const engine = this.makeEngine(g.kind);
+        engine.restoreSnapshot(JSON.parse(JSON.stringify(g.data)));
+        this.phase = g.kind; this.engine = engine;
+        this.recovering = { until: 0 };
+      } catch (e) { console.error('could not restore the game', e); this.engine = null; this.phase = 'lobby'; this.recovering = null; }
+    }
+  }
+  // After a reload the game waits (up to 30 s) for everyone to reconnect, so nobody is auto-played while they are still coming back.
+  armRecovery() {
+    if (!this.recovering) return;
+    this.recovering.until = Date.now() + RECOVERY_MS;
+    clearTimeout(this.recoverTimer);
+    this.recoverTimer = setTimeout(() => this.finishRecovery(), RECOVERY_MS);
+    if (this.humansBack()) this.finishRecovery();
+  }
+  humansBack() { return this.members.every(m => m.bot || m.online); }
+  finishRecovery() {
+    if (!this.recovering) return;
+    clearTimeout(this.recoverTimer); this.recovering = null;
+    if (!this.engine) return;
+    this.engine.start();
+    this.toast('Game resumed');
+    this.update();
   }
 
   async open() {
@@ -80,6 +114,7 @@ class RoomHost {
     this.code = r.code;
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
+    this.armRecovery();
     this.update();
     return this.code;
   }
@@ -89,7 +124,7 @@ class RoomHost {
     let memberId = null;
     conn.onData(msg => {
       if (!msg || typeof msg !== 'object') return;
-      if (msg.t === 'hello') memberId = this.hello(conn, msg);
+      if (msg.t === 'hello') { if (!memberId) memberId = this.hello(conn, msg); }   // one identity per connection: a second hello can't switch seats
       else if (memberId) this.handle(memberId, msg);
     });
     conn.onClose(() => {
@@ -104,11 +139,17 @@ class RoomHost {
     if (!id || id === this.me.id) { conn.send({ t: 'error', code: 'invalid', msg: 'We couldn’t tell who you are, so you weren’t let in. Close the app, open it again and join with the room code.' }); conn.close(); return null; }
     if (this.kicked?.has(id)) { conn.send({ t: 'kicked' }); setTimeout(() => conn.close(), 200); return null; }
     let m = this.member(id);
+    // Seats belong to whoever holds the secret their phone made up when it first joined: knowing a member's id (everyone is sent
+    // the list) is not enough to take their seat, and computer players can't be claimed at all.
+    const secret = String(msg.secret || '').slice(0, 64);
+    if ((m && m.bot) || /^bot-/.test(id) || (m && m.secret && m.secret !== secret)) {
+      conn.send({ t: 'error', code: 'invalid', msg: 'That seat belongs to someone else, so you weren’t let in. If it is yours, close the app and open it again.' }); setTimeout(() => conn.close(), 200); return null;
+    }
     if (!m) {
       if (this.members.length >= MAX_MEMBERS && !this.removeOneBot()) {
         conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${MAX_MEMBERS} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
       }
-      m = { id, name, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
+      m = { id, name: this.uniqueName(name, id), secret, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true, conn, lastSeen: Date.now() };
       this.members.push(m);
       this.toast(`${name} joined`);
       this.chipLog(`💰 ${name} bought in with ${Store.fmt(m.chips)}`);
@@ -116,11 +157,21 @@ class RoomHost {
       if (m.conn && m.conn !== conn) m.conn.close();
       if (!m.online) this.toast(`${name} is back`);
     }
-    Object.assign(m, { name, conn, online: true, lastSeen: Date.now() });
+    if (!m.secret) m.secret = secret;   // a seat restored after the host reloaded (or from before secrets existed) adopts the first phone to claim it
+    Object.assign(m, { name: this.uniqueName(name, id), conn, online: true, lastSeen: Date.now() });
     conn.send({ t: 'welcome', id, code: this.code });
     this.engine?.presence(id);
+    if (this.recovering && this.humansBack()) setTimeout(() => this.finishRecovery(), 600);   // a moment, so the rejoining phone gets its first view
     this.update();
     return id;
+  }
+
+  // two people can't share a name in one room (the scoreboard and the results sheet go by name): the second becomes "Sam 2"
+  uniqueName(name, id) {
+    const taken = n => this.members.some(m => m.id !== id && m.name.toLowerCase() === n.toLowerCase());
+    let n = name, i = 2;
+    while (taken(n)) n = name.slice(0, 13) + ' ' + i++;
+    return n;
   }
 
   heartbeat() {
@@ -140,9 +191,9 @@ class RoomHost {
     const isHost = id === this.me.id;
     switch (msg.t) {
       case 'pong': break;
-      case 'act': if (this.engine && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
+      case 'act': if (this.engine && !this.recovering && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
       case 'ready': if (this.result && !m.bot && !isHost) { this.ready.add(id); this.update(); } break;
-      case 'emote': if (EMOTES.includes(msg.e)) this.event({ t: 'emote', from: id, e: msg.e }); break;
+      case 'emote': { const now = Date.now(); if (EMOTES.includes(msg.e) && now - (m.lastEmote || 0) > 600) { m.lastEmote = now; this.event({ t: 'emote', from: id, e: msg.e }); } break; }   // at most one every 0.6 s each: no flooding
       case 'leave': this.removeMember(id, `${m.name} left`); break;
       case 'vc': {   // voice chat: roster changes and signalling relay (see voice.js)
         if (m.bot) break;
@@ -253,9 +304,12 @@ class RoomHost {
     }
     this.phase = g;
     this.result = null; this.ready = new Set(); this.sessionHands = 0;
-    this.engine = g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
+    this.engine = this.makeEngine(g);
     this.engine.start();
     this.toast(`${NAMES[g]} started — good luck!`);
+  }
+  makeEngine(g) {
+    return g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : new BusinessRoomEngine(this);
   }
   // "Play again": the same game, the same settings, everyone who is in the room now (watchers join in)
   rematch() {
@@ -264,6 +318,7 @@ class RoomHost {
     this.startGame();
   }
   stopGame() {
+    clearTimeout(this.recoverTimer); this.recovering = null;
     if (!this.engine) return;
     // a Poker / Blackjack session that really got going counts as one finished game: placement by chips
     if (['poker', 'blackjack'].includes(this.phase) && this.sessionHands > 0) {
@@ -314,6 +369,7 @@ class RoomHost {
       code: this.code, hostId: this.me.id, you: id, phase: this.phase, settings: this.settings,
       members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
       game: this.engine ? this.engine.view(id) : null,
+      recovering: this.recovering && this.recovering.until ? { until: this.recovering.until, waiting: this.members.filter(m => !m.bot && !m.online).map(m => m.name) } : null,
       over: this.result ? { ...this.result, ready: [...this.ready].filter(x => this.member(x)) } : null,
       watching: this.engine && this.engine.seatOf ? this.members.filter(m => this.engine.seatOf(m.id) < 0).map(m => m.id) : [],
       voice: this.voice.view(),

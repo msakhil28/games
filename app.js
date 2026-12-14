@@ -260,7 +260,7 @@ const nameStore = () => (typeof Net !== 'undefined' && Net.local) ? sessionStora
 const getName = () => (nameStore().getItem('cardroom.name') || '').trim();
 let nameMsg = '';
 function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) { dlg.showModal(); const current = view.querySelector('.arcade-dock [aria-current]'); const settings = $('#open-settings'); if (settings) { current?.removeAttribute('aria-current'); settings.setAttribute('aria-current','true'); dlg.addEventListener('close', () => { settings.removeAttribute('aria-current'); if (current?.isConnected) current.setAttribute('aria-current','true'); }, {once:true}); } } }
-const num = id => Math.max(0, Math.round(+document.getElementById(id).value || 0));
+const num = id => { const v = +document.getElementById(id).value; return Number.isFinite(v) ? Math.min(Store.MAX, Math.max(0, Math.round(v))) : 0; };   // capped: a huge number must never reach the bank
 dlg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
@@ -364,8 +364,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(checkUpdate, 15 * 60 * 1000);
 
 /* ---------- misc ---------- */
-Store.onBank(() => { $('#bank').textContent = Store.s.bank.toLocaleString('en-US'); });
-$('#bank').textContent = Store.s.bank.toLocaleString('en-US');
+const showBank = () => { $('#bank').textContent = (+Store.s.bank || 0).toLocaleString('en-US'); };
+Store.onBank(showBank);
+showBank();
 $('#gear').onclick = openSettings;
 back.onclick = () => { location.hash = ''; };
 window.addEventListener('hashchange', route);
@@ -511,6 +512,7 @@ $('#help').onclick = () => showRules(screen === 'mp' ? (MP.gameKind && MP.gameKi
 window.showRulesOnce = k => {
   if (!RULES[k]) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem('cardroom.rulesSeen') || '[]'); } catch {}
+  if (!Array.isArray(seen)) seen = [];
   if (seen.includes(k)) return;
   try { localStorage.setItem('cardroom.rulesSeen', JSON.stringify([...seen, k])); } catch {}
   showRules(k, true);

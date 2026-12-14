@@ -4,9 +4,25 @@ const MP = (() => {
   const idStore = Net.local ? sessionStorage : localStorage; // test mode: every tab is a different player
   const myId = idStore.getItem('cardroom.clientId') || ('p-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
   idStore.setItem('cardroom.clientId', myId);
+  const mySecret = idStore.getItem('cardroom.secret') || ('s-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''));
+  idStore.setItem('cardroom.secret', mySecret);
   const SESSION = 'cardroom.session';
   const memStore = idStore;          // the last room joined (code, time, name): kept for 6 hours so a closed app can rejoin with one tap
-  const HOSTKEY = 'cardroom.host';   // a snapshot of the room we host, so an app update (reload) doesn't lose it
+  const HOSTKEY = 'cardroom.host';   // a snapshot of the room we host (game included), so a reload or an app restart doesn't lose it
+  // What lets a refreshed page pick the room back up. Kept (like the "Rejoin" card) for 6 hours, and — outside test mode — in
+  // localStorage, so it survives the app being closed and reopened, not just a refresh.
+  const keepRead = k => { try { const v = JSON.parse(idStore.getItem(k) || 'null'); if (v && Date.now() - (v.at || 0) < RoomMemory.TTL) return v; if (v) idStore.removeItem(k); } catch {} return null; };
+  const keepWrite = (k, v) => { try { idStore.setItem(k, JSON.stringify({ ...v, at: Date.now() })); } catch {} };
+  const keepDrop = k => { try { idStore.removeItem(k); } catch {} };
+  let hostSaveT = null;
+  function saveHost() {
+    clearTimeout(hostSaveT); hostSaveT = null;
+    if (role === 'host' && host && host.code) keepWrite(HOSTKEY, host.snapshot());
+  }
+  const saveHostSoon = () => { if (!hostSaveT) hostSaveT = setTimeout(saveHost, 400); };   // game state changes many times a second: save at most every 0.4 s…
+  addEventListener('pagehide', saveHost);                                                 // …and always right before the page goes away
+  addEventListener('beforeunload', saveHost);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveHost(); });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Store.fmt(n);
 
@@ -32,11 +48,11 @@ const MP = (() => {
     try {
       code = await host.open();
       stopSlow(); status = 'room';
-      sessionStorage.removeItem(SESSION);
-      if (resume) toast(code === resume.code ? 'Room restored — back in the lobby' : 'Couldn’t reuse the old room code — friends need the new one');
+      keepDrop(SESSION);
+      if (resume) toast(code !== resume.code ? 'Couldn’t reuse the old room code — friends need the new one' : host.recovering ? 'Room restored — the game carries on when everyone is back' : 'Room restored — back in the lobby');
       keepAwake();
     } catch (e) {
-      stopSlow(); host = null; role = null; status = 'home'; error = e.message; sessionStorage.removeItem(HOSTKEY);
+      stopSlow(); host = null; role = null; status = 'home'; error = e.message; keepDrop(HOSTKEY);
     }
     render();
   }
@@ -52,7 +68,7 @@ const MP = (() => {
       const cn = await Net.join(c);
       if (intentional) return cn.close();
       attach(cn);
-      cn.send({ t: 'hello', id: myId, name });
+      cn.send({ t: 'hello', id: myId, name, secret: mySecret });
     } catch (e) {
       if (status === 'reconnecting') return scheduleRetry();
       stopSlow(); role = null; status = 'home';
@@ -83,7 +99,7 @@ const MP = (() => {
         code = m.code || code; clearTimeout(retry); retry = null; clearInterval(reconTick); stopSlow();
         if (status === 'reconnecting') toast('Reconnected');
         status = 'room'; invite = null; prefill = ''; keepAwake(); voice?.linkRestored();
-        if (role === 'guest') { sessionStorage.setItem(SESSION, JSON.stringify({ code })); RoomMemory.save(memStore, code, myName()); }
+        if (role === 'guest') { keepWrite(SESSION, { code }); RoomMemory.save(memStore, code, myName()); }
         break;
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
       case 'toast': case 'emote': onEvent(m); break;
@@ -117,7 +133,7 @@ const MP = (() => {
     const c = code;
     clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick);
     vcReset(); closeSheet(); releaseWake();
-    sessionStorage.removeItem(SESSION);
+    keepDrop(SESSION);
     role = null; view = null; status = 'home'; code = '';
     rejoinErr = `We couldn’t get back into room ${c} after ${RoomRetry.since(Date.now() - reconStart)}. The host may have closed it, or their phone may be asleep. Tap Rejoin to try again.`;
     render();
@@ -129,7 +145,7 @@ const MP = (() => {
     vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
-    sessionStorage.removeItem(SESSION); sessionStorage.removeItem(HOSTKEY); RoomMemory.clear(memStore);   // leaving on purpose (or being removed) forgets the room
+    clearTimeout(hostSaveT); hostSaveT = null; keepDrop(SESSION); keepDrop(HOSTKEY); RoomMemory.clear(memStore);   // leaving on purpose (or being removed) forgets the room
     role = null; view = null; status = 'home'; error = kind === 'join' ? '' : reason || ''; joinErr = kind === 'join' ? reason || '' : ''; rejoinErr = nameErr = ''; code = '';
     releaseWake();
     closeSheet();
@@ -144,7 +160,7 @@ const MP = (() => {
   /* ---------- incoming ---------- */
   function onState(v) {
     view = v;
-    if (role === 'host' && host && host.code) { try { sessionStorage.setItem(HOSTKEY, JSON.stringify(host.snapshot())); } catch {} }
+    saveHostSoon();
     vc().setRoster(v.voice || []);
     const g = v.game;
     if (g && g.kind !== rulesFor) { rulesFor = g.kind; window.showRulesOnce?.(g.kind); } else if (!g) rulesFor = '';   // rules dialog, once per game
@@ -458,6 +474,10 @@ const MP = (() => {
     if (status === 'reconnecting') {
       const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : 'Host is away - waiting for them to come back';
       h += `<div class="banner" role="status"><b>${away}</b><small>Connection lost - reconnecting… trying for ${RoomRetry.since(Date.now() - reconStart)}. Your seat is kept.</small></div>`;
+    }
+    if (view && view.recovering) {
+      const secs = Math.max(0, Math.ceil((view.recovering.until - Date.now()) / 1000)), w = view.recovering.waiting || [];
+      h += `<div class="banner" role="status"><b>The host's app reloaded — the game is paused</b><small>${w.length ? `Waiting for ${esc(w.join(', '))} to reconnect` : 'Everyone is back'} · carries on in ${secs}s at most. Nothing is lost${view.game && (view.game.kind === 'poker' || view.game.kind === 'blackjack') ? '; the hand in progress is cancelled and chips are returned' : ''}.</small></div>`;
     }
     if (role === 'host' && status === 'room' && !hintGone) {
       const bad = wakeState === 'unsupported' ? 'Your browser can’t keep the screen on for you.' : wakeState === 'failed' ? 'Your phone wouldn’t keep the screen on.' : '';
@@ -915,7 +935,7 @@ const MP = (() => {
     const ranked = chipGame ? [...view.members].sort((a, b) => b.chips - a.chips) : view.members;
     const html = `<div class="set">
       <h2>Room ${esc(code)}</h2>
-      ${updAvail() ? '<div class="row"><button class="btn primary" data-c="update">⬆ Update app to the new version</button></div><p class="hint small">' + (isHost ? 'As host, updating returns everyone to the lobby for a moment — chips and wins are kept and friends rejoin automatically.' : 'You’ll rejoin this room automatically in a few seconds.') + '</p>' : ''}
+      ${updAvail() ? '<div class="row"><button class="btn primary" data-c="update">⬆ Update app to the new version</button></div><p class="hint small">' + (isHost ? 'As host, updating pauses the game for a moment — chips, wins and the game itself are kept and friends rejoin automatically.' : 'You’ll rejoin this room automatically in a few seconds.') + '</p>' : ''}
       <div class="row wrap"><button class="btn small" data-c="share">Share invite link</button>
         <button class="btn small" data-c="voice" aria-haspopup="dialog">🎙 Voice chat${view.voice?.length ? ` · ${view.voice.length}` : ''}</button></div>
       <h3>${chipGame ? 'Leaderboard' : 'Players'}</h3>
@@ -1116,9 +1136,9 @@ const MP = (() => {
       invite = prefill.length === 5 ? { code: prefill, host: hostName } : null;
     }
     if (!role) {
-      const hs = JSON.parse(sessionStorage.getItem(HOSTKEY) || 'null');
+      const hs = keepRead(HOSTKEY);
       if (hs && hs.code && myName()) { render(); createRoom(hs); return; }
-      const saved = JSON.parse(sessionStorage.getItem(SESSION) || 'null');
+      const saved = keepRead(SESSION);
       if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true, true); return; }
     }
     render();
@@ -1134,7 +1154,7 @@ const MP = (() => {
     el = null;
   }
   // for the app's update flow: what to warn about, and a heads-up to friends before a host reloads
-  const updateNote = () => role === 'host' ? 'You’re hosting: updating reloads the app and returns everyone to the lobby for a moment. Chips and wins are kept and friends rejoin automatically. Update now?'
+  const updateNote = () => role === 'host' ? 'You’re hosting: updating reloads the app. The game is paused for a moment and carries on once friends rejoin automatically (a Poker or Blackjack hand in progress is cancelled and chips returned). Update now?'
     : 'Updating reloads the app. You’ll rejoin this room automatically in a few seconds. Update now?';
   async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
   return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,

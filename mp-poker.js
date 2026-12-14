@@ -25,6 +25,16 @@ class PokerEngine {
   get sb() { return Math.floor(this.bb / 2); }
 
   start() { this.loop(); }
+  // Reload recovery: nothing mid-hand is kept. Chips staked in the unfinished hand are handed back (the room adds `refund` to each stack).
+  snapshot() {
+    const refund = {};
+    if (this.phase === 'play') this.seats.forEach(s => { refund[s.id] = (refund[s.id] || 0) + s.total; });
+    return { handNo: Math.max(0, this.handNo - (this.phase === 'play' ? 1 : 0)), dealerId: this.dealerId, log: this.log, refund };
+  }
+  restoreSnapshot(s) {
+    this.handNo = Math.max(0, +s.handNo || 0); this.dealerId = s.dealerId || null; this.log = Array.isArray(s.log) ? s.log : [];
+    this.note('🔄 The host reloaded the app. The hand that was in progress was cancelled and everyone’s chips were returned.');
+  }
   stop() {
     // refund chips committed to an unfinished hand
     if (this.phase === 'play') this.seats.forEach(s => { s.m.chips += s.total; s.total = 0; });
