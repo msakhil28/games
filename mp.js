@@ -180,19 +180,19 @@ const MP = (() => {
     render();
   }
   let rulesFor = '';
-  // While it's your turn: the tab title and app badge say so (even from another tab) and the screen edge glows briefly.
-  let attn = false, baseTitle = null;
+  // While it's your turn: the tab title and app badge say so (even from another tab) and the screen edge keeps pulsing until you have moved.
+  let attn = false, baseTitle = null, glow = null;
   function turnAttention(on) {
     if (on === attn) return;
     attn = on;
     if (baseTitle === null) baseTitle = document.title;
     document.title = on ? '● Your turn - Card Room' : baseTitle;
     try { const r = on ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.(); r?.catch?.(() => {}); } catch {}
-    if (on) {
-      const gl = document.createElement('div');
-      gl.className = 'turn-glow'; gl.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(gl);
-      setTimeout(() => gl.remove(), 1700);
+    glow?.remove(); glow = null;
+    if (on) {   // keeps pulsing until the turn is over (the next call with on=false removes it)
+      glow = document.createElement('div');
+      glow.className = 'turn-glow'; glow.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(glow);
     }
   }
   let rollAnim = null, rollFace = [1, 1], bizInfo = null, bizManage = false, bizProfile = null, bizTrade = { t: null };
