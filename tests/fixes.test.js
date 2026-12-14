@@ -76,3 +76,15 @@ test('money: damaged or absurd saved values fall back instead of blanking the ap
   assert.equal(S.s.bots[0], bot, 'the poker table keeps pointing at the same bot object');
   assert.equal(bot.stack, 1000); assert.equal(S.s.bank, 1000);
 });
+
+test('tambola announcer: picks a woman’s voice (best quality, Indian English first), never a man’s', () => {
+  const { TamView } = load(['gamelog.js', 'tambola.js'], ['TamView']);
+  const pick = list => list.map(([name, lang, local = true]) => ({ name, lang, localService: local })).map(v => [TamView._voiceScore(v), v.name]).sort((a, b) => b[0] - a[0])[0][1];
+  assert.equal(pick([['Daniel', 'en-GB'], ['Rishi', 'en-IN'], ['Samantha', 'en-US'], ['Karen', 'en-AU'], ['Veena', 'en-IN'], ['Alex', 'en-US']]), 'Veena');
+  assert.equal(pick([['Daniel', 'en-GB'], ['Samantha (Enhanced)', 'en-US'], ['Veena', 'en-IN']]), 'Samantha (Enhanced)');
+  assert.equal(pick([['Google UK English Male', 'en-GB'], ['Google UK English Female', 'en-GB'], ['Google US English', 'en-US']]), 'Google UK English Female');
+  assert.equal(pick([['Microsoft Mark - English (United States)', 'en-US'], ['Microsoft Zira - English (United States)', 'en-US'], ['Microsoft Neerja Online (Natural) - English (India)', 'en-IN', false], ['Microsoft Ravi - English (India)', 'en-IN']]), 'Microsoft Neerja Online (Natural) - English (India)');
+  assert.equal(pick([['Serena (Premium)', 'en-GB'], ['Daniel', 'en-GB'], ['Rishi', 'en-IN']]), 'Serena (Premium)');
+  assert.ok(pick([['Thomas', 'fr-FR'], ['Daniel', 'en-GB'], ['Zira', 'en-US']]) === 'Zira', 'a non-English voice is never picked');
+  assert.ok(TamView._voiceScore({ name: 'Daniel', lang: 'en-GB' }) < 0, 'a man’s voice scores below every woman’s');
+});

@@ -1,11 +1,11 @@
 // The room host: runs on the device that created the room. It is the single source of truth —
 // it owns the member list, the chips, the room settings and the game engine, and it sends every
 // member a personalised view (so nobody receives the other players' hidden cards).
-const BOT_NAMES = ['Ace 🤖', 'Bella 🤖', 'Cruz 🤖', 'Dex 🤖', 'Echo 🤖', 'Faye 🤖', 'Gus 🤖'];
+const BOT_NAMES = ['Ace 🤖', 'Bella 🤖', 'Cruz 🤖', 'Dex 🤖', 'Echo 🤖', 'Faye 🤖', 'Gus 🤖', 'Hana 🤖', 'Ivan 🤖', 'Jade 🤖', 'Kito 🤖', 'Lena 🤖', 'Milo 🤖', 'Nora 🤖', 'Omar 🤖', 'Pia 🤖', 'Quinn 🤖', 'Ravi 🤖', 'Sana 🤖'];   // 19: enough to fill a 20-seat Tambola room with the host
 const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', '👉', '⏰', '👀', '😴'];   // 👉 poke · ⏰ hurry up · 👀 watching · 😴 waiting…
 const EMOTE_LABELS = { '👍': 'Thumbs up', '😂': 'Laughing', '😱': 'Shocked', '🔥': 'On fire', '💸': 'Money', '🤔': 'Thinking', '🙈': 'Oops', '🎉': 'Celebrate', '👉': 'Poke', '⏰': 'Hurry up', '👀': 'Watching', '😴': 'Waiting' };   // accessible names for the emote buttons
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
-const MAX_MEMBERS = 8;
+const MAX_MEMBERS = 8;   // the usual room size; a game with a bigger limit in GAME_LIMITS (Tambola) lets the room grow to that — see RoomHost.capacity()
 const RECOVERY_MS = 30000;   // how long a restored game waits for its players to come back
 
 // How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
@@ -18,7 +18,7 @@ const GAME_LIMITS = {
   megaludo: { name: 'Mega Ludo', min: 2, max: 8 },
   business: { name: 'Business', min: 2, max: 6 },
   catan: { name: 'Settlers', min: 2, max: 6 },
-  tambola: { name: 'Tambola', min: 2, max: 8 },
+  tambola: { name: 'Tambola', min: 2, max: 20 },
   rummy: { name: 'Rummy', min: 2, max: 6 },
   carrom: { name: 'Carrom', min: 2, max: 4, counts: [2, 4] },
   sequence: { name: 'Sequence', min: 2, max: 6, counts: [2, 3, 4, 6] },
@@ -148,8 +148,8 @@ class RoomHost {
       conn.send({ t: 'error', code: 'invalid', msg: 'That seat belongs to someone else, so you weren’t let in. If it is yours, close the app and open it again.' }); setTimeout(() => conn.close(), 200); return null;
     }
     if (!m) {
-      if (this.members.length >= MAX_MEMBERS && !this.removeOneBot()) {
-        conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${MAX_MEMBERS} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
+      if (this.members.length >= this.capacity() && !this.removeOneBot()) {
+        conn.send({ t: 'error', code: 'full', msg: `Room ${this.code} is full (${this.capacity()} players). Ask the host to remove someone, then try joining again.` }); setTimeout(() => conn.close(), 200); return null;
       }
       const old = this.ledger?.[id];   // back after leaving: same stack as when they left
       m = { id, name: this.uniqueName(name, id), secret, chips: old ? old.chips : this.settings.startChips, buyIn: old ? (old.buyIn ?? old.chips) : this.settings.startChips, online: true, conn, lastSeen: Date.now() };
@@ -231,7 +231,7 @@ class RoomHost {
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
         if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; m.buyIn = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
-        if (p.bots >= 0) { s.bots = Math.min(MAX_MEMBERS - 1, Math.round(p.bots)); this.syncBots(); }
+        if (p.bots >= 0) { s.bots = Math.min(this.capacity() - 1, Math.round(p.bots)); this.syncBots(); }
         if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
         if (p.timer >= 0) s.timer = Math.round(p.timer);
         if (typeof p.blindsUp === 'boolean') s.blindsUp = p.blindsUp;
@@ -268,12 +268,14 @@ class RoomHost {
 
   /* ---------- members ---------- */
   member(id) { return this.members.find(m => m.id === id); }
+  // how many people (and computer players) the room takes right now: 8, or more if the chosen game allows it
+  capacity() { return Math.max(MAX_MEMBERS, GAME_LIMITS[this.settings.game]?.max || 0); }
   syncBots() {
     if (this.phase !== 'lobby') return;
     let bots = this.members.filter(m => m.bot);
     while (bots.length > this.settings.bots) { const b = bots.pop(); this.members.splice(this.members.indexOf(b), 1); }
     for (const name of BOT_NAMES) {
-      if (bots.length >= this.settings.bots || this.members.length >= MAX_MEMBERS) break;
+      if (bots.length >= this.settings.bots || this.members.length >= this.capacity()) break;
       if (bots.some(b => b.name === name)) continue;
       const b = { id: 'bot-' + name, name, bot: true, chips: this.settings.startChips, buyIn: this.settings.startChips, online: true };
       this.members.push(b); bots.push(b);

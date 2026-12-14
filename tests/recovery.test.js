@@ -196,3 +196,26 @@ test('blackjack has no computer players: switching to it drops any that were add
   host.hostCommand({ t: 'settings', patch: { game: 'blackjack' } });
   assert.equal(host.members.filter(m => m.bot).length, 0);
 });
+
+test('room size follows the game picked: Tambola takes up to 20, everything else keeps 8', () => {
+  const W = world(), host = newRoom(W, 'poker', 1, 0);
+  const c = () => ({ send() {}, close() {}, onData() {}, onClose() {} });
+  assert.equal(host.capacity(), 8);
+  host.settings.game = 'tambola'; assert.equal(host.capacity(), 20);
+  for (let i = 1; i < 20; i++) assert.ok(host.hello(c(), { id: 'u' + i, name: 'U' + i, secret: 's' + i }), 'player ' + (i + 1) + ' fits');
+  assert.equal(host.members.length, 20);
+  const sent = []; assert.equal(host.hello({ send: m => sent.push(m), close() {}, onData() {}, onClose() {} }, { id: 'late', name: 'Late', secret: 'x' }), null);
+  assert.ok(sent.some(m => m.t === 'error' && /full \(20 players\)/.test(m.msg)));
+  host.startGame();
+  assert.equal(host.phase, 'tambola', 'starts with 20');
+  assert.equal(host.engine.game.st.players.length, 20);
+  host.stopGame();
+  // computer players can fill a Tambola room, but not a Poker one
+  const h2 = newRoom(W, 'tambola', 1, 0); h2.hostCommand({ t: 'settings', patch: { bots: 19 } });
+  assert.equal(h2.members.length, 20);
+  const h3 = newRoom(W, 'poker', 1, 0); h3.hostCommand({ t: 'settings', patch: { bots: 19 } });
+  assert.equal(h3.members.length, 8);
+  // Poker can't start with 9 people even if they got in while Tambola was selected
+  const h4 = newRoom(W, 'tambola', 1, 0); for (let i = 1; i < 9; i++) h4.hello(c(), { id: 'v' + i, name: 'V' + i, secret: 's' });
+  h4.hostCommand({ t: 'settings', patch: { game: 'poker' } }); h4.startGame(); assert.equal(h4.phase, 'lobby', 'Poker refuses 9');
+});

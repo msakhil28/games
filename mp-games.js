@@ -195,7 +195,7 @@ class TambolaRoomEngine {
     this.room = room; this.kind = 'tambola'; this.turnKey = 0; this.timerSeq = 0;
     const s = room.settings;
     this.game = new TambolaGame({
-      players: room.members.slice(0, 8).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })),
+      players: room.members.slice(0, 20).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })),
       tickets: s.tamTickets || 1, speed: s.tamSpeed || 5,
     }, {
       update: () => room.update(),

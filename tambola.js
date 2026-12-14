@@ -205,17 +205,42 @@ const TamView = (() => {
   // read the number out loud (optional)
   let lastSpoken = 0;
   let utter = null;   // keep a reference: some browsers drop an utterance that gets garbage-collected mid-speech
+  // A pleasant woman's voice: the best-sounding female English voice this device has. Premium / enhanced / neural voices win, then
+  // an Indian-English voice (it suits the game), then British, then any English. Male voices are never picked while a woman's voice exists.
+  const FEMALE = /\b(female|woman|samantha|ava|allison|susan|victoria|karen|moira|tessa|veena|serena|fiona|kate|zira|aria|jenny|libby|sonia|heera|neerja|swara|catherine|nicky|joanna|salli|kendra|kimberly|ivy|emma|amy|zoe|siri|ananya|shruti|kalpana|lekha|isha)\b/i;
+  const MALE = /\b(male|david|mark|daniel|alex|fred|rishi|ravi|hemant|prabhat|james|george|guy|tom|oliver|aaron|arthur|gordon|ryan|eddy|reed|rocko|sandy|shelley|grandpa)\b/i;
+  function voiceScore(v) {
+    const n = v.name || '', l = (v.lang || '').replace('_', '-');
+    if (!/^en(-|$)/i.test(l)) return -1e3;
+    const fem = /\bfemale\b/i.test(n) || (FEMALE.test(n) && !/\bmale\b/i.test(n.replace(/female/ig, '')));
+    if (!fem && MALE.test(n)) return -500;
+    let s = fem ? 60 : 0;
+    if (/premium|enhanced|natural|neural|online|siri/i.test(n)) s += 40;
+    if (/^en-IN/i.test(l)) s += 25; else if (/^en-GB/i.test(l)) s += 14; else if (/^en-(US|AU)/i.test(l)) s += 10;
+    if (/google/i.test(n)) s += 8;
+    if (v.localService === false && !/google/i.test(n)) s -= 4;   // an online voice can lag; prefer the on-device one when otherwise equal
+    return s;
+  }
+  let voiceCache = null;
+  function pickVoice() {
+    const ss = window.speechSynthesis, vs = (ss && ss.getVoices && ss.getVoices()) || [];
+    if (!vs.length) return null;
+    if (voiceCache && vs.includes(voiceCache)) return voiceCache;
+    return voiceCache = vs.map(v => [voiceScore(v), v]).sort((a, b) => b[0] - a[0])[0][1];
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', () => { voiceCache = null; });   // voices load late on some browsers
   function say(text) {
     const ss = window.speechSynthesis; if (!ss) return false;
     try {
       if (ss.speaking || ss.pending) ss.cancel();
       ss.resume && ss.resume();
-      const u = utter = new SpeechSynthesisUtterance(text); u.rate = 0.9; u.volume = 1; u.lang = u.lang || 'en-IN';
-      const v = ss.getVoices && ss.getVoices().find(x => /^en(-|_)IN/i.test(x.lang)) || null; if (v) u.voice = v;
+      const u = utter = new SpeechSynthesisUtterance(text); u.rate = 0.92; u.pitch = 1.08; u.volume = 1; u.lang = 'en-IN';
+      const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang || u.lang; }
       ss.speak(u); return true;
     } catch { return false; }
   }
-  const phrase = n => `${TAM.NICK[n] ? TAM.NICK[n] + '. ' : ''}${n > 9 ? String(n).split('').join(' ') + '. ' : ''}${n}`;
+  // "Two little ducks — 2, 2... 22": a small pause between the parts reads like a caller, not a machine
+  const phrase = n => `${TAM.NICK[n] ? TAM.NICK[n] + '... ' : ''}${n > 9 ? String(n).split('').join(', ') + '... ' : ''}${n}`;
   function announce(st, on) {
     if (!on || !st.last || st.last === lastSpoken) { if (st.last) lastSpoken = st.last; return; }
     lastSpoken = st.last;
@@ -228,7 +253,7 @@ const TamView = (() => {
     return say(st && st.last ? 'Announcer on. Last number ' + phrase(st.last) : 'Announcer on');
   }
   const reset = () => { lastSpoken = 0; };
-  return { html, announce, reset, enable, supported: () => 'speechSynthesis' in window };
+  return { html, announce, reset, enable, supported: () => 'speechSynthesis' in window, _voiceScore: voiceScore };
 })();
 
 /* ======================================================================================= */
