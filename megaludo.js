@@ -80,7 +80,9 @@ class MegaLudoGame {
     this.G = MEGA.board(this.st.arms);
     this.st.turn = Math.max(0, this.st.players.findIndex(p => p.kind !== 'none'));
   }
-  static restore(st, io) { const g = Object.create(MegaLudoGame.prototype); g.io = io; g.gen = 0; g.st = st; g.G = MEGA.board(st.arms); st.rolling = false; st.movable = []; return g; }
+  static restore(st, io) { const g = Object.create(MegaLudoGame.prototype); g.io = io; g.gen = 0; g.st = st; g.G = MEGA.board(st.arms); st.rolling = false; st.movable = [];
+    g.resume = st.phase === 'pick' && !st.over;   // reloaded while choosing a token: keep the dice already thrown
+    return g; }
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(MegaLudoGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
   stop() { this.gen++; }
@@ -154,14 +156,18 @@ class MegaLudoGame {
     while (!st.over) {
       const pi = st.turn, p = st.players[pi];
       if (p.kind === 'none' || p.rank) { this.next(); continue; }
-      st.phase = 'roll'; st.movable = [];
-      st.msg = p.kind === 'cpu' ? `${p.name} is rolling…` : `${p.name}: tap the dice`;
-      if (p.kind === 'cpu') { this.up(); await this.sleep(650); } else await this.ask(pi, 'roll');
-      const d = await this.roll();
-      if (d === 6) st.sixes++; else st.sixes = 0;
-      st.rollNo = (st.rollNo || 0) + 1; st.phase = 'rolled';
-      this.log(`${p.name} rolled ${d}`);
-      if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${p.name} loses the turn!`; this.log(st.msg); this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
+      const resume = this.resume; this.resume = null;
+      let d = st.dice;
+      if (!resume) {
+        st.phase = 'roll'; st.movable = [];
+        st.msg = p.kind === 'cpu' ? `${p.name} is rolling…` : `${p.name}: tap the dice`;
+        if (p.kind === 'cpu') { this.up(); await this.sleep(650); } else await this.ask(pi, 'roll');
+        d = await this.roll();
+        if (d === 6) st.sixes++; else st.sixes = 0;
+        st.rollNo = (st.rollNo || 0) + 1; st.phase = 'rolled';
+        this.log(`${p.name} rolled ${d}`);
+        if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${p.name} loses the turn!`; this.log(st.msg); this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
+      }
       const moves = this.legalMoves(pi, d);
       const same = moves.every(m => JSON.stringify(p.tokens[m.ti]) === JSON.stringify(p.tokens[moves[0].ti]));
       st.lastRoll = { no: st.rollNo, pi, n: d, moves: moves.length, pick: p.kind !== 'cpu' && moves.length > 1 && !same };

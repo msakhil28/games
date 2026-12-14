@@ -130,7 +130,10 @@ class BizGame {
       chance: shuffle([...BIZ.CHANCE.keys()]), chest: shuffle([...BIZ.CHEST.keys()]), over: false, phase: 'roll', card: null, stamp: null, seq: 0, offer: null,
     };
   }
-  static restore(st, io) { const g = Object.create(BizGame.prototype); g.io = io; g.gen = 0; g.st = st; st.rolling = false; st.card = null; st.stamp = null; st.offer = null; return g; }
+  static restore(st, io) { const g = Object.create(BizGame.prototype); g.io = io; g.gen = 0; g.st = st; st.rolling = false; st.card = null; st.stamp = null; st.offer = null;
+    // a reload mid-turn must not hand out a second roll: if the dice were already thrown, carry on from there
+    g.resume = ['buy', 'again', 'end', 'landed'].includes(st.phase) && !st.over ? st.phase : null;
+    return g; }
 
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(BizGame.ABORT)), ms)); }
   up() { this.st.seq++; this.io.update(); }
@@ -185,17 +188,21 @@ class BizGame {
     while (!st.over) {
       const pi = st.turn, p = st.players[pi];
       if (p.out) { this.next(); continue; }
-      if (p.skip > 0) { p.skip--; this.log(`${p.name} is in jail and misses this turn`); this.up(); await this.sleep(1200); this.next(); continue; }
-      st.card = null;
-      if (p.kind === 'cpu') { st.phase = 'cpu'; st.msg = `${p.name} is rolling…`; this.up(); await this.sleep(750); }
-      else { st.msg = `${p.name}: roll the dice`; await this.decide(pi, 'roll'); }
-      if (p.out || st.over) { this.next(); continue; }   // they left (or went bankrupt) while the roll prompt was open: no turn, no salary
-      const d = await this.roll();
+      const resume = this.resume; this.resume = null;
+      if (!resume && p.skip > 0) { p.skip--; this.log(`${p.name} is in jail and misses this turn`); this.up(); await this.sleep(1200); this.next(); continue; }
+      let d = st.dice;
+      if (!resume) {
+        st.card = null;
+        if (p.kind === 'cpu') { st.phase = 'cpu'; st.msg = `${p.name} is rolling…`; this.up(); await this.sleep(750); }
+        else { st.msg = `${p.name}: roll the dice`; await this.decide(pi, 'roll'); }
+        if (p.out || st.over) { this.next(); continue; }   // they left (or went bankrupt) while the roll prompt was open: no turn, no salary
+        d = await this.roll();
+        GameLog.add(st, `${p.name} rolled ${d[0]} + ${d[1]}${d[0] === d[1] ? ' (doubles)' : ''}`);
+        if (d[0] === d[1] && ++p.dbl === 3) { this.log(`${p.name} rolled doubles three times — off to jail!`); await this.toJail(pi); if (this.checkOver()) return; this.next(); continue; }
+        await this.move(pi, d[0] + d[1]);
+        await this.land(pi, d[0] + d[1], 0);
+      } else if (resume === 'buy') await this.land(pi, d[0] + d[1], 0);
       const doubles = d[0] === d[1];
-      GameLog.add(st, `${p.name} rolled ${d[0]} + ${d[1]}${doubles ? ' (doubles)' : ''}`);
-      if (doubles && ++p.dbl === 3) { this.log(`${p.name} rolled doubles three times — off to jail!`); await this.toJail(pi); if (this.checkOver()) return; this.next(); continue; }
-      await this.move(pi, d[0] + d[1]);
-      await this.land(pi, d[0] + d[1], 0);
       if (this.checkOver()) return;
       if (p.out) { this.next(); continue; }
       const again = doubles && !p.skip;

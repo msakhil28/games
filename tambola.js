@@ -261,7 +261,7 @@ const TamView = (() => {
 /* ======================================================================================= */
 const Tambola = (() => {
   const KEY = 'cardroom.tambola';
-  const CPU = ['Raju', 'Meena', 'Arjun', 'Kavya', 'Imran'];
+  const CPU = ['Raju', 'Meena', 'Arjun', 'Kavya', 'Imran', 'Priya', 'Vikram', 'Anita', 'Rohan', 'Sunita', 'Karan', 'Divya', 'Manoj', 'Neha', 'Sanjay', 'Pooja', 'Dev', 'Lata', 'Farhan'];   // up to 19 → 20 at the table
   let el = null, game = null, voice = false, prevLast = 0;
   let setup = load('setup') || { cpus: 3, tickets: 1, speed: 4 };
   function load(k) { try { return JSON.parse(localStorage.getItem(KEY + '.' + k)); } catch { return null; } }
@@ -293,7 +293,7 @@ const Tambola = (() => {
         <div class="txt"><b>Play with friends</b><small>Everyone on their own phone — create a room and pick Tambola</small></div><span class="go">›</span></a>
       <div class="or"><span>or play against the computer</span></div>
       <div class="opts">
-        <label>Computer players <span class="stepper"><button data-s="-1" ${setup.cpus <= 1 ? 'disabled' : ''}>−</button><b>${setup.cpus}</b><button data-s="1" ${setup.cpus >= 5 ? 'disabled' : ''}>+</button></span></label>
+        <label>Computer players <span class="stepper"><button data-s="-1" ${setup.cpus <= 1 ? 'disabled' : ''}>−</button><b>${setup.cpus}</b><button data-s="1" ${setup.cpus >= 19 ? 'disabled' : ''}>+</button></span></label>
         <label>Tickets each ${sel('tickets', [1, 2, 3], v => v)}</label>
         <label>Calling speed ${sel('speed', [2.5, 4, 6, 9], v => ({ 2.5: 'Fast', 4: 'Normal', 6: 'Relaxed', 9: 'Slow' }[v]))}</label>
       </div>
@@ -310,7 +310,7 @@ const Tambola = (() => {
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!game) {
-      if (b.dataset.s) { setup.cpus = Math.min(5, Math.max(1, setup.cpus + +b.dataset.s)); save(); return renderSetup(); }
+      if (b.dataset.s) { setup.cpus = Math.min(19, Math.max(1, setup.cpus + +b.dataset.s)); save(); return renderSetup(); }
       if (b.dataset.k === 'start') return start();
       if (b.dataset.k === 'resume') return start(load('game'));
       return;
