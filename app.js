@@ -9,9 +9,10 @@ const $ = s => document.querySelector(s);
     // Cold-started home-screen apps sometimes report a short innerHeight and never correct it.
     // In standalone mode the page fills the whole screen, so the matching screen dimension is the truth.
     if (standalone()) {
-      const portrait = window.innerHeight >= window.innerWidth;
-      const s = portrait ? Math.max(window.screen.width, window.screen.height) : Math.min(window.screen.width, window.screen.height);
-      if (s > h && s - h < 120) h = s; // only trust it when the gap looks like the stale-strip bug
+      // Width is reliable even when height is stale: if it matches the short side we're in portrait.
+      const long = Math.max(window.screen.width, window.screen.height), short = Math.min(window.screen.width, window.screen.height);
+      const s = Math.abs(window.innerWidth - short) <= Math.abs(window.innerWidth - long) ? long : short;
+      if (s > h && s - h < s * 0.4) h = s; // a short reading in standalone is the stale-launch bug
     }
     return h;
   };
