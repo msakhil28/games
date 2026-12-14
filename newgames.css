@@ -261,3 +261,9 @@
 .mludo[data-players="7"] .lp .sw, .mludo[data-players="8"] .lp .sw { grid-row: 1 / span 2; }
 .mludo[data-players="7"] .lp small, .mludo[data-players="8"] .lp small { margin-left: 0; font-size: 10.5px; }
 @media (min-width: 900px) and (orientation: landscape) { .mludo[data-players] .ludo-players .lp { display: flex; } .mludo[data-players] .lp small { margin-left: auto; } }
+
+/* Room lobby: the sticky Start bar runs flush to the bottom of the screen (no dark strip under it).
+   The bar itself carries the home-indicator padding, so the page and body don't add it a second time. */
+html body:has(#view[data-kind="lobby"]) { padding-bottom: 0; }
+body #view[data-kind="lobby"] { padding-bottom: 0; }
+body #view[data-kind="lobby"] .lb-bar { margin-bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
