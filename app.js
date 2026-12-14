@@ -18,6 +18,20 @@ const $ = s => document.querySelector(s);
   };
   const setH = () => document.documentElement.style.setProperty('--app-h', measure() + 'px');
   setH();
+  // If the browser's own viewport is stuck short at launch, CSS can't fix it (fixed elements and clipping follow it).
+  // Rotating fixes it because it forces a viewport recalculation, so force one ourselves: briefly rewrite the viewport meta.
+  let kicks = 0;
+  const kick = () => {
+    if (!standalone() || kicks >= 6) return;
+    const full = measure();
+    if (window.innerHeight >= full - 2 && (window.visualViewport?.height || full) >= full - 2) return; // already full height
+    kicks++;
+    const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
+    const orig = m.getAttribute('content');
+    m.setAttribute('content', orig + ', maximum-scale=1');
+    requestAnimationFrame(() => { m.setAttribute('content', orig); scrollTo(0, 0); dispatchEvent(new Event('resize')); setH(); });
+  };
+  [150, 500, 1000, 2000, 3500].forEach(t => setTimeout(kick, t));
   // Keep re-measuring for the first few seconds and on the first touch, since no event fires for the stale launch height.
   const early = setInterval(setH, 250); setTimeout(() => clearInterval(early), 5000);
   addEventListener('touchstart', setH, { passive: true });
