@@ -889,7 +889,7 @@ const CatanView = (() => {
       body = `<div class="cat-offer"><b>${esc(st.players[d.from].name)}</b> offers <span>${fmtc(d.give)}</span> for your <span>${fmtc(d.want)}</span></div>
         <div class="act-row"><button class="b b-ghost" data-k="respond" data-a="0">Decline</button><button class="b b-call" data-k="respond" data-a="1">Accept</button></div>`;
     } else if (ph === 'pick') body = `<div class="cat-ask">Accepted by:</div><div class="act-row">${pr.data.yes.map(v => `<button class="b b-call" data-k="pick" data-p="${v}">${pr.data.yes.length > 2 ? '' : 'Trade with '}${esc(st.players[v].name)}</button>`).join('')}<button class="b b-ghost" data-k="pick" data-p="-1">Cancel</button></div>`;
-    else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button>${p.dev.some(d => d.t === 'knight' && !d.new) && !st.devPlayed ? '<button class="b b-ghost" data-k="play" data-c="knight">⚔️ Knight</button>' : ''}</div>`;
+    else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button>${p.dev.some(d => d.t === 'knight' && !d.new) && !st.devPlayed ? '<button class="b b-ghost" data-k="play" data-card="knight">⚔️ Knight</button>' : ''}</div>`;
     else if (ph === 'main' || ph === 'special') {
       const sp = ph === 'special';
       if (opts.mode) body = `<div class="cat-ask">Tap a glowing ${opts.mode === 'road' ? 'side' : 'spot'} to build your ${opts.mode}</div><button class="b b-ghost" data-k="cancel">Cancel</button>`;
@@ -904,7 +904,7 @@ const CatanView = (() => {
           <button data-k="mode" data-m="settlement" ${can('settlement') && R.settlementSpots(st, me).length ? '' : 'disabled'}><b>Settlement</b>${costHTML(COST.settlement)}</button>
           <button data-k="mode" data-m="city" ${can('city') && R.citySpots(st, me).length ? '' : 'disabled'}><b>City</b>${costHTML(COST.city)}</button>
           <button data-k="dev" ${can('dev') && (typeof st.deck === 'number' ? st.deck : st.deck.length) > 0 ? '' : 'disabled'}><b>Dev card</b>${costHTML(COST.dev)}</button></div>
-          ${playable.length && !sp ? `<div class="act-row">${playable.map(t => `<button class="b b-ghost" data-k="play" data-c="${t}">Play ${DEV[t]}</button>`).join('')}</div>` : ''}
+          ${playable.length && !sp ? `<div class="act-row">${playable.map(t => `<button class="b b-ghost" data-k="play" data-card="${t}">Play ${DEV[t]}</button>`).join('')}</div>` : ''}
           ${sp ? '<div class="cat-ask">Special building: build something, or Skip</div><div class="act-row"><button class="b b-raise" data-k="end">Skip</button></div>'
             : '<div class="act-row"><button class="b b-ghost" data-k="trade">⇄ Trade</button><button class="b b-raise" data-k="end">End turn</button></div>'}`;
       }
@@ -1008,7 +1008,7 @@ function catanClick(b, st, me, prompt, ui, answer) {
     case 'cancel': ui.mode = ui.trade = ui.pickRes = null; return true;
     case 'dev': return answer({ type: 'dev' });
     case 'play': {
-      const c = b.dataset.c;
+      const c = b.dataset.card;
       if (c === 'plenty' || c === 'mono') { ui.pickRes = { card: c, res: [] }; return true; }
       return answer({ type: 'play', card: c });
     }
