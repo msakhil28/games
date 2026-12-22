@@ -188,3 +188,10 @@ test('online: a reloaded host carries on with the same score after a countdown',
   const back = new W.RoomHost({ id: 'h', name: 'Host' }, noop, snap), st = back.engine.game.st;
   assert.deepEqual([...st.score], [2, 1]); assert.equal(st.phase, 'count'); assert.notEqual(st.gid, gid, 'phones start a fresh copy'); back.stopGame();
 });
+
+test('joystick: still in the middle, faster the further it is pushed, the same both ways', () => {
+  assert.equal(FOOS.stick(0), 0); assert.equal(FOOS.stick(0.08), 0);
+  let last = 0; for (let d = 0.15; d <= 1; d += 0.05) { const v = FOOS.stick(d); assert.ok(v > last); assert.equal(FOOS.stick(-d), -v); last = v; }
+  assert.equal(FOOS.stick(3), FOOS.stick(1));
+  assert.ok(2 / FOOS.stick(1) < 0.5, 'end to end in under half a second');
+});

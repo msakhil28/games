@@ -505,6 +505,7 @@ const RULES = {
   foosball: ['Foosball', () => li([
     'Table football: each side has four rods — goalkeeper, 2 defenders, 5 midfielders and 3 attackers. Get the ball into the other goal.',
     '<b>Drag</b> left and right to slide your players. <b>Tap</b>, or <b>flick forward</b>, to kick with the row nearest the ball. A second finger kicks at once.',
+    'Prefer buttons? Tap <b>Use joystick</b>: push the stick to slide with one thumb and press <b>Kick</b> with the other. On its side, the phone gives you an up-and-down stick.',
     'Hit the ball off-centre to send it at an angle. Your own players lift their feet when your shot comes from behind them.',
     'On a computer: move the mouse or use the arrow keys, and click or press Space to kick.',
     'With four players, one partner has the goalkeeper and defence, the other the midfield and attack.',
