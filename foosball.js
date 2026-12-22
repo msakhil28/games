@@ -10,7 +10,7 @@ const FOOS = (() => {
   const W = 680, H = 1200, R = 15, GOAL = 240, TPS = 120, DT = 1 / TPS;
   const HW = 18, HD = 8;                       // half the width / depth of a player's foot
   const BACK = -50, FWD = 62;                  // how far a kick swings behind and in front of the rod
-  const KICK_V = 1450, SIDE_V = 620, VMAX = 1900, SLIDE = 1700, ROLL = 0.32, E_WALL = 0.8, E_MAN = 0.4;
+  const KICK_V = 1450, SIDE_V = 620, VMAX = 1900, SLIDE = 1700, DRAG = 0.2, FRICTION = 30, CORNER = 170, E_WALL = 0.8, E_MAN = 0.4;
   const RAISE = 3, SWEEP = 10, HOLD = 20, KICK_END = 30;   // ticks: draw back, swing through, follow through, return
   const OWNER = [0, 0, 1, 0, 1, 0, 1, 1], MEN = [1, 2, 3, 5, 5, 3, 2, 1];   // the 8 rods from the bottom of the table up
   const GAP = { 1: 0, 2: 260, 3: 210, 5: 125 }, REACH = { 1: 170, 2: 190, 3: 110, 5: 70 };
@@ -45,10 +45,11 @@ const FOOS = (() => {
       if (r.k && ++r.k > KICK_END) r.k = 0;
     });
     if (!live) return -1;
-    const roll = Math.exp(-ROLL * DT); b.vx *= roll; b.vy *= roll;
-    // raised corners: no player reaches there, so the ball rolls back out
+    // the cloth takes a steady bite out of the speed, so a slow ball really stops; a fast one also loses a little to drag
+    const v0 = Math.hypot(b.vx, b.vy), roll = v0 > 0 ? Math.max(0, v0 * (1 - DRAG * DT) - FRICTION * DT) / v0 : 0; b.vx *= roll; b.vy *= roll;
+    // raised corners (shaded on the table): no player reaches there, so the ball rolls gently back out
     const dx = b.x - W / 2, end = Math.min(b.y, H - b.y);
-    if (end < 152 && Math.abs(dx) > REACH[1] + 10) { b.vx -= Math.sign(dx) * 420 * DT; b.vy += (b.y < H / 2 ? 1 : -1) * 620 * DT; }
+    if (end < 152 && Math.abs(dx) > REACH[1] + 10) { b.vx -= Math.sign(dx) * CORNER * DT; b.vy += (b.y < H / 2 ? 1 : -1) * CORNER * DT; }
     const sp = Math.hypot(b.vx, b.vy); if (sp > VMAX) { b.vx *= VMAX / sp; b.vy *= VMAX / sp; }
     b.x += b.vx * DT; b.y += b.vy * DT;
     walls(b, on);
@@ -58,10 +59,13 @@ const FOOS = (() => {
         const mx = m0 + r.s, ox = b.x - mx; if (Math.abs(ox) > HW + R) continue;
         if (r.k > RAISE && r.k <= SWEEP) {     // swinging through
           const d = (b.y - q.y) * q.dir, f1 = foot(r.k);
-          if (d >= foot(r.k - 1) - R - 6 && d <= f1 + R && b.vy * q.dir < KICK_V * 0.9) {
+          if (d >= foot(r.k - 1) - R - 6 && d <= f1 + R && b.vy * q.dir < 850) {
             b.y = q.y + q.dir * Math.max(d, Math.min(f1 + R, d + 12));
-            b.vy = q.dir * KICK_V; b.vx = clamp(ox / (HW + R) * SIDE_V + vs[i] * 0.35, -900, 900);
-            on?.('kick', 1);
+            // the foot is fastest just in front of the rod: caught there the ball flies, caught early or late it goes slower.
+            // A ball coming at the foot comes off harder, and one rolling across keeps a little of that.
+            const clean = Math.max(0, 1 - Math.abs(d - 22) / 60), power = clamp(950 + 550 * clean - Math.min(0, b.vy * q.dir) * 0.35, 950, 1650);
+            b.vx = clamp(ox / (HW + R) * SIDE_V + vs[i] * 0.35 + b.vx * 0.2, -900, 900); b.vy = q.dir * Math.max(900, Math.sqrt(power * power - b.vx * b.vx * 0.5));
+            on?.('kick', power / 1650);
           }
         } else if (!r.k && !lifted(i, b)) {    // standing: the ball bounces off the foot
           const nx = clamp(b.x, mx - HW, mx + HW), ny = clamp(b.y, q.y - HD, q.y + HD);
@@ -77,7 +81,7 @@ const FOOS = (() => {
     return b.y < -R ? 0 : b.y > H + R ? 1 : -1;
   }
   function walls(b, on) {
-    if (b.x < R || b.x > W - R) { const l = b.x < R; b.x = l ? R : W - R; if ((b.vx < 0) === l) { if (Math.abs(b.vx) > 90) on?.('wall', Math.min(1, Math.abs(b.vx) / 1400)); b.vx *= -E_WALL; } }
+    if (b.x < R || b.x > W - R) { const l = b.x < R; b.x = l ? R : W - R; if ((b.vx < 0) === l) { if (Math.abs(b.vx) > 90) on?.('wall', Math.min(1, Math.abs(b.vx) / 1400)); b.vx *= -E_WALL; b.vy *= 0.97; } }
     const top = b.y < H / 2, line = top ? 0 : H, sgn = top ? 1 : -1, gl = W / 2 - GOAL / 2, gr = W / 2 + GOAL / 2, depth = (b.y - line) * sgn;
     if (depth >= R) return;
     if (b.x > gl && b.x < gr) {
@@ -92,7 +96,7 @@ const FOOS = (() => {
       }
       return;
     }
-    b.y = line + sgn * R; if (b.vy * sgn < 0) { if (Math.abs(b.vy) > 90) on?.('wall', Math.min(1, Math.abs(b.vy) / 1400)); b.vy *= -E_WALL; }
+    b.y = line + sgn * R; if (b.vy * sgn < 0) { if (Math.abs(b.vy) > 90) on?.('wall', Math.min(1, Math.abs(b.vy) / 1400)); b.vy *= -E_WALL; b.vx *= 0.97; }
   }
   // which rods a player holds: everything alone; in pairs one has goalkeeper + defence, the other midfield + attack
   const rodsOf = p => p.role === 'back' ? OWN[p.side].slice(0, 2) : p.role === 'front' ? OWN[p.side].slice(2) : OWN[p.side];
@@ -100,9 +104,7 @@ const FOOS = (() => {
   const slideAll = (sim, p, u) => { const g = p.side === 0 ? 1 : -1; for (const i of rodsOf(p)) setTarget(sim, i, clamp(u, -1, 1) * g * RODS[i].max); };
   // the rod a kick should use: the player's rod closest to the ball
   const kickRod = (sim, p) => rodsOf(p).reduce((a, i) => Math.abs(RODS[i].y - sim.ball.y) < Math.abs(RODS[a].y - sim.ball.y) ? i : a);
-  // joystick: how far the stick is pushed (-1..1) → how fast the players slide (u per second). A small dead zone, gentle near the middle.
-  const stick = d => { const a = Math.min(1, Math.abs(d)); return a < 0.1 ? 0 : Math.sign(d) * Math.pow((a - 0.1) / 0.9, 1.4) * 5.5; };
-  return { stick, W, H, R, GOAL, HW, HD, TPS, DT, FWD, KICK_V, VMAX, RAISE, SWEEP, HOLD, KICK_END, RODS, OWN, fresh, copy, foot, lifted, setTarget, kick, step, rodsOf, slideAll, kickRod, clamp };
+  return { W, H, R, GOAL, HW, HD, TPS, DT, FWD, KICK_V, VMAX, RAISE, SWEEP, HOLD, KICK_END, RODS, OWN, fresh, copy, foot, lifted, setTarget, kick, step, rodsOf, slideAll, kickRod, clamp };
 })();
 
 /* ======================================================================================= */
@@ -286,13 +288,15 @@ class FoosNet {
   advance(now) {
     const t = FoosNet.tickAt(now); if (this.t === null) this.t = t;
     if (t - this.t > 30) this.t = t - 30;       // we were asleep: the next snapshot puts it right
-    const n = t - this.t;
+    const n = Math.max(0, t - this.t);
     while (this.t < t) { this.t++; this.tick(this.t, this.t - 1); }
     const k = Math.pow(0.9, n), o = this.off; o.x *= k; o.y *= k; o.r = o.r.map(v => v * k);
   }
   frame(now) {
     this.flush(now); this.advance(now);
-    const s = FOOS.copy(this.sim); s.ball.x += this.off.x; s.ball.y += this.off.y; s.rods.forEach((r, i) => { r.s += this.off.r[i]; });
+    const s = FOOS.copy(this.sim); s.ball.x += this.off.x; s.ball.y += this.off.y;
+    const live = this.ph === 'play' && !this.paused && this.t - (this.heard ?? this.t) <= FOOS.TPS, a = live ? FOOS.clamp(now * FOOS.TPS / 1000 - this.t, -2, 1) * FOOS.DT : 0; s.ball.x += s.ball.vx * a; s.ball.y += s.ball.vy * a;   // between two steps, so it glides
+    s.rods.forEach((r, i) => { r.s += this.off.r[i]; });
     return s;
   }
 }
@@ -323,7 +327,7 @@ const FoosballView = (() => {
     root.innerHTML = '<div class="fb-hud"></div><div class="fb-board"><canvas tabindex="0" role="img"></canvas></div><div class="fb-bar"><p class="fb-hint"></p>'
       + '<div class="fb-stick" aria-hidden="true"><div class="fb-track"><i></i></div></div><button type="button" class="b b-ghost fb-mode"></button><button type="button" class="fb-kick">Kick</button></div>';
     const bar = root.querySelector('.fb-bar'), stickEl = root.querySelector('.fb-stick'), knob = stickEl.querySelector('i'), modeBtn = root.querySelector('.fb-mode'), kickBtn = root.querySelector('.fb-kick');
-    let ctl = controls(), stickId = null, push = 0;
+    let ctl = controls(), stickId = null, travel = 0, mid = { x: 0, y: 0 }, knobAt = '', kickBy = 0;
     const hud = root.querySelector('.fb-hud'), box = root.querySelector('.fb-board'), cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), hint = root.querySelector('.fb-hint');
     let st = null, me = -1, land = false, k = 1, dpr = 1, bg = null, raf = 0, dead = false, cur = null, hudHtml = '', goals = -1, wasOver = null, trail = [], goalAt = 0, sizeKey = '';
     const us = {}, ptrs = new Map(), keys = new Set(); let keyAt = 0;
@@ -341,7 +345,7 @@ const FoosballView = (() => {
       const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches, room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
       const p = Math.min(w / TW, room / TH), l = Math.min(w / TH, room / TW), nl = l > p * 1.05, nk = Math.min(nl ? l : p, 1.05);
       const key = [nl, nk.toFixed(4), devicePixelRatio].join(); if (key === sizeKey) return; sizeKey = key;
-      land = nl; root.classList.toggle('land', land); letGo(); k = nk; dpr = Math.min(2.5, devicePixelRatio || 1); bg = null; trail = [];
+      land = nl; root.classList.toggle('land', land); letGo(); travel = 0; k = nk; dpr = Math.min(2.5, devicePixelRatio || 1); bg = null; trail = [];
       const cw = Math.round((land ? TH : TW) * k), ch = Math.round((land ? TW : TH) * k);
       cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); renderHint();
     }
@@ -364,7 +368,7 @@ const FoosballView = (() => {
       g.fillStyle = '#23794a'; g.fillRect(0, 0, W, H);
       g.fillStyle = 'rgba(255,255,255,.045)'; for (let y = 0; y < H; y += 150) g.fillRect(0, y, W, 75);
       g.fillStyle = 'rgba(255,255,255,.07)';                                                  // raised corners
-      for (const [cx, cy, sx, sy] of [[0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]]) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + sx * 150, cy); g.lineTo(cx, cy + sy * 150); g.fill(); }
+      for (const [cx, cy, sx, sy] of [[0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]]) { const sl = g.createLinearGradient(cx, cy, cx + sx * 150, cy + sy * 150); sl.addColorStop(0, 'rgba(255,255,255,.2)'); sl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sl; g.fillRect(cx, cy, sx * 160, sy * 152); }
       g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4);
       g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, 95, 0, 7); g.stroke();
       g.beginPath(); g.arc(W / 2, H / 2, 7, 0, 7); g.fillStyle = '#fff'; g.fill();
@@ -458,26 +462,35 @@ const FoosballView = (() => {
     /* ---- joystick and Kick button (one player per phone) ---- */
     const alone = () => { const l = o.locals(); return l.length === 1 && l[0] >= 0; };
     const padOn = () => ctl > 0 && alone();
-    function letGo() { stickId = null; push = 0; knob.style.transform = ''; stickEl.classList.remove('on'); }
+    function letGo() { stickId = null; stickEl.classList.remove('on'); }
+    // The stick is the players: where the thumb is, they are. (A stick that sets a speed instead takes ~130 ms to show anything.)
+    function place() {      // the knob shows where the players stand
+      const pi = o.locals()[0], t = knob.parentElement, u = (us[pi] || 0) * (land ? vecToView(0, 1)[0] : 1);
+      if (!travel) travel = Math.max(0, (land ? t.clientHeight - knob.offsetHeight : t.clientWidth - knob.offsetWidth) / 2);
+      const px = (u * travel).toFixed(1), css = land ? `translateY(${px}px)` : `translateX(${px}px)`; if (css !== knobAt) knob.style.transform = knobAt = css;
+    }
     function lean(e) {
-      const r = stickEl.getBoundingClientRect(), t = stickEl.firstChild.getBoundingClientRect(), half = Math.max(24, ((land ? t.height : t.width) - (land ? t.width : t.height)) / 2);
-      const d = FOOS.clamp((land ? e.clientY - r.top - r.height / 2 : e.clientX - r.left - r.width / 2) / half, -1, 1);
-      push = FOOS.stick(vecToView(land ? 0 : d, land ? d : 0)[0]);
-      const px = d * (land ? knob.parentElement.clientHeight - knob.offsetHeight : knob.parentElement.clientWidth - knob.offsetWidth) / 2;
-      knob.style.transform = land ? `translateY(${px}px)` : `translateX(${px}px)`;
+      const d = FOOS.clamp((land ? e.clientY - mid.y : e.clientX - mid.x) / Math.max(20, travel), -1, 1);
+      slide(o.locals()[0], vecToView(land ? 0 : d, land ? d : 0)[0]); place();
+    }
+    function press() {      // a press while the last kick is still swinging is kept for a moment, not lost
+      const pi = o.locals()[0], i = playing() ? FOOS.kickRod(cur.sim, st.players[pi]) : -1;
+      if (i >= 0 && cur.sim.rods[i].k) kickBy = performance.now() + 260; else { kickBy = 0; send(pi, true); }
     }
     stickEl.addEventListener('pointerdown', e => {
       if (!st || !padOn() || stickId !== null) return; e.preventDefault();
       stickId = e.pointerId; try { stickEl.setPointerCapture(e.pointerId); } catch {}
-      stickEl.classList.add('on'); lean(e); send(o.locals()[0], false);
+      const r = stickEl.getBoundingClientRect(); mid = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; travel = 0; place();   // measured once per touch, so moving never waits for layout
+      stickEl.classList.add('on'); lean(e);
     });
     stickEl.addEventListener('pointermove', e => { if (e.pointerId === stickId) lean(e); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(t, e => { if (e.pointerId === stickId) letGo(); });
-    kickBtn.addEventListener('pointerdown', e => { if (!st || !padOn()) return; e.preventDefault(); kickBtn.classList.add('on'); send(o.locals()[0], true); });   // on touch, not on release: no delay
+    kickBtn.addEventListener('pointerdown', e => { if (!st || !padOn()) return; e.preventDefault(); kickBtn.classList.add('on'); press(); });   // on touch, not on release
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) kickBtn.addEventListener(t, () => kickBtn.classList.remove('on'));
-    kickBtn.addEventListener('click', e => { if (e.detail === 0 && st && padOn()) send(o.locals()[0], true); else cv.focus({ preventScroll: true }); });   // detail 0: pressed with a keyboard or a screen reader
-    for (const n of [stickEl, kickBtn]) n.addEventListener('contextmenu', e => e.preventDefault());
+    kickBtn.addEventListener('click', e => { if (e.detail === 0 && st && padOn()) press(); else cv.focus({ preventScroll: true }); });   // detail 0: pressed with a keyboard or a screen reader
+    for (const n of [stickEl, kickBtn]) { n.addEventListener('contextmenu', e => e.preventDefault()); n.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }   // no scroll, zoom or long-press guessing on these two
     modeBtn.addEventListener('click', () => {
+      kickBy = 0; travel = 0;
       ctl = ctl ? 0 : num(CTL + '.side') === 2 ? 2 : 1; setControls(ctl); letGo(); ptrs.clear(); renderHint(); resize(); cv.focus({ preventScroll: true });
       UI.announce(ctl ? 'Joystick controls on' : 'Drag controls on');
     });
@@ -514,8 +527,11 @@ const FoosballView = (() => {
       const dt = Math.min(50, now - keyAt); keyAt = now;
       const held = {}; for (const c of keys) { const a = keyFor(c); if (a?.dx) held[a.pi] = (held[a.pi] || 0) + a.dx; }
       for (const pi in held) if (held[pi]) slide(+pi, (us[pi] || 0) + held[pi] * dt * .0042);
-      if (push && padOn()) { const pi = o.locals()[0], u = us[pi] || 0, n = FOOS.clamp(u + push * dt / 1000, -1, 1); if (n !== u) slide(pi, n); }
-      cur = o.frame(performance.now()); if (cur?.events?.length) events(cur.events);
+      cur = o.frame(now); if (cur?.events?.length) events(cur.events);
+      if (padOn() && !st.over) {
+        place();
+        if (kickBy) { if (performance.now() > kickBy) kickBy = 0; else press(); }
+      }
       draw(now);
     }
     raf = requestAnimationFrame(loop);
@@ -538,7 +554,8 @@ const FoosballView = (() => {
   }
   // what the screen draws when the match itself runs on this phone (single player, or the room host)
   function local(game) {
-    return now => { game.advance(now); const st = game.st, a = st.phase === 'play' && !st.paused ? game.acc : 0, sim = FOOS.copy(st.sim); sim.ball.x += sim.ball.vx * a; sim.ball.y += sim.ball.vy * a; const events = game.shown || []; game.shown = []; return { sim, phase: st.phase, left: st.left, paused: st.paused, events }; };
+    return now => { game.advance(now); const st = game.st, a = st.phase === 'play' && !st.paused ? FOOS.clamp(game.acc + (now - game.at) / 1000, -0.02, 0.02) : 0,   // exactly where the ball is at this frame, between two steps
+      sim = FOOS.copy(st.sim); sim.ball.x += sim.ball.vx * a; sim.ball.y += sim.ball.vy * a; const events = game.shown || []; game.shown = []; return { sim, phase: st.phase, left: st.left, paused: st.paused, events }; };
   }
   return { mount, local, hudHTML, controls, setControls };
 })();
