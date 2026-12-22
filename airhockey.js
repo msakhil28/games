@@ -7,7 +7,7 @@
 //
 // Table coordinates are shared by everyone: side 0 defends the bottom (y = H), side 1 the top. Phones on side 1 draw it turned round.
 const AH = (() => {
-  const W = 600, H = 1000, RP = 26, RM = 42, GOAL = 220, HZ = 120, DT = 1000 / HZ;
+  const W = 600, H = 1000, RP = 26, RM = 42, GOAL = 220, RC = 120, HZ = 120, DT = 1000 / HZ;
   const PMAX = 1900, MMAX = 3000, REACH = 0.35, E_W = 0.92, E_M = 0.85, DRAG = Math.exp(-0.22 / HZ);
   const GL = (W - GOAL) / 2, GR = (W + GOAL) / 2;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -17,7 +17,17 @@ const AH = (() => {
   function limits(side, lane) {
     return { x0: lane === 1 ? W / 2 + RM : RM, x1: lane === 0 ? W / 2 - RM : W - RM, y0: side === 0 ? H / 2 + RM : RM, y1: side === 0 ? H - RM : H / 2 - RM };
   }
-  const confine = (m, x, y) => { const l = limits(m.side, m.lane); return [clamp(x, l.x0, l.x1), clamp(y, l.y0, l.y1)]; };
+  // The table's corners are rounded (radius RC), so a puck pushed along one wall comes out along the next instead of jamming.
+  // For a disc of radius r at x, y: how far it is past the curve and the direction out of the table, or null.
+  function curve(x, y, r) {
+    const cx = x < RC ? RC : x > W - RC ? W - RC : x, cy = y < RC ? RC : y > H - RC ? H - RC : y;
+    if (cx === x || cy === y) return null;
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); return d > RC - r ? { by: d - RC + r, nx: dx / d, ny: dy / d } : null;
+  }
+  function confine(m, x, y) {
+    const l = limits(m.side, m.lane); x = clamp(x, l.x0, l.x1); y = clamp(y, l.y0, l.y1);
+    const c = curve(x, y, RM); return c ? [x - c.nx * c.by, y - c.ny * c.by] : [x, y];
+  }
   function mallet(side, lane) {
     const x = lane < 0 ? W / 2 : lane === 0 ? W * 0.3 : W * 0.7, y = side === 0 ? H - 150 : 150;
     return { side, lane, x, y, vx: 0, vy: 0, tx: x, ty: y };
@@ -26,6 +36,8 @@ const AH = (() => {
 
   function walls(p, ev) {
     const hit = v => { if (ev && Math.abs(v) > 60) ev.push({ t: 'wall', v: Math.min(1, Math.abs(v) / PMAX) }); };
+    const c = curve(p.x, p.y, RP);
+    if (c) { p.x -= c.nx * c.by; p.y -= c.ny * c.by; const vn = p.vx * c.nx + p.vy * c.ny; if (vn > 0) { hit(vn); p.vx -= (1 + E_W) * vn * c.nx; p.vy -= (1 + E_W) * vn * c.ny; } return; }
     if (p.x < RP) { p.x = RP; if (p.vx < 0) { hit(p.vx); p.vx *= -E_W; } }
     else if (p.x > W - RP) { p.x = W - RP; if (p.vx > 0) { hit(p.vx); p.vx *= -E_W; } }
     if (p.y >= RP && p.y <= H - RP) return;
@@ -82,7 +94,7 @@ const AH = (() => {
     else if (ev && p.y > H + RP) ev.push({ t: 'goal', side: 1 });
     p.y = clamp(p.y, -RP - 1, H + RP + 1);
   }
-  return { W, H, RP, RM, GOAL, GL, GR, HZ, DT, PMAX, MMAX, now, clamp, limits, confine, mallet, serveSpot, step };
+  return { W, H, RP, RM, RC, GOAL, GL, GR, HZ, DT, PMAX, MMAX, now, clamp, limits, confine, mallet, serveSpot, step };
 })();
 
 /* ======================================================================================= */
@@ -225,14 +237,20 @@ class AirHockeyGame {
     if (py < H / 2 - 5) return vy > 80 ? block() : home();
     if (vy > 750 && py < my - 60) return block();
     if (m.lane >= 0 && (px < lo - RM || px > hi + RM)) return home();   // the partner's puck
-    if (my > py + 15) {
+    const wall = py > H - 110;
+    if (my > py + 15 && !wall) {
       const ax = W / 2 + (Math.random() - 0.5) * (lv === 2 ? 150 : 260), fx = px + vx * 0.06, fy = py + vy * 0.06;
       const dl = Math.hypot(ax - fx, fy), ux = (ax - fx) / dl, uy = -fy / dl;
-      const side = Math.abs((mx - fx) * uy - (my - fy) * ux);
-      return side < 34 ? out(fx + ux * 80 + err * 0.4, fy + uy * 80) : out(fx - ux * 92, fy - uy * 92);
+      const side = Math.abs((mx - fx) * uy - (my - fy) * ux), back = F(...AH.confine(m, ...out(fx - ux * 92, fy - uy * 92)));   // beside a wall we can't get right behind it: as near as we can is good enough
+      return side < 34 || Math.hypot(mx - back[0], my - back[1]) < 14 ? out(fx + ux * 80 + err * 0.4, fy + uy * 80) : out(fx - ux * 92, fy - uy * 92);
     }
-    if (py > H - 110) return out(px, py);   // it's against our back wall: knock it along
-    return out(px + (px < W / 2 ? 88 : -88), py + 105);   // it got past: go round it, not through it
+    // It is behind us, or by our back wall. Going straight at it would pin it there or knock it into our own goal, so go round it:
+    // clear of it sideways first, then down. By the wall, take the side nearer the middle and sweep it out round the corner.
+    let go = wall ? (px < W / 2 ? 1 : -1) : mx >= px ? 1 : -1; if (px + go * 95 < lo || px + go * 95 > hi) go = -go;
+    const beside = (mx - px) * go;
+    if (wall && beside > 30 && my > H - RM - 25) return out(px - go * 70, H - RM);
+    if (beside < 72) return beside < -50 && Math.abs(my - py) < 72 ? out(mx, py - 100) : out(px + go * 95, Math.min(my, py - 78));
+    return out(px + go * 90, wall ? H - RM : py + 105);
   }
 }
 Object.assign(AirHockeyGame, { WAIT: 25 * AH.HZ, COUNT: 3 * AH.HZ, GOAL: 1.9 * AH.HZ, SERVE: 0.7 * AH.HZ, KEEP: 7 * AH.HZ });
@@ -378,9 +396,9 @@ const AirHockeyView = (() => {
     function paintTable(s) {
       bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
       const g = bg.getContext('2d'); g.setTransform(...matrix(s));
-      g.fillStyle = '#2b2119'; g.beginPath(); g.roundRect(-M, -M, W + 2 * M, H + 2 * M, 46); g.fill();
-      g.strokeStyle = '#6b5442'; g.lineWidth = 3; g.beginPath(); g.roundRect(-M + 6, -M + 6, W + 2 * M - 12, H + 2 * M - 12, 40); g.stroke();
-      g.save(); g.beginPath(); g.roundRect(0, 0, W, H, 18); g.clip();
+      g.fillStyle = '#2b2119'; g.beginPath(); g.roundRect(-M, -M, W + 2 * M, H + 2 * M, AH.RC); g.fill();
+      g.strokeStyle = '#6b5442'; g.lineWidth = 3; g.beginPath(); g.roundRect(-M + 6, -M + 6, W + 2 * M - 12, H + 2 * M - 12, AH.RC - 6); g.stroke();
+      g.save(); g.beginPath(); g.roundRect(0, 0, W, H, AH.RC); g.clip();
       g.fillStyle = '#eef3f4'; g.fillRect(0, 0, W, H);
       g.fillStyle = 'rgba(42,99,216,.07)'; g.fillRect(0, 0, W, H / 2); g.fillStyle = 'rgba(220,59,48,.07)'; g.fillRect(0, H / 2, W, H / 2);
       g.fillStyle = 'rgba(40,60,70,.16)';
