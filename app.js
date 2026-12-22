@@ -71,7 +71,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ap
 applyTheme(getTheme());
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
-const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey'};
+const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey',foosball:'Foosball'};
 function arcadeDecorate() {
  for(const tile of view.querySelectorAll('.tiles a.tile')){
   const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
@@ -97,12 +97,13 @@ function route() {
   if (screen === 'carrom') Carrom.unmount();
   if (screen === 'sequence') Sequence.unmount();
   if (screen === 'airhockey') AirHockey.unmount();
-  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey'].includes(name) ? name : 'menu';
+  if (screen === 'foosball') Foosball.unmount();
+  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball'].includes(name) ? name : 'menu';
   view.onscroll = null;
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey'].includes(screen);
+  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball'].includes(screen);
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
@@ -145,6 +146,9 @@ function route() {
         <a class="tile t-airhockey" href="#airhockey">
           <div class="art"><span class="ah-art"><i class="ah-m s0"></i><i class="ah-puck"></i><i class="ah-m s1"></i></span></div>
           <div class="txt"><b>Air Hockey</b><small>Real-time · vs computer, one screen or online</small></div><span class="go">›</span></a>
+        <a class="tile t-foosball" href="#foosball">
+          <div class="art"><span class="biz-art">⚽</span></div>
+          <div class="txt"><b>Foosball</b><small>Table football · one phone, vs computer or online</small></div><span class="go">›</span></a>
       </nav>
       <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 3.1 1.9 1.1 3-1 2 3.5-2.4 2.1v2.4l2.4 2.1-2 3.5-3-1-1.9 1.1L14 22h-4l-.6-3.1-1.9-1.1-3 1-2-3.5 2.4-2.1v-2.4L2.5 8.7l2-3.5 3 1 1.9-1.1z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
@@ -172,6 +176,10 @@ function route() {
     title.textContent = 'Air Hockey';
     view.className = 'ah-view';
     AirHockey.mount(view);
+  } else if (screen === 'foosball') {
+    title.textContent = 'Foosball';
+    view.className = 'fb-view';
+    Foosball.mount(view);
   } else if (screen === 'carrom') {
     title.textContent = 'Carrom';
     view.className = 'car-view';
@@ -494,6 +502,13 @@ const RULES = {
     'The <b>queen</b> must be pocketed and then <b>covered</b> by pocketing one of your own coins on the same turn.',
     'Pocketing the striker is a foul — you return a coin.',
     'First to clear all their coins (after covering the queen) wins the board.'])],
+  foosball: ['Foosball', () => li([
+    'Table football: each side has four rods — goalkeeper, 2 defenders, 5 midfielders and 3 attackers. Get the ball into the other goal.',
+    '<b>Drag</b> left and right to slide your players. <b>Tap</b>, or <b>flick forward</b>, to kick with the row nearest the ball. A second finger kicks at once.',
+    'Hit the ball off-centre to send it at an angle. Your own players lift their feet when your shot comes from behind them.',
+    'On a computer: move the mouse or use the arrow keys, and click or press Space to kick.',
+    'With four players, one partner has the goalkeeper and defence, the other the midfield and attack.',
+    'After a goal the ball rolls to the side that let it in. A ball that stays with one row for 10 seconds is dropped in again. First to the goal target wins.'])],
   sequence: ['Sequence', () => li([
     'Play a card from your hand and put your chip on a matching space on the board. Draw a new card.',
     'Make <b>five chips in a row</b> (across, down or diagonal) for a <b>sequence</b>. The four corners count as free chips for everyone.',
@@ -519,7 +534,7 @@ function showRules(k, first) {
   helpDlg.showModal();
 }
 // Game log: the header button opens a dropdown with the current game's history.
-const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey };
+const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey, foosball: Foosball };
 BuyIns.init($('#buyins'), () => screen === 'mp' ? MP.buyins() : null);
 GameLog.init($('#log'), () => {
   if (screen === 'poker') return Poker.log();

@@ -376,3 +376,42 @@ class AirHockeyRoomEngine {
   }
   view(id) { return { kind: 'airhockey', st: this.game.st, me: this.seatOf(id), paused: this.game.st.paused, you: false, turnKey: 0, timerSeq: 0, timerTotal: 0, turnRemaining: null }; }
 }
+
+// Online Foosball: real time. The host runs the match; about 30 small table snapshots a second go straight to the phones ('fb' events),
+// and the full room update is only sent when something changes (a goal, a pause, someone leaving).
+class FoosballRoomEngine {
+  constructor(room) {
+    this.room = room; this.kind = 'foosball'; this.turnKey = 0; this.timerSeq = 0;
+    const s = room.settings;
+    this.game = new FoosballGame({
+      players: room.members.slice(0, 4).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })),
+      to: s.fbTo || 5, level: s.fbLevel ?? 1, waitForTouch: true,
+    }, {
+      update: () => room.update(),
+      snap: msg => { const g = this.game; (g.shown ||= []).push(...msg.e); if (g.shown.length > 12) g.shown.length = 12; room.event(msg); },
+    });
+    this.game.st.players.forEach(p => { p.away = p.kind === 'human' && room.member(p.id)?.online === false; });
+  }
+  get paused() { return this.game.st.paused; }
+  set paused(v) { this.game.setPaused(v); }
+  seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
+  start() { this.game.st.players.forEach(p => { p.away = p.kind === 'human' && this.room.member(p.id)?.online === false; }); this.game.run(); }
+  snapshot() { return { st: this.game.st }; }
+  restoreSnapshot(s) { this.game = FoosballGame.restore(s.st, this.game.io); }
+  stop() { this.game.stop(); }
+  presence(id) { const pi = this.seatOf(id); if (pi >= 0) this.game.setAway(pi, !this.room.member(id)?.online); }
+  left(id) { const pi = this.seatOf(id); if (pi >= 0) this.game.forfeit(pi); }
+  act(id, a) {
+    const pi = this.seatOf(id);
+    if (pi >= 0 && a.type === 'm') this.game.input(pi, { u: +a.u, k: Number.isInteger(a.k) ? a.k : -1, s: Number.isFinite(a.s) ? a.s : undefined });
+  }
+  result() {
+    const st = this.game.st; if (!st.over || st.winner < 0) return null;
+    const w = st.winner, n = st.score[w], score = `${n}–${st.score[1 - w]}`, row = (p, place) => ({ id: p.id, name: p.name, place, team: p.team, detail: `${st.score[p.team]} goal${st.score[p.team] === 1 ? '' : 's'}` });
+    const ws = st.players.filter(p => p.team === w), ls = st.players.filter(p => p.team !== w);
+    return { winners: ws.map(p => ({ id: p.id, name: p.name })), detail: `won ${score}`, ranking: [...ws.map(p => row(p, 1)), ...ls.map(p => row(p, 2))] };
+  }
+  view(id) {
+    return { kind: 'foosball', st: this.game.st, me: this.seatOf(id), paused: this.game.st.paused, you: false, turnKey: 0, timerSeq: 0, timerTotal: 0, turnRemaining: null };
+  }
+}
