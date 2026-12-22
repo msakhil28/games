@@ -343,3 +343,36 @@ class SequenceRoomEngine extends BoardRoomEngine {
     };
   }
 }
+
+// Online Air Hockey: real-time. The host runs the table; 30 small snapshots a second go to every phone (type 'ah'), while the
+// full room state is only sent when something changes on the scoreboard. Guests send where their finger is.
+class AirHockeyRoomEngine {
+  constructor(room) {
+    this.room = room; this.kind = 'airhockey';
+    this.game = new AirHockeyGame({ players: room.members.slice(0, 4).map(m => ({ id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' })),
+      level: room.settings.ahLevel ?? 1, to: room.settings.ahGoals || 7, wait: true }, {
+      update: () => room.update(),
+      snap: e => { for (const m of room.members) if (m.conn) m.conn.send(e); },   // the host's own screen draws the game directly
+      fx: (name, pi) => { const st = this.game.st; room.event({ t: 'fx', name, who: st.players.filter(p => p.side === st.players[pi].side).map(p => p.id) }); },
+    });
+    this.syncAway();
+  }
+  syncAway() { this.game.st.players.forEach((p, i) => { const m = this.room.member(p.id); p.away = p.kind === 'human' && !!m && !m.online; }); }
+  get paused() { return this.game.st.paused; }
+  set paused(v) { this.game.setPaused(!!v); }
+  seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
+  start() { this.syncAway(); this.game.run(); }
+  snapshot() { return { st: this.game.st }; }
+  restoreSnapshot(s) { this.game = AirHockeyGame.restore(s.st, this.game.io); }
+  stop() { this.game.stop(); }
+  presence(id) { const pi = this.seatOf(id); if (pi >= 0) this.game.setAway(pi, !this.room.member(id)?.online); }
+  left(id) { const pi = this.seatOf(id); if (pi >= 0) this.game.forfeit(pi); }
+  act(id, a) { const pi = this.seatOf(id); if (pi >= 0 && a.type === 'm') this.game.aim(pi, a.x, a.y, a.s); }
+  result() {
+    const st = this.game.st; if (!st.over) return null;
+    const row = (p, place) => ({ id: p.id, name: p.name, place, team: p.team, detail: `${st.score[p.side]} goal${st.score[p.side] === 1 ? '' : 's'}` });
+    const ws = st.players.filter(p => p.side === st.winner), ls = st.players.filter(p => p.side !== st.winner);
+    return { winners: ws.map(p => ({ id: p.id, name: p.name })), detail: `${st.score[st.winner]}–${st.score[1 - st.winner]}`, ranking: [...ws.map(p => row(p, 1)), ...ls.map(p => row(p, 2))] };
+  }
+  view(id) { return { kind: 'airhockey', st: this.game.st, me: this.seatOf(id), paused: this.game.st.paused, you: false, turnKey: 0, timerSeq: 0, timerTotal: 0, turnRemaining: null }; }
+}

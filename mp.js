@@ -102,7 +102,8 @@ const MP = (() => {
         if (role === 'guest') { keepWrite(SESSION, { code }); RoomMemory.save(memStore, code, myName()); }
         break;
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
-      case 'toast': case 'emote': onEvent(m); break;
+      case 'toast': case 'emote': case 'fx': case 'shot': onEvent(m); break;
+      case 'ah': ahNet?.snap(m); break;   // air hockey: 30 table snapshots a second
       case 'vc': voice?.onSignal(m); break;
       case 'away': conn?.close(); break;   // the host's page is reloading: reconnect straight away
       case 'kicked': leave('The host removed you from room ' + code + ', so you can’t rejoin it. Ask the host if that was a mistake, or join a different room.'); break;
@@ -227,6 +228,7 @@ const MP = (() => {
       if (n === 'tbogus') { if (mine) Sfx.lose(); return; }
       if (n === 'tover') { Sfx.win(); return; }
       if (n === 'deal') { Sfx.deal(); return; }
+      if (n === 'goal') { if (mine) Sfx.win(); else Sfx.lose(); return; }
       if (n === 'declare') { Sfx.win(); return; }
       if (n === 'win') { if (mine) UI.burst('You win the deal!', 'big'); return; }
       if (n === 'seqmade') { if (mine) UI.burst('Sequence!', 'win'); else Sfx.chips(); return; }
@@ -333,6 +335,7 @@ const MP = (() => {
 
   function render() {
     if (!el) return;
+    if (ahView && !(status !== 'home' && view?.game?.kind === 'airhockey')) dropAirHockey();
     if (!(status === 'room' && view && view.phase !== 'lobby' && view.game && view.game.kind === 'catan')) CatanView.reset();   // drop a stale Settlers announcement outside Settlers
     document.getElementById('title').textContent = status === 'room' && code ? `Room ${code}` : 'Play with friends';
     if (status === 'home') return renderHome();
@@ -385,7 +388,7 @@ const MP = (() => {
     el.querySelector('#mp-home').classList.toggle('has-rejoin', !!mem);
   }
 
-  const GAME_UI = { poker: ['♠', 'Poker'], blackjack: ['♥', 'Blackjack'], ludo: ['🎲', 'Ludo'], megaludo: ['🪐', 'Mega Ludo'], business: ['🏙️', 'Business'], catan: ['🏝️', 'Settlers'], tambola: ['🎱', 'Tambola'], rummy: ['🃏', 'Rummy'], carrom: ['🎯', 'Carrom'], sequence: ['🔵', 'Sequence'] };
+  const GAME_UI = { poker: ['♠', 'Poker'], blackjack: ['♥', 'Blackjack'], ludo: ['🎲', 'Ludo'], megaludo: ['🪐', 'Mega Ludo'], business: ['🏙️', 'Business'], catan: ['🏝️', 'Settlers'], tambola: ['🎱', 'Tambola'], rummy: ['🃏', 'Rummy'], carrom: ['🎯', 'Carrom'], sequence: ['🔵', 'Sequence'], airhockey: ['🏒', 'Air Hockey'] };
   function copyCode() {
     const done = () => { copiedAt = Date.now(); const live = el?.querySelector('#lb-copied'); if (live) live.textContent = 'Room code copied'; render(); setTimeout(() => { if (Date.now() - copiedAt >= 1900) { const l = el?.querySelector('#lb-copied'); if (l) l.textContent = ''; render(); } }, 2000); };
     const fallback = () => { try { const t = document.createElement('textarea'); t.value = code; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); } catch { toast('Couldn’t copy. The code is ' + code); } };
@@ -441,7 +444,7 @@ const MP = (() => {
     patch('#lb-voice', vcCard());
     patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
-    const poker = gm === 'poker', board = ['ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence'].includes(gm);
+    const poker = gm === 'poker', board = ['ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey'].includes(gm);
     const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1" aria-label="Fewer computer players">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1" aria-label="More computer players">+</button>` : ''}</span></label>`;
     patch('#lb-settings', `<h3>${gname} settings ${isHost ? '' : '<small>(set by the host)</small>'}</h3>
       <div class="opts">
@@ -459,11 +462,12 @@ const MP = (() => {
         ${gm === 'rummy' ? `${bots}<label>Deals ${opt('rumDeals', [1, 2, 3, 5], s.rumDeals, v => v + (v > 1 ? ' (lowest total wins)' : ''))}</label>` : ''}
         ${gm === 'sequence' ? `${bots}${n === 6 ? `<label>Teams ${opt('seqTeams', [2, 3], s.seqTeams || 2, v => v === 2 ? '2 teams of 3' : '3 teams of 2')}</label>` : `<label>Format <b class="static-val">${({ 2: '1 vs 1', 3: 'Everyone for themselves (3 players)', 4: '2 teams of 2' })[n] || 'Needs 2, 3, 4 or 6 players'}</b></label>`}` : ''}
         ${gm === 'carrom' ? `${bots}<label>Computer skill ${opt('carLevel', [0, 1, 2], s.carLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label>` : ''}
+        ${gm === 'airhockey' ? `${bots}<label>Computer skill ${opt('ahLevel', [0, 1, 2], s.ahLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label><label>Goals to win ${opt('ahGoals', [3, 5, 7, 10], s.ahGoals || 7)}</label>` : ''}
         ${gm === 'business' ? `<label>Starting money ${opt('bizCash', [10000, 15000, 20000, 30000], s.bizCash, v => '₹' + v.toLocaleString('en-IN'))}</label>
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
-        <label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>
+        ${gm === 'airhockey' ? '' : `<label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>`}
       </div>
-      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.' })[gm]} Everyone plays on their own phone. If someone’s time runs out, a move is made for them.</p>`
+      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : 'If someone’s time runs out, a move is made for them.'}</p>`
         : isHost && ['poker', 'blackjack'].includes(gm) ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
     const bar = isHost
       ? `<button class="btn primary big" data-c="start" ${fit.ok ? '' : 'disabled aria-describedby="lb-why"'}>Start ${gname}</button>
@@ -506,7 +510,7 @@ const MP = (() => {
     </div>`);
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
-        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
+        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
@@ -519,6 +523,7 @@ const MP = (() => {
     else if (g.kind === 'rummy') renderRummy(g);
     else if (g.kind === 'carrom') renderCarrom(g);
     else if (g.kind === 'sequence') renderSequence(g);
+    else if (g.kind === 'airhockey') renderAirHockey(g);
     else renderBusiness(g);
     patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}" aria-label="${EMOTE_LABELS[e] || 'Reaction'}"><span aria-hidden="true">${e}</span></button>`).join(''));
     renderOver();
@@ -632,6 +637,20 @@ const MP = (() => {
     carView.set(g.st, g.me);
     patch('#g-actions', `${g.you ? boardTimer(g) : ''}${backBtn(g)}`);
   }
+  // Air Hockey: the host's phone draws the running game itself; a guest's phone predicts it (AirHockeyNet).
+  let ahView = null, ahNet = null;
+  function dropAirHockey() { ahView?.destroy(); ahView = null; ahNet = null; }
+  function renderAirHockey(g) {
+    const main = el.querySelector('#g-main'), game = role === 'host' && host?.engine?.kind === 'airhockey' ? host.engine.game : null;
+    if (!ahView || !main.querySelector('.ah-root')) {
+      dropAirHockey(); main.innerHTML = '<div class="ah-root"></div>'; main._html = null;
+      ahView = AirHockeyView.mount(main.firstChild, { people: () => (view?.game?.me >= 0 ? [view.game.me] : []), below: () => (AirHockeyView.beside() ? 12 : (el?.querySelector('#g-emotes')?.offsetHeight || 40) + 22) });
+    }
+    if (game) { if (ahView.src?.game !== game) ahView.use(new AirHockeyLocal(game, g.me)); }
+    else { if (!ahNet) ahNet = new AirHockeyNet(a => send({ t: 'act', a })); ahNet.set(g.st, g.me); ahView.use(ahNet); }
+    patch('#g-actions', '');
+    ahView.render();
+  }
   let seqUi = { sel: null };
   function renderSequence(g) {
     const me = g.st.players[g.me];
@@ -655,7 +674,7 @@ const MP = (() => {
       if (handled) render();
       return handled;
     }
-    if (g.kind === 'carrom') return false;
+    if (g.kind === 'carrom' || g.kind === 'airhockey') return false;
     if (g.kind === 'sequence') {
       const handled = sequenceClick(b, g.st, g.me, g.prompt, seqUi, a => { send({ t: 'act', a }); return true; });
       if (handled) render();
@@ -925,7 +944,7 @@ const MP = (() => {
     sheet.showModal();
   }
   function closeSheet() { if (sheet?.open) sheet.close(); }
-  const GAME_ICON = { Poker: '♠', Blackjack: '♥', Ludo: '🎲', 'Mega Ludo': '🪐', Business: '🏙️', Settlers: '🏝️', Tambola: '🎱', Rummy: '🃏', Carrom: '🎯', Sequence: '🔵' };
+  const GAME_ICON = { Poker: '♠', Blackjack: '♥', Ludo: '🎲', 'Mega Ludo': '🪐', Business: '🏙️', Settlers: '🏝️', Tambola: '🎱', Rummy: '🃏', Carrom: '🎯', Sequence: '🔵', 'Air Hockey': '🏒' };
   function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago'; }
   function winsHTML() {
     const w = view?.wins; if (!w || !w.log.length) return '<h3>Wins</h3><p class="hint small">No wins yet — the winner of each hand or game shows up here.</p>';
@@ -971,7 +990,7 @@ const MP = (() => {
     if (t) t.innerHTML = toasts.map(x => `<div class="toast">${esc(x.text)}</div>`).join('');
   }
   // Only these engines actually honour a host pause; other games (Ludo, Business, Settlers, Rummy, Carrom) don't, so no button.
-  const PAUSE_LABEL = { poker: 'Pause after this hand', blackjack: 'Pause after this round', tambola: 'Pause the game' };
+  const PAUSE_LABEL = { poker: 'Pause after this hand', blackjack: 'Pause after this round', tambola: 'Pause the game', airhockey: 'Pause the game' };
 
   /* ---------- QR scanner (join by camera) ---------- */
   // Pulls a room code out of a scanned invite link (…#join/CODE) or a bare code.
@@ -1154,7 +1173,7 @@ const MP = (() => {
     turnAttention(false, true); wasMyTurn = false;
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
-    carView?.destroy(); carView = null; CatanView.reset();
+    carView?.destroy(); carView = null; dropAirHockey(); CatanView.reset();
     if (voice && voice.phase !== 'off') voice.leave();   // never keep the microphone open behind another screen
     vcSheet?.close(); vcLoop();
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
