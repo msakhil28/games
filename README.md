@@ -98,7 +98,8 @@ A game starts when everyone has touched the table; if someone drops out, a compu
 
 ## Foosball
 Table football in real time with the standard 1-2-5-3 rods. Drag to slide your players, tap or flick forward to kick with the row nearest
-the ball (mouse and arrow keys / Space work too). Play the computer (easy / medium / hard), share one phone — each player uses their own
+the ball (mouse and arrow keys / Space work too). **Use joystick** switches to a thumb stick on one side and a Kick button on the other
+(either way round, remembered on each phone; not with two players on one phone): up and down in landscape, left and right in portrait. Play the computer (easy / medium / hard), share one phone — each player uses their own
 half of the table — or play online: 1 v 1, or 2 v 2 with one partner on goalkeeper + defence and the other on midfield + attack.
 First to 3, 5, 7 or 10 goals. A ball that stays with one row for 10 seconds is dropped in again. Online, the match starts once everyone has
 touched the table; the host runs it at a fixed 120 steps a second and sends about 30 snapshots a second, and each phone shows its own moves

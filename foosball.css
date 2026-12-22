@@ -38,3 +38,43 @@
   #view[data-kind="game-foosball"] .mp-game { grid-template-columns: minmax(0, 1fr) 84px; grid-template-rows: auto auto 1fr; grid-template-areas: "top top" "status status" "main emotes"; column-gap: 10px; }
   #view[data-kind="game-foosball"] .mp-game > #g-emotes { display: grid; grid-template-columns: 1fr 1fr; align-content: start; max-width: none; }
 }
+
+/* ---------- controls bar: hint + switch, or joystick + Kick ---------- */
+.fb-bar { display: flex; align-items: center; justify-content: center; gap: 8px 12px; width: 100%; max-width: 560px; margin: 0 auto; min-width: 0; }
+.fb-stick, .fb-kick { display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.fb-mode { flex: none; min-height: 40px; padding: 0 12px; font-size: 13px; white-space: nowrap; } .fb-mode[hidden] { display: none; }
+.fb-root.pad:not(.over) .fb-hint { display: none; }
+.fb-root.pad:not(.over) .fb-bar { justify-content: space-between; } .fb-root.pad.swap .fb-bar { flex-direction: row-reverse; }
+.fb-root.pad:not(.over) .fb-stick { display: grid; place-items: center; flex: none; width: 160px; height: 92px; cursor: grab; }
+.fb-track { position: relative; width: 152px; height: 64px; border-radius: 99px; background: rgba(255, 255, 255, .09); border: 2px solid rgba(255, 255, 255, .3); box-sizing: border-box; display: grid; place-items: center; }
+.fb-track::before, .fb-track::after { content: ''; position: absolute; width: 9px; height: 9px; border: solid rgba(255, 255, 255, .6); border-width: 3px 0 0 3px; }
+.fb-track::before { left: 14px; transform: rotate(-45deg); } .fb-track::after { right: 14px; transform: rotate(135deg); }
+.fb-track i { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fff3cf, #e3b64a 60%, #a9781c); box-shadow: 0 3px 8px rgba(0, 0, 0, .5); }
+.fb-stick.on .fb-track { border-color: var(--gold); }
+.fb-root.pad:not(.over) .fb-kick { display: block; flex: none; width: 92px; height: 92px; border-radius: 50%; border: 3px solid #ffb3a6; background: #c93224; color: #fff; font: 800 20px/1 var(--sans); box-shadow: 0 5px 0 #7c1a10; cursor: pointer; }
+.fb-kick.on { transform: translateY(4px); box-shadow: 0 1px 0 #7c1a10 !important; } .fb-kick:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* the table lies on its side: the stick goes up and down */
+.fb-root.pad.land:not(.over) .fb-stick { width: 116px; height: 168px; }
+.fb-root.land .fb-track { width: 64px; height: 156px; }
+.fb-root.land .fb-track::before { left: auto; top: 14px; transform: rotate(45deg); } .fb-root.land .fb-track::after { right: auto; bottom: 14px; transform: rotate(225deg); }
+@media (orientation: landscape) {   /* stick and Kick at the two edges, under the thumbs */
+  .fb-root.pad:not(.over) { display: grid; grid-template-columns: 124px minmax(0, 1fr) 124px; grid-template-rows: auto auto minmax(0, 1fr); gap: 6px 12px; align-items: start; }
+  .fb-root.pad:not(.over) .fb-bar { display: contents; }
+  .fb-root.pad:not(.over) .fb-hud { grid-column: 1 / -1; grid-row: 1; }
+  .fb-root.pad:not(.over) .fb-board { grid-column: 2; grid-row: 2 / 4; }
+  .fb-root.pad:not(.over) .fb-mode { grid-column: 3; grid-row: 2; width: 100%; padding: 0 4px; }
+  .fb-root.pad:not(.over) .fb-stick, .fb-root.pad:not(.over) .fb-kick { grid-column: 1; grid-row: 3; align-self: end; justify-self: center; }
+  .fb-root.pad:not(.over, .swap) .fb-kick, .fb-root.pad.swap:not(.over) .fb-stick { grid-column: 3; }
+  .fb-root.pad:not(.over) .fb-kick { width: 112px; height: 112px; margin-bottom: 12px; font-size: 23px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .fb-bar { display: contents; } .fb-root:not(.pad) .fb-mode, .fb-root.over .fb-mode { grid-column: 1; grid-row: 3; }
+  .fb-root.pad:not(.over) .fb-hud { grid-column: 1; grid-row: 1; gap: 3px; } .fb-root.pad:not(.over) .fb-board { grid-row: 1 / 4; }
+  .fb-root.pad:not(.over) .fb-mode { grid-row: 1; }
+  .fb-root.pad.land:not(.over) .fb-stick { height: min(168px, 40vh); } .fb-root.pad.land .fb-track { height: min(156px, 38vh); }
+  .fb-root.pad:not(.over) .fb-kick { width: 104px; height: 104px; margin-bottom: 6px; }
+  .fb-root.pad:not(.over) + .fb-foot { left: auto; right: max(var(--sp-edge, 12px), env(safe-area-inset-right)); top: 50px; bottom: auto; width: 124px; } .fb-root.pad:not(.over) + .fb-foot .b { width: 100%; padding-inline: 4px; font-size: 13px; }
+  /* online: reactions move up beside the room buttons so both thumbs have room */
+  #view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad:not(.over)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "emotes top" "status status" "main main"; }
+  #view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad:not(.over)) > #g-emotes { display: flex; justify-self: start; align-self: center; overflow-x: auto; }
+}

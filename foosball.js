@@ -100,7 +100,9 @@ const FOOS = (() => {
   const slideAll = (sim, p, u) => { const g = p.side === 0 ? 1 : -1; for (const i of rodsOf(p)) setTarget(sim, i, clamp(u, -1, 1) * g * RODS[i].max); };
   // the rod a kick should use: the player's rod closest to the ball
   const kickRod = (sim, p) => rodsOf(p).reduce((a, i) => Math.abs(RODS[i].y - sim.ball.y) < Math.abs(RODS[a].y - sim.ball.y) ? i : a);
-  return { W, H, R, GOAL, HW, HD, TPS, DT, FWD, KICK_V, VMAX, RAISE, SWEEP, HOLD, KICK_END, RODS, OWN, fresh, copy, foot, lifted, setTarget, kick, step, rodsOf, slideAll, kickRod, clamp };
+  // joystick: how far the stick is pushed (-1..1) → how fast the players slide (u per second). A small dead zone, gentle near the middle.
+  const stick = d => { const a = Math.min(1, Math.abs(d)); return a < 0.1 ? 0 : Math.sign(d) * Math.pow((a - 0.1) / 0.9, 1.4) * 5.5; };
+  return { stick, W, H, R, GOAL, HW, HD, TPS, DT, FWD, KICK_V, VMAX, RAISE, SWEEP, HOLD, KICK_END, RODS, OWN, fresh, copy, foot, lifted, setTarget, kick, step, rodsOf, slideAll, kickRod, clamp };
 })();
 
 /* ======================================================================================= */
@@ -303,6 +305,11 @@ const FoosballView = (() => {
   const esc = s => UI.esc(s), { W, H, R, RODS } = FOOS, MX = 52, MY = 50, TW = W + 2 * MX, TH = H + 2 * MY;
   const COL = [['#ff8d7a', '#e0402f', '#8f1c10'], ['#8fc0ff', '#2c6fdd', '#123a80']];
 
+  // how this phone steers: 0 = drag on the table, 1 = joystick left + kick right, 2 = joystick right + kick left
+  const CTL = 'cardroom.foosball.ctl', num = k => { try { return +localStorage.getItem(k) || 0; } catch { return 0; } };
+  const controls = () => { const v = num(CTL); return v === 1 || v === 2 ? v : 0; };
+  const setControls = v => { try { localStorage.setItem(CTL, v); if (v) localStorage.setItem(CTL + '.side', v); } catch {} };
+
   function hudHTML(st, me) {
     const mine = st.players[me], team = t => {
       const names = st.players.filter(p => p.team === t).map(p => esc(p.name) + (p.away ? ' <em>(away)</em>' : '')).join(' &amp; ');
@@ -313,7 +320,10 @@ const FoosballView = (() => {
 
   // o: { frame(now) → { sim, phase, left, paused, events }, locals() → player numbers on this phone, onInput(pi, u, k), reserve() → px kept free below (short landscape screens put everything beside the table instead) }
   function mount(root, o) {
-    root.innerHTML = '<div class="fb-hud"></div><div class="fb-board"><canvas tabindex="0" role="img"></canvas></div><p class="fb-hint"></p>';
+    root.innerHTML = '<div class="fb-hud"></div><div class="fb-board"><canvas tabindex="0" role="img"></canvas></div><div class="fb-bar"><p class="fb-hint"></p>'
+      + '<div class="fb-stick" aria-hidden="true"><div class="fb-track"><i></i></div></div><button type="button" class="b b-ghost fb-mode"></button><button type="button" class="fb-kick">Kick</button></div>';
+    const bar = root.querySelector('.fb-bar'), stickEl = root.querySelector('.fb-stick'), knob = stickEl.querySelector('i'), modeBtn = root.querySelector('.fb-mode'), kickBtn = root.querySelector('.fb-kick');
+    let ctl = controls(), stickId = null, push = 0;
     const hud = root.querySelector('.fb-hud'), box = root.querySelector('.fb-board'), cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), hint = root.querySelector('.fb-hint');
     let st = null, me = -1, land = false, k = 1, dpr = 1, bg = null, raf = 0, dead = false, cur = null, hudHtml = '', goals = -1, wasOver = null, trail = [], goalAt = 0, sizeKey = '';
     const us = {}, ptrs = new Map(), keys = new Set(); let keyAt = 0;
@@ -328,14 +338,14 @@ const FoosballView = (() => {
       if (dead) return;
       const w = box.clientWidth; if (!w) return;
       const z = box.getBoundingClientRect().width / w || 1, scr = root.closest('#view') || document.documentElement, sr = scr.getBoundingClientRect();
-      const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches, room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z));
+      const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches, room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
       const p = Math.min(w / TW, room / TH), l = Math.min(w / TH, room / TW), nl = l > p * 1.05, nk = Math.min(nl ? l : p, 1.05);
       const key = [nl, nk.toFixed(4), devicePixelRatio].join(); if (key === sizeKey) return; sizeKey = key;
-      land = nl; k = nk; dpr = Math.min(2.5, devicePixelRatio || 1); bg = null; trail = [];
+      land = nl; root.classList.toggle('land', land); letGo(); k = nk; dpr = Math.min(2.5, devicePixelRatio || 1); bg = null; trail = [];
       const cw = Math.round((land ? TH : TW) * k), ch = Math.round((land ? TW : TH) * k);
       cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); renderHint();
     }
-    const ro = new ResizeObserver(resize); ro.observe(box); ro.observe(root.parentElement || root); const above = document.getElementById('mp-status'); if (above) ro.observe(above); addEventListener('resize', resize);
+    const ro = new ResizeObserver(resize); ro.observe(box); ro.observe(bar); ro.observe(root.parentElement || root); const above = document.getElementById('mp-status'); if (above) ro.observe(above); addEventListener('resize', resize);
 
     // draw in table coordinates, whichever way round the table is
     function table(g, s) {
@@ -422,6 +432,7 @@ const FoosballView = (() => {
     cv.addEventListener('pointerdown', e => {
       if (!st) return; const raw = pt(e), pi = who(raw); if (pi === undefined || pi < 0) return;
       e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch {}
+      if (padOn()) { send(pi, false); return; }   // the joystick and Kick button do the work; a touch here only says "ready"
       const p = own(pi, raw), mouse = e.pointerType === 'mouse', second = [...ptrs.values()].some(q => q.pi === pi);
       if (mouse || second) { send(pi, true); if (mouse) return; }   // a second finger kicks at once
       ptrs.set(e.pointerId, { pi, x: p.x, y: p.y, t: e.timeStamp, moved: 0, second, pts: [{ y: p.y, x: p.x, t: e.timeStamp }], flick: 0 });
@@ -429,6 +440,7 @@ const FoosballView = (() => {
     });
     cv.addEventListener('pointermove', e => {
       if (!st) return;
+      if (padOn()) return;
       if (e.pointerType === 'mouse') {      // the mouse steers without a button held; with two players it only drives the first
         const pi = o.locals()[0]; if (pi === undefined || pi < 0) return; if (cur?.phase === 'wait' && !st.players[pi].ready) return;
         slide(pi, (own(pi, pt(e)).x - W / 2) / (W * .36)); return;
@@ -442,6 +454,33 @@ const FoosballView = (() => {
     });
     const lift = e => { const q = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (q && !q.second && e.type === 'pointerup' && e.timeStamp - q.t < 220 && q.moved < 26) send(q.pi, true); };
     cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('contextmenu', e => e.preventDefault());
+
+    /* ---- joystick and Kick button (one player per phone) ---- */
+    const alone = () => { const l = o.locals(); return l.length === 1 && l[0] >= 0; };
+    const padOn = () => ctl > 0 && alone();
+    function letGo() { stickId = null; push = 0; knob.style.transform = ''; stickEl.classList.remove('on'); }
+    function lean(e) {
+      const r = stickEl.getBoundingClientRect(), t = stickEl.firstChild.getBoundingClientRect(), half = Math.max(24, ((land ? t.height : t.width) - (land ? t.width : t.height)) / 2);
+      const d = FOOS.clamp((land ? e.clientY - r.top - r.height / 2 : e.clientX - r.left - r.width / 2) / half, -1, 1);
+      push = FOOS.stick(vecToView(land ? 0 : d, land ? d : 0)[0]);
+      const px = d * (land ? knob.parentElement.clientHeight - knob.offsetHeight : knob.parentElement.clientWidth - knob.offsetWidth) / 2;
+      knob.style.transform = land ? `translateY(${px}px)` : `translateX(${px}px)`;
+    }
+    stickEl.addEventListener('pointerdown', e => {
+      if (!st || !padOn() || stickId !== null) return; e.preventDefault();
+      stickId = e.pointerId; try { stickEl.setPointerCapture(e.pointerId); } catch {}
+      stickEl.classList.add('on'); lean(e); send(o.locals()[0], false);
+    });
+    stickEl.addEventListener('pointermove', e => { if (e.pointerId === stickId) lean(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(t, e => { if (e.pointerId === stickId) letGo(); });
+    kickBtn.addEventListener('pointerdown', e => { if (!st || !padOn()) return; e.preventDefault(); kickBtn.classList.add('on'); send(o.locals()[0], true); });   // on touch, not on release: no delay
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) kickBtn.addEventListener(t, () => kickBtn.classList.remove('on'));
+    kickBtn.addEventListener('click', e => { if (e.detail === 0 && st && padOn()) send(o.locals()[0], true); else cv.focus({ preventScroll: true }); });   // detail 0: pressed with a keyboard or a screen reader
+    for (const n of [stickEl, kickBtn]) n.addEventListener('contextmenu', e => e.preventDefault());
+    modeBtn.addEventListener('click', () => {
+      ctl = ctl ? 0 : num(CTL + '.side') === 2 ? 2 : 1; setControls(ctl); letGo(); ptrs.clear(); renderHint(); resize(); cv.focus({ preventScroll: true });
+      UI.announce(ctl ? 'Joystick controls on' : 'Drag controls on');
+    });
 
     const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, WASD = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
     const keyFor = code => {                 // → { pi, dx } to slide, { pi, kick } to kick
@@ -457,11 +496,15 @@ const FoosballView = (() => {
       const a = keyFor(e.code); if (!a) return; e.preventDefault(); if (e.repeat) return;
       if (a.kick) send(a.pi, true); else { keys.add(e.code); send(a.pi, false); }
     };
-    const offKey = e => keys.delete(e.code), blur = () => { keys.clear(); ptrs.clear(); };
+    const offKey = e => keys.delete(e.code), blur = () => { keys.clear(); ptrs.clear(); letGo(); };
     addEventListener('keydown', onKey); addEventListener('keyup', offKey); addEventListener('blur', blur);
 
     function renderHint() {
-      if (!st) return; const l = o.locals(), touch = matchMedia('(pointer: coarse)').matches;
+      if (!st) return;
+      root.classList.toggle('pad', padOn()); root.classList.toggle('swap', ctl === 2); root.classList.toggle('over', st.over);
+      modeBtn.hidden = !alone() || st.over; const label = ctl ? 'Use drag' : 'Use joystick'; if (modeBtn.textContent !== label) modeBtn.textContent = label;
+      if (st.over && stickId !== null) letGo();
+      const l = o.locals(), touch = matchMedia('(pointer: coarse)').matches;
       hint.textContent = st.over ? '' : !l.length || l[0] < 0 ? 'You are watching this game.'
         : touch ? 'Drag to slide your players. Tap, or flick forward, to kick.' : l.length > 1 ? (land ? 'Left: ↑ ↓ to slide, Space to kick. Right: W S to slide, F to kick.' : 'Bottom: ← → to slide, Space to kick. Top: A D to slide, F to kick.') : `Move the mouse or press ${land ? '↑ ↓' : '← →'} to slide. Click or press Space to kick.`;
     }
@@ -471,6 +514,7 @@ const FoosballView = (() => {
       const dt = Math.min(50, now - keyAt); keyAt = now;
       const held = {}; for (const c of keys) { const a = keyFor(c); if (a?.dx) held[a.pi] = (held[a.pi] || 0) + a.dx; }
       for (const pi in held) if (held[pi]) slide(+pi, (us[pi] || 0) + held[pi] * dt * .0042);
+      if (push && padOn()) { const pi = o.locals()[0], u = us[pi] || 0, n = FOOS.clamp(u + push * dt / 1000, -1, 1); if (n !== u) slide(pi, n); }
       cur = o.frame(performance.now()); if (cur?.events?.length) events(cur.events);
       draw(now);
     }
@@ -496,7 +540,7 @@ const FoosballView = (() => {
   function local(game) {
     return now => { game.advance(now); const st = game.st, a = st.phase === 'play' && !st.paused ? game.acc : 0, sim = FOOS.copy(st.sim); sim.ball.x += sim.ball.vx * a; sim.ball.y += sim.ball.vy * a; const events = game.shown || []; game.shown = []; return { sim, phase: st.phase, left: st.left, paused: st.paused, events }; };
   }
-  return { mount, local, hudHTML };
+  return { mount, local, hudHTML, controls, setControls };
 })();
 
 /* ======================================================================================= */
@@ -527,9 +571,10 @@ const Foosball = (() => {
       <div class="opts">
         <label>Game ${sel('mode', [1, 2], v => v === 1 ? 'You vs computer' : '2 players, one phone')}</label>
         ${setup.mode === 1 ? `<label>Computer skill ${sel('level', [0, 1, 2], v => ['Easy', 'Medium', 'Hard'][v])}</label>` : ''}
+        ${setup.mode === 1 ? `<label>Controls <select data-ctl>${['Drag on the table', 'Joystick left, Kick right', 'Joystick right, Kick left'].map((t, v) => `<option value="${v}" ${FoosballView.controls() === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
         <label>Play to ${sel('to', [3, 5, 7, 10], v => v + ' goals')}</label>
       </div>
-      <p class="hint small">${setup.mode === 1 ? 'You are <b>red</b>. <b>Drag</b> to slide all your players together, and <b>tap</b> or <b>flick forward</b> to kick with the row nearest the ball.' : 'Lay the phone between you: each player drags and taps on <b>their own half</b> of the table.'}</p>
+      <p class="hint small">${setup.mode === 1 ? `You are <b>red</b>. ${FoosballView.controls() ? 'Push the <b>joystick</b> to slide all your players together, and press <b>Kick</b> to kick with the row nearest the ball. Turn your phone on its side for an up-and-down stick.' : '<b>Drag</b> to slide all your players together, and <b>tap</b> or <b>flick forward</b> to kick with the row nearest the ball.'}` : 'Lay the phone between you: each player drags and taps on <b>their own half</b> of the table.'}</p>
       ${saved && !saved.over && saved.sim ? '<button class="b b-ghost wide" data-k="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-k="start">Start game</button>
     </div>`;
@@ -553,7 +598,9 @@ const Foosball = (() => {
     if (k === 'again') return start();
     if (k === 'menu') { const go = () => { game.stop(); save(); view?.destroy(); view = null; game = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && game && go()); else go(); }
   }
-  function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); if (!game) renderSetup(); } }
+  function onChange(e) {
+    if ('ctl' in e.target.dataset) { FoosballView.setControls(+e.target.value); renderSetup(); el.querySelector('[data-ctl]').focus(); return; }
+    const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); if (!game) renderSetup(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); view?.destroy(); view = null; game = null; if (el) el.onclick = el.onchange = null; el = null; }
   return { mount, unmount, get game() { return game; } };
