@@ -1,6 +1,6 @@
 # Card Room
 
-An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom** and **Sequence**.
+An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey** and **Foosball**.
 Plain HTML/CSS/JS — no build step, works offline once loaded.
 
 Casino-style look: oval felt table with a padded rail, realistic cards with deal/flip animations,
@@ -88,11 +88,27 @@ Play a card and put a chip of your colour on one of its two spaces, then draw. *
 Hand sizes follow the standard rules (7 / 6 / 6 / 5 cards). Tap a card to light up where it can go, then tap the space.
 The computer players finish their own lines, block fours and use Jacks sparingly. Online, each phone only receives its own hand.
 
+## Air Hockey
+Real-time air hockey with touch, mouse or keyboard. Play the computer (easy / medium / hard), share one screen with a friend (each at your
+own end; on a keyboard Red is W A S D and Blue the arrow keys), or play 2 v 2 with partners guarding the left and right halves.
+First to 3, 5, 7 or 10 goals. The side that concedes gets the puck, and a puck kept at one end for 7 seconds goes to the other.
+Online with 2 or 4 players (computers can fill seats, extra friends watch). The host's phone runs the table at 120 steps a second and sends
+30 snapshots a second. Each guest's phone runs the same physics and predicts ahead, so your own mallet and hits respond at once.
+A game starts when everyone has touched the table; if someone drops out, a computer minds their mallet until they return.
+
+## Foosball
+Table football in real time with the standard 1-2-5-3 rods. Drag to slide your players, tap or flick forward to kick with the row nearest
+the ball (mouse and arrow keys / Space work too). Play the computer (easy / medium / hard), share one phone — each player uses their own
+half of the table — or play online: 1 v 1, or 2 v 2 with one partner on goalkeeper + defence and the other on midfield + attack.
+First to 3, 5, 7 or 10 goals. A ball that stays with one row for 10 seconds is dropped in again. Online, the match starts once everyone has
+touched the table; the host runs it at a fixed 120 steps a second and sends about 30 snapshots a second, and each phone shows its own moves
+at once and corrects itself from those snapshots. The computer plays for anyone who disconnects until they are back. The host can pause.
+
 ## Play with friends (multiplayer)
 Tap **Play with friends** → **Create a room**. Friends open the same site on their phones and either scan the
 QR code, open the shared invite link, or type the 5-letter room code.
 
-- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom or Sequence), starting chips, blinds, number of computer players,
+- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey or Foosball), starting chips, blinds, number of computer players,
   turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
 - **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ Room).
 - **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
@@ -127,7 +143,7 @@ extra services. **Limitation:** on some strict mobile/corporate networks a direc
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
 ### Win history
-Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom and Sequence log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey and Foosball log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).

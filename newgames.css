@@ -1,12 +1,12 @@
 /* ================= Tambola, Indian Rummy and Carrom ================= */
-.t-tambola { --acc: 330 80% 62%; } .t-rummy { --acc: 160 60% 48%; } .t-carrom { --acc: 32 85% 56%; } .t-sequence { --acc: 212 80% 62%; }
+.t-tambola { --acc: 330 80% 62%; } .t-rummy { --acc: 160 60% 48%; } .t-carrom { --acc: 32 85% 56%; } .t-sequence { --acc: 212 80% 62%; } .t-airhockey { --acc: 182 70% 45%; }
 .tam-view, .rum-view, .car-view, .seq-view { padding-bottom: 18px; }
 
 /* online: these games use the full width, with the room bar on top */
-#view[data-kind="game-tambola"] .mp-game, #view[data-kind="game-rummy"] .mp-game, #view[data-kind="game-carrom"] .mp-game, #view[data-kind="game-sequence"] .mp-game { grid-template-columns: 1fr; grid-template-areas: "top" "status" "main" "actions" "emotes"; }
-#view[data-kind="game-tambola"] .mp-game > #g-emotes, #view[data-kind="game-rummy"] .mp-game > #g-emotes, #view[data-kind="game-carrom"] .mp-game > #g-emotes, #view[data-kind="game-sequence"] .mp-game > #g-emotes { display: flex; max-width: 420px; justify-self: end; width: 100%; }
-#view[data-kind="game-tambola"] .mp-game > #g-actions, #view[data-kind="game-rummy"] .mp-game > #g-actions, #view[data-kind="game-carrom"] .mp-game > #g-actions, #view[data-kind="game-sequence"] .mp-game > #g-actions { display: block; align-self: auto; text-align: center; }
-#view[data-kind="game-tambola"] .mp-game > #g-actions:empty, #view[data-kind="game-rummy"] .mp-game > #g-actions:empty, #view[data-kind="game-sequence"] .mp-game > #g-actions:empty { display: none; }
+#view[data-kind="game-tambola"] .mp-game, #view[data-kind="game-rummy"] .mp-game, #view[data-kind="game-carrom"] .mp-game, #view[data-kind="game-sequence"] .mp-game, #view[data-kind="game-airhockey"] .mp-game { grid-template-columns: 1fr; grid-template-areas: "top" "status" "main" "actions" "emotes"; }
+#view[data-kind="game-tambola"] .mp-game > #g-emotes, #view[data-kind="game-rummy"] .mp-game > #g-emotes, #view[data-kind="game-carrom"] .mp-game > #g-emotes, #view[data-kind="game-sequence"] .mp-game > #g-emotes, #view[data-kind="game-airhockey"] .mp-game > #g-emotes { display: flex; max-width: 420px; justify-self: end; width: 100%; }
+#view[data-kind="game-tambola"] .mp-game > #g-actions, #view[data-kind="game-rummy"] .mp-game > #g-actions, #view[data-kind="game-carrom"] .mp-game > #g-actions, #view[data-kind="game-sequence"] .mp-game > #g-actions, #view[data-kind="game-airhockey"] .mp-game > #g-actions { display: block; align-self: auto; text-align: center; }
+#view[data-kind="game-tambola"] .mp-game > #g-actions:empty, #view[data-kind="game-rummy"] .mp-game > #g-actions:empty, #view[data-kind="game-sequence"] .mp-game > #g-actions:empty, #view[data-kind="game-airhockey"] .mp-game > #g-actions:empty { display: none; }
 
 /* ---------- Tambola ---------- */
 .tam { display: flex; flex-direction: column; gap: 12px; max-width: min(100%, 820px); margin: 0 auto; }
@@ -283,3 +283,34 @@ body #view[data-kind="lobby"] .lb-bar { margin-bottom: 0; padding-bottom: max(12
   body > .bar h1 { min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body > .bar .help-btn .help-t { display: none; }
 }
+
+/* ---------- Air Hockey ---------- */
+.ah-root { width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.ah-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; max-width: 760px; margin: 0 auto; }
+.ah-top > small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ah-side { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 2px solid transparent; }
+.ah-side.s1 { flex-direction: row-reverse; } .ah-side.me { border-color: var(--gold); }
+.ah-side i { flex: none; width: 14px; height: 14px; border-radius: 50%; } .ah-side.s0 i { background: #e8493d; } .ah-side.s1 i { background: #4b86f5; }
+.ah-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .ah-side.s1 .ah-n { text-align: right; } .ah-n em { color: var(--muted); }
+.ah-side b { font: 800 24px/1.15 var(--sans); font-variant-numeric: tabular-nums; }
+.ah-msg { text-align: center; font-weight: 650; font-size: 13px; line-height: 20px; min-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ah-board { width: 100%; min-width: 0; }
+.ah-board canvas { display: block; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; border-radius: 20px; }
+.ah-board canvas:focus { outline: none; } .ah-board canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.ah-foot { display: flex; gap: 8px; max-width: 560px; margin: 8px auto 0; } .ah-foot .b { flex: 1; min-height: 44px; }
+.ah-art, .ah-hero { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.ah-m { width: 38px; height: 38px; border-radius: 50%; flex: none; background: radial-gradient(circle, var(--a) 0 32%, var(--c) 34% 46%, var(--b) 48%); --a: #ff8a7a; --b: #dc3b30; --c: #8d1b14; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
+.ah-m.s1 { --a: #8db8ff; --b: #2a63d8; --c: #123782; } .ah-puck { width: 24px; height: 24px; border-radius: 50%; flex: none; background: #23282c; border: 3px solid #8b949a; box-sizing: border-box; }
+.ah-hero .ah-m { width: 56px; height: 56px; } .ah-hero .ah-puck { width: 34px; height: 34px; }
+@media (orientation: landscape) and (max-height: 560px) {   /* phone on its side: the table needs every pixel of height */
+  .ah-root { gap: 3px; } .ah-hud { display: flex; align-items: center; gap: 12px; } .ah-top { flex: 1 1 62%; margin: 0; } .ah-msg { flex: 1 1 38%; }
+  .ah-side { padding: 0 10px; } .ah-side b { font-size: 20px; }
+  /* buttons and reactions go beside the table, not under it */
+  #view.ah-view:has(.ah-foot) { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; align-items: center; padding-bottom: 6px; }
+  .ah-foot { flex-direction: column; margin: 0; width: 100%; } .ah-foot .b { flex: none; width: 100%; padding-inline: 6px; font-size: 14px; }
+  #view[data-kind="game-airhockey"] .mp-game { grid-template-columns: minmax(0, 1fr) 100px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "status status" "main emotes"; column-gap: 10px; }
+  #view[data-kind="game-airhockey"] .mp-game > #g-emotes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-self: center; overflow: visible; }
+  #view[data-kind="game-airhockey"] .mp-game > #g-emotes button { min-width: 0; width: 100%; padding: 0; min-height: 34px; height: 34px; }
+}
+@media (min-width: 760px) and (min-height: 600px) { .ah-n, .ah-msg { font-size: 16px; } .ah-side b { font-size: 30px; } .ah-top > small { font-size: 14px; } }
+.ah-art { gap: 5px; } .ah-art .ah-m { width: 32px; height: 32px; } .ah-art .ah-puck { width: 20px; height: 20px; }
