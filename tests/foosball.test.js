@@ -189,9 +189,12 @@ test('online: a reloaded host carries on with the same score after a countdown',
   assert.deepEqual([...st.score], [2, 1]); assert.equal(st.phase, 'count'); assert.notEqual(st.gid, gid, 'phones start a fresh copy'); back.stopGame();
 });
 
-test('joystick: still in the middle, faster the further it is pushed, the same both ways', () => {
-  assert.equal(FOOS.stick(0), 0); assert.equal(FOOS.stick(0.08), 0);
-  let last = 0; for (let d = 0.15; d <= 1; d += 0.05) { const v = FOOS.stick(d); assert.ok(v > last); assert.equal(FOOS.stick(-d), -v); last = v; }
-  assert.equal(FOOS.stick(3), FOOS.stick(1));
-  assert.ok(2 / FOOS.stick(1) < 0.5, 'end to end in under half a second');
+test('the ball rolls like a ball: slow ones stop, corners let it out gently, and a clean kick is the hardest', () => {
+  const slow = table(340, 600, 60, 0); run(slow, 360); assert.equal(Math.hypot(slow.ball.vx, slow.ball.vy), 0);
+  for (const [x, y] of [[20, 20], [130, 140], [660, 1180], [600, 1060]]) {
+    let top = 0; const c = table(x, y); run(c, 360, s => { top = Math.max(top, Math.hypot(s.ball.vx, s.ball.vy)); if (s.ball.x > 160 && s.ball.x < 520 || s.ball.y > 152 && s.ball.y < 1048) s.out = true; });
+    assert.ok(c.out, `corner ${x},${y} is not a trap`); assert.ok(top < 300, 'not thrown out: ' + top);
+  }
+  const out = (d, v = 0) => { const q = FOOS.RODS[3], s = table(q.men[2], q.y + q.dir * d, 0, -q.dir * v); FOOS.kick(s, 3); let best = 0; run(s, 12, t => { best = Math.max(best, t.ball.vy * q.dir); }); return best; };
+  assert.ok(out(22) > out(-40) + 200); assert.ok(out(22) > out(60) + 150); assert.ok(out(42, 600) > out(22) + 30, "met at the same spot, a ball coming at the foot comes off harder");
 });
