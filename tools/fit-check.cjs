@@ -32,7 +32,7 @@ const measure = game => {
   await Promise.all([0, 1, 2].map(async () => {
     for (let game; (game = jobs.shift());) {
       const page = await browser.newPage({ viewport: { width: 402, height: 874 }, serviceWorkers: 'block' }), at = n => bad.push(`${game} ${n}`);
-      page.on('pageerror', e => at('error: ' + e.message));
+      page.on('pageerror', e => /^ResizeObserver loop/.test(e.message) || at('error: ' + e.message));   // that one is only Safari saying "the rest next frame"
       try {
         await page.addInitScript(g => localStorage.setItem('cardroom.rulesSeen', JSON.stringify(g)), Object.keys(GAMES));
         await page.goto(`http://127.0.0.1:${server.address().port}/#${game}`); await page.locator('#view button').first().waitFor();
@@ -40,8 +40,13 @@ const measure = game => {
           if (stage === 'game' && game !== 'blackjack') { await page.locator('#view button', { hasText: /^\s*start/i }).first().click(); await page.waitForTimeout(900); }
           for (const [width, height] of SCREENS) {
             await page.setViewportSize({ width, height }); await page.waitForTimeout(260);
-            const m = await page.evaluate(measure, game), where = `${stage} ${width}x${height}: `;
-            if (stage === 'setup' && game !== 'blackjack') m.cut = m.cut.filter(c => /^start/i.test(c));   // the rest of a setup page may scroll
+            const where = `${stage} ${width}x${height}: `; let m;
+            for (const end = Date.now() + 5000; ;) {   // Safari's engine can need a second to redraw without a graphics chip; what is still wrong after five is a real fault
+              m = await page.evaluate(measure, game);
+              if (stage === 'setup' && game !== 'blackjack') m.cut = m.cut.filter(c => /^start/i.test(c));   // the rest of a setup page may scroll
+              if (!(m.cut.length || m.slide > 1 || (stage === 'game' && m.board < GAMES[game])) || Date.now() > end) break;
+              await page.waitForTimeout(100);
+            }
             if (m.cut.length) at(where + m.cut.slice(0, 4).join(', '));
             if (m.slide > 1) at(`${where}slides sideways by ${m.slide}`);
             if (stage === 'game' && m.board < GAMES[game]) at(`${where}the board uses only ${Math.round(m.board * 100)}% of the screen`);
