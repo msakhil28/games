@@ -365,7 +365,7 @@ html body #view.menu .arcade-dock > :is(button, a)[aria-current=true] { backgrou
 .b:active:not(:disabled), .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
 dialog, #settings, body:has(#view.menu) #settings { background: var(--t-surface); color: var(--t-ink); --ink: var(--t-ink); --muted: var(--t-ink2); border: 0; }
 .cs-card, body:has(#view.menu) #settings .cs-card { background: var(--t-well); border-color: var(--t-line); }
-body:has(#view.menu) #settings :is(.cs-head h2, .cs-balance b, .cs-step b, input) { color: var(--t-ink); }
+:is(body:has(#view.menu) #settings, #settings#settings) :is(.cs-head h2, .cs-balance b, .cs-step b, input) { color: var(--t-ink); }
 body:has(#view.menu) #settings :is(.cs-close, .cs-quick button, .cs-go:not(.primary), .cs-upd-btn:not(.primary)) { background: var(--t-surface2); color: var(--t-ink); border: 0; }
 #view :is(.btn, .b) b { color: inherit; }
 
@@ -574,3 +574,10 @@ body { height: max(var(--app-h, 0px), 100dvh); }
 
 /* game rooms: the header sits on the same backdrop, so there is no seam beside it on phones with a camera strip */
 body:has(#view:not(.menu)) .bar { background: transparent; }
+/* joining a room: what the host sees while a friend connects, and the small technical line after a failure */
+.joining { display: grid; gap: 6px; margin-top: 10px; padding: 11px 14px; border-radius: 18px; background: var(--t-well); color: var(--t-ink); font-size: 14.5px; line-height: 1.4; } .joining p { margin: 0; } .joining .bad b { color: var(--t-red); }
+:root[data-theme="dark"] .joining .bad b { color: #FF9AA8; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .joining .bad b { color: #FF9AA8; } }
+.spinner.tiny { display: inline-block; width: 15px; height: 15px; border-width: 2.5px; vertical-align: -2px; margin: 0 5px 0 0; }
+.diag { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--t-ink2); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .diag:empty { display: none; }
+.bar-why { color: var(--t-warn) !important; }
+:root[data-theme="dark"] .mp-home .error { color: #FF9AA8; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mp-home .error { color: #FF9AA8; } }

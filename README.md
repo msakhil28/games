@@ -148,8 +148,19 @@ QR code, open the shared invite link, or type the 5-letter room code.
 
 How it works: peer-to-peer WebRTC via [PeerJS](https://peerjs.com) (vendored in `vendor/`). The host's phone runs
 the game; the free public PeerJS server is only used to introduce the phones to each other. No backend needed.
-Keep the host's screen on (the app requests a screen wake lock). Some strict mobile networks block direct
-peer-to-peer connections; if a friend can't connect on cellular, join the same Wi-Fi.
+Keep the host's screen on (the app requests a screen wake lock).
+
+**When phones can't connect directly** (VPN, office or hotel Wi-Fi, some mobile networks) the traffic needs a relay (TURN).
+Without any set-up the app tries PeerJS's shared public relays, which are best effort. For a relay you can rely on, put its
+address in `RELAY_URL` at the top of `Ice` in `net.js`; the app fetches the relay list from it whenever a room is made or joined:
+
+- **Metered:** `https://YOUR-APP.metered.live/api/v1/turn/credentials?apiKey=YOUR-TURN-KEY`. Use the TURN credential's API key,
+  which is meant for web pages, never the account's secret key.
+- **Cloudflare:** needs a small Worker that keeps the secret and returns the answer of `generate-ice-servers`.
+
+If joining fails, the message says whether the code is wrong, the host's phone isn't answering, or the networks block the
+connection, with a *Details* line (address types each phone offered: `host`, `srflx` = found through STUN, `relay`). The same is
+in the browser console, marked `[room]`, along with the route a successful connection took.
 
 Testing on one computer: open `index.html?transport=local#mp` in several tabs of the same browser.
 
@@ -169,8 +180,7 @@ blocked? Choose **Listen only** to hear the others without a microphone.
 
 How it works (`voice.js`): the host keeps the voice roster and relays WebRTC offers/answers/ICE candidates over the
 existing room connections (guests are only connected to the host); the player with the lower id always places the call,
-so two phones never call each other at once. Audio uses the same public STUN/TURN servers PeerJS already uses — no
-extra services. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
+so two phones never call each other at once. Audio uses the same STUN/TURN list as the rooms. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
 ### Win history

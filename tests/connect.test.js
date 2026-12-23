@@ -7,8 +7,8 @@ const host = vm.createContext({ console });
 vm.runInContext(read('mp-host.js') + ';this.GAME_LIMITS = GAME_LIMITS; this.gameFit = gameFit;', host);
 const { GAME_LIMITS, gameFit } = host;
 
-const net = vm.createContext({ console, location: { search: '' }, URLSearchParams, BroadcastChannel: function () {} });
-vm.runInContext(read('net.js') + ';this.RoomMemory = RoomMemory; this.RoomRetry = RoomRetry;', net);
+const net = vm.createContext({ console, location: { search: '' }, crypto: require('node:crypto').webcrypto, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, URLSearchParams, BroadcastChannel: function () {} });
+vm.runInContext(read('net.js') + ';this.RoomMemory = RoomMemory; this.RoomRetry = RoomRetry; this.Ice = Ice; this.iceTrace = iceTrace;', net);
 const { RoomMemory, RoomRetry } = net;
 
 const fakeStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
@@ -89,4 +89,25 @@ test('elapsed time reads naturally', () => {
   assert.equal(RoomRetry.since(45000), '45s');
   assert.equal(RoomRetry.since(80000), '1m 20s');
   assert.equal(RoomRetry.since(360000), '6m');
+});
+
+test('relay list: Metered (a plain list) and Cloudflare ({ iceServers }) answers are both understood; useless entries are dropped', () => {
+  const p = x => JSON.parse(JSON.stringify(net.Ice.parse(x)));
+  assert.deepEqual(p([{ urls: 'stun:a:80' }, { urls: 'turns:b:443?transport=tcp', username: 'u', credential: 'c' }]), [{ urls: ['stun:a:80'] }, { urls: ['turns:b:443?transport=tcp'], username: 'u', credential: 'c' }]);
+  assert.deepEqual(p({ iceServers: { urls: ['turn:c:53?transport=udp', 'turn:c:3478'], username: 'u', credential: 'c' } }), [{ urls: ['turn:c:3478'], username: 'u', credential: 'c' }]);
+  assert.deepEqual(p({ error: 'no' }), []); assert.deepEqual(p(null), []);
+  assert.ok(net.Ice.config.iceServers.some(s => [].concat(s.urls).some(u => /^stun:/.test(u))) && net.Ice.config.iceServers.some(s => [].concat(s.urls).some(u => /^turns?:.*tcp/.test(u))), 'STUN and a TCP relay are there without any set-up');
+  assert.equal(net.Ice.config.iceTransportPolicy, 'all');
+});
+
+test('host: the lobby hears about friends who are still connecting, and an app of another version is told which side to update', () => {
+  const c = vm.createContext({ console, Math, JSON, Date, queueMicrotask, setTimeout: () => 0, clearTimeout() {}, setInterval() {}, clearInterval() {}, localStorage: fakeStore(), Voice: { VoiceRoster: class { drop() {} view() { return []; } } }, Store: { fmt: n => '$' + n }, GameLog: { add() {} } });
+  vm.runInContext(read('scoreboard.js') + ';' + read('mp-host.js') + ';this.RoomHost = RoomHost; this.PROTO = ROOM_PROTO;', c);
+  const h = new c.RoomHost({ id: 'H', name: 'Host' }, () => {}), st = () => h.joining.map(x => x.state).join();
+  h.attempt({ id: 1, state: 'connecting' }); assert.equal(st(), 'connecting'); h.attempt({ id: 1, state: 'failed', detail: 'why' }); assert.equal(st(), 'failed'); assert.equal(h.joining[0].detail, 'why');
+  h.attempt({ id: 2, state: 'connecting' }); assert.equal(st(), 'connecting', 'a new try clears the old failure'); h.attempt({ id: 2, state: 'open' }); assert.equal(st(), '');
+  const hello = m => { const got = []; h.hello({ send: x => got.push(x), close() {}, onData() {}, onClose() {} }, { t: 'hello', id: 'G' + Math.random(), name: 'Sam', secret: 's', ...m }); return got.find(x => x.t === 'welcome' || x.t === 'error'); };
+  assert.equal(hello({}).t, c.PROTO === 1 ? 'welcome' : 'error', 'an app from before version numbers counts as 1');
+  assert.equal(hello({ proto: c.PROTO }).t, 'welcome'); assert.equal(hello({ proto: c.PROTO + 1 }).code, 'version'); assert.match(hello({ proto: c.PROTO + 1 }).msg, /host’s Card Room is an older/);
+  assert.match(hello({ id: 'H' }).msg, /already the host/);
 });

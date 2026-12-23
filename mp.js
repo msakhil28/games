@@ -1,13 +1,11 @@
 // Multiplayer client: home (create/join), lobby, game tables, room menu.
 // The host's device also uses this UI; its actions go straight into its RoomHost instead of over the network.
 const MP = (() => {
-  const idStore = Net.local ? sessionStorage : localStorage; // test mode: every tab is a different player
-  const myId = idStore.getItem('cardroom.clientId') || ('p-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
-  idStore.setItem('cardroom.clientId', myId);
-  const mySecret = idStore.getItem('cardroom.secret') || ('s-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''));
-  idStore.setItem('cardroom.secret', mySecret);
+  // Who this tab plays as and where it keeps that (see Ident in net.js). Settled by identify() before the screen is drawn; never changes while in a room.
+  let idStore = Ident.store, myId = Ident.id, mySecret = Ident.secret;
+  async function identify() { await Ident.claim(); idStore = Ident.store; myId = Ident.id; mySecret = Ident.secret; }
   const SESSION = 'cardroom.session';
-  const memStore = idStore;          // the last room joined (code, time, name): kept for 6 hours so a closed app can rejoin with one tap
+  const memStore = { getItem: k => idStore.getItem(k), setItem: (k, v) => idStore.setItem(k, v), removeItem: k => idStore.removeItem(k) };          // the last room joined (code, time, name): kept for 6 hours so a closed app can rejoin with one tap
   const HOSTKEY = 'cardroom.host';   // a snapshot of the room we host (game included), so a reload or an app restart doesn't lose it
   // What lets a refreshed page pick the room back up. Kept (like the "Rejoin" card) for 6 hours, and — outside test mode — in
   // localStorage, so it survives the app being closed and reopened, not just a refresh.
@@ -29,6 +27,7 @@ const MP = (() => {
   let el = null, role = null, host = null, conn = null, view = null;
   let status = 'home', error = '', code = '', prefill = '', intentional = false;
   let nameErr = '', joinErr = '', rejoinErr = '', invite = null;   // errors shown under their own field; invite = { code, host } when opened from a link
+  let joinDiag = '', stage = '';   // technical details of the last failed join; how far the current one has come
   let slowT = null, slow = false, reconStart = 0, reconTick = null, wakeState = 'idle', hintGone = false, copiedAt = 0;
   let lastMsg = '', celebrated = '';
   let toasts = [], emotes = {}, bjBet = 0, raiseTo = 0, lastTurnKey = -1, wasMyTurn = false;
@@ -61,20 +60,21 @@ const MP = (() => {
     const name = (quiet && myName()) || readName(); if (!name) return;
     c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 5) { joinErr = c.length ? `Room codes have 5 letters or numbers, and you typed ${c.length}. Check the code with the host.` : 'Enter the 5-character room code from the host, or tap Scan QR.'; return render(); }
-    intentional = false; error = nameErr = joinErr = rejoinErr = ''; role = 'guest'; code = c;
+    intentional = false; error = nameErr = joinErr = rejoinErr = joinDiag = stage = ''; role = 'guest'; code = c;
     if (status !== 'reconnecting') { status = 'connecting'; startSlow(); }
     render();
     try {
-      const cn = await Net.join(c);
+      const cn = await Net.join(c, s => { stage = s; if (status === 'connecting') render(); });
       if (intentional) return cn.close();
       attach(cn);
-      cn.send({ t: 'hello', id: myId, name, secret: mySecret });
+      cn.send({ t: 'hello', id: myId, name, secret: mySecret, proto: ROOM_PROTO });
     } catch (e) {
       if (status === 'reconnecting') return scheduleRetry();
-      stopSlow(); role = null; status = 'home';
+      if (intentional) return;   // cancelled while it was still trying
+      stopSlow(); role = null; status = 'home'; code = ''; joinDiag = e.detail || '';
       const mem = RoomMemory.load(memStore);
       if (viaMemory || (mem && mem.code === c)) rejoinErr = e.kind === 'nocode' ? `Room ${c} isn’t there any more. The host may have closed it. Tap Forget, then ask them for a new code.` : e.message;
-      else joinErr = e.message;
+      else { joinErr = e.message; prefill = c; }   // keep the code, so trying again is one tap
       render();
     }
   }
@@ -96,6 +96,7 @@ const MP = (() => {
     switch (m.t) {
       case 'ping': conn?.send({ t: 'pong' }); break;
       case 'welcome':
+        if ((m.proto || 1) !== ROOM_PROTO) return leave('This app and the host’s are different versions. Both of you: open Settings, tap Update, then join again.', 'join');
         code = m.code || code; clearTimeout(retry); retry = null; clearInterval(reconTick); stopSlow();
         if (status === 'reconnecting') toast('Reconnected');
         status = 'room'; invite = null; prefill = ''; keepAwake(); voice?.linkRestored();
@@ -149,6 +150,8 @@ const MP = (() => {
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
     clearTimeout(hostSaveT); hostSaveT = null; keepDrop(SESSION); keepDrop(HOSTKEY); RoomMemory.clear(memStore);   // leaving on purpose (or being removed) forgets the room
+    if (role === 'guest' && status === 'connecting' || kind === 'join') prefill = code;
+    joinDiag = stage = '';
     role = null; view = null; status = 'home'; error = kind === 'join' ? '' : reason || ''; joinErr = kind === 'join' ? reason || '' : ''; rejoinErr = nameErr = ''; code = '';
     releaseWake();
     closeSheet();
@@ -346,8 +349,8 @@ const MP = (() => {
     if (status === 'home') return renderHome();
     if (status === 'connecting' || (status === 'room' && !view)) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
-      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? 'Creating your room…' : `Joining room ${esc(code)}…`}</p>
-        <p class="slow" role="status">${slow ? 'Taking longer than usual - check your Wi-Fi or mobile data.' : ''}</p>
+      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? 'Creating your room…' : stage === 'link' ? `Found room ${esc(code)}. Connecting to the host’s phone…` : `Joining room ${esc(code)}…`}</p>
+        <p class="slow" role="status">${!slow ? '' : stage === 'link' ? 'Taking longer than usual. The host is there, but the networks are slow to connect you.' : 'Taking longer than usual. Check your Wi-Fi or mobile data.'}</p>
         <button class="btn" data-c="cancel">Cancel</button>`);
     }
     if (status === 'reconnecting' && !view) {
@@ -372,20 +375,24 @@ const MP = (() => {
           <button class="btn scan" data-c="scan" aria-label="Scan the room’s QR code with your camera"><span aria-hidden="true">📷</span> Scan QR</button></div>
         <button class="btn primary big" data-c="join" id="mp-join">Join room</button>
         <p id="mp-codeerr" class="error" aria-live="polite"></p>
+        <p id="mp-diag" class="diag"></p>
       </div>
       <div class="or"><span>or start your own</span></div>
       <button class="btn big" data-c="create">Create a room</button>
+      ${Ident.ownTab ? '<p class="hint">Card Room is also open in another tab, so this tab is a separate player with its own name and seat.</p>' : ''}
       ${Net.local ? '<p class="hint">Test mode: rooms only work between tabs of this browser.</p>' : ''}
     </div>`);
     const mem = RoomMemory.load(memStore);
     const inv = invite;
     patch('#mp-rejoin', mem ? `<div class="rejoin-card"><div class="rj-t"><b>Back to your game?</b><small>You were in this room ${esc(ago(mem.at))}. Tap to get back in${mem.name ? ` as ${esc(mem.name)}` : ''}.</small></div>
         <div class="rj-a"><button class="btn primary" data-c="rejoin">Rejoin room ${esc(mem.code)}</button><button class="btn small linky" data-c="forget" aria-label="Forget room ${esc(mem.code)}">Forget</button></div>
-        <p class="error" aria-live="polite">${esc(rejoinErr)}</p></div>` : '');
+        <p class="error" aria-live="polite">${esc(rejoinErr)}</p>${rejoinErr && joinDiag ? `<p class="diag">Details: ${esc(joinDiag)}</p>` : ''}</div>` : '');
     patch('#mp-invite', inv ? `<div class="invite-card"><b>Join ${inv.host ? esc(inv.host) + '’s' : 'this'} room ${esc(inv.code)}?</b><small>Type your name below, then tap Join.</small></div>` : '');
     patch('#mp-notice', esc(error));
     patch('#mp-nameerr', esc(nameErr));
     patch('#mp-codeerr', esc(joinErr));
+    patch('#mp-diag', joinErr && joinDiag ? 'Details: ' + esc(joinDiag) : '');
+    { const box = el.querySelector('#mp-code'); if (box && prefill && !box.value) box.value = prefill; }
     const nm = el.querySelector('#mp-name'); if (nm) nm.setAttribute('aria-invalid', nameErr ? 'true' : 'false');
     const ci = el.querySelector('#mp-code'); if (ci) ci.setAttribute('aria-invalid', joinErr ? 'true' : 'false');
     patch('#mp-join', invite && invite.host ? `Join ${esc(invite.host)}’s room` : 'Join room');
@@ -408,6 +415,14 @@ const MP = (() => {
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) close(); });
     d.addEventListener('cancel', () => d.remove());
     d.showModal();
+  }
+
+  // host only: friends whose phones are still connecting, or couldn't get through
+  function joiningHTML() {
+    if (role !== 'host' || !host || !host.joining.length) return '';
+    const on = host.joining.filter(x => x.state === 'connecting').length, bad = host.joining.filter(x => x.state === 'failed');
+    return `<div class="joining" role="status">${on ? `<p><span class="spinner tiny" aria-hidden="true"></span> ${on > 1 ? on + ' players are' : 'A player is'} connecting…</p>` : ''}
+      ${bad.length ? `<p class="bad"><b>A player couldn’t connect.</b> Their network or yours blocks it. Turn off any VPN, or join the same Wi-Fi, then ask them to try again.</p><p class="diag">Details: ${esc(bad[bad.length - 1].detail)}</p>` : ''}</div>`;
   }
 
   function renderLobby() {
@@ -445,7 +460,7 @@ const MP = (() => {
         ${UI.avatar(m.name, m.id, m.bot)}<span class="nm">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}${m.host ? ' <span class="pill host">Host</span>' : ''}${m.bot ? ' <span class="pill cpu">Computer</span>' : ''}${vcTag(m.id)}${bubble(m.id)}${m.online || m.bot ? '' : ' <em>offline</em>'}</span>
         ${['poker', 'blackjack'].includes(gm) ? `<span class="chips-l">${fmt(m.chips)}</span>` : ''}
         ${isHost && !m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove ${m.bot ? 'computer player ' : ''}${esc(m.name)} from the room">✕</button>` : ''}
-      </li>`).join('')}</ul>`);
+      </li>`).join('')}</ul>${joiningHTML()}`);
     patch('#lb-voice', vcCard());
     patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
@@ -871,8 +886,8 @@ const MP = (() => {
   function vc() {
     if (!voice) voice = Voice.createClient({
       myId, send: m => send(m), onChange: vcChanged, announce: vcAnnounce,
-      // Same STUN/TURN list PeerJS already uses for the room's data connections (no new servers). Test mode stays on this device.
-      adapter: Voice.browserAdapter({ iceServers: Net.local ? [] : window.peerjs?.util?.defaultConfig?.iceServers }),
+      // The same STUN/TURN list as the room's data connections. Test mode stays on this device.
+      adapter: Voice.browserAdapter({ iceServers: Net.local ? [] : Ice.config.iceServers }),
     });
     return voice;
   }
@@ -1218,7 +1233,10 @@ const MP = (() => {
   }
 
   /* ---------- mount ---------- */
-  function mount(container, opts = {}) {
+  let mounting = 0;
+  async function mount(container, opts = {}) {
+    const n = ++mounting;
+    if (!role) { container.innerHTML = '<div class="mp-center"><div class="spinner"></div></div>'; await identify(); if (n !== mounting) return; }
     el = container;
     el.dataset.kind = '';
     el.onclick = onClick; el.onchange = onChange; el.oninput = onInput; el.onkeydown = onKey;
@@ -1239,6 +1257,7 @@ const MP = (() => {
     render();
   }
   function unmount() {
+    mounting++; if (!role) Ident.release();
     turnAttention(false, true); wasMyTurn = false;
     document.querySelectorAll('.emote-pop').forEach(n => n.remove());
     if (scanner) { scanner.stop = true; scanner.stream?.getTracks().forEach(t => t.stop()); scanner.ov.remove(); scanner = null; }
