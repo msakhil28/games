@@ -434,19 +434,24 @@ const MP = (() => {
       <div id="lb-wins"></div>
       <div id="lb-settings"></div>
       <div id="lb-leave"></div>
-    </div><div id="lb-copied" class="sr-only" aria-live="polite"></div><div id="lb-buttons" class="lb-bar"></div>`);
+    </div><div id="g-over"></div><div id="lb-copied" class="sr-only" aria-live="polite"></div><div id="lb-buttons" class="lb-bar"></div>`);
     const isHost = view.hostId === myId, s = view.settings;
     const hostName = view.members.find(m => m.host)?.name || 'The host';
     const n = view.members.length, gm = s.game, fit = gameFit(gm, n), gname = GAME_LIMITS[gm].name;
     const copied = Date.now() - copiedAt < 2000;
-    patch('#lb-games', `<h3>Game</h3>
-      ${isHost ? `<div class="game-grid" role="group" aria-label="Choose a game">${Object.keys(GAME_UI).map(id => {
-        const f = gameFit(id, n), [ic, nm] = GAME_UI[id];
-        return `<button type="button" class="gt${gm === id ? ' on' : ''}${f.ok ? '' : ' nofit'}" data-set="game" data-v="${id}" aria-pressed="${gm === id}">
-          <span class="gt-i" aria-hidden="true">${ic}</span><span class="gt-n">${nm}</span>
+    const N = view.night || null, people = view.members.filter(m => !m.bot).length;
+    patch('#lb-games', N?.started ? nightProgress(N, isHost) : `<h3>${N ? 'Game night' : 'Game'}</h3>
+      ${isHost ? `<div class="seg night-seg" role="group" aria-label="One game or a game night"><button type="button" data-c="night" data-op="off" class="${N ? '' : 'on'}" aria-pressed="${!N}">One game</button><button type="button" data-c="night" data-op="on" class="${N ? 'on' : ''}" aria-pressed="${!!N}">Game night</button></div>
+      ${N ? `<p class="hint small">Tap the games to play, in order. Points from each one add up to the winner of the night.</p>${N.last ? champCard(N.last) : ''}` : ''}
+      <div class="game-grid" role="group" aria-label="${N ? 'Choose the games for the night' : 'Choose a game'}">${Object.keys(GAME_UI).map(id => {
+        const f = gameFit(id, N ? people : n), [ic, nm] = GAME_UI[id], at = N ? N.games.indexOf(id) : -1, on = N ? at >= 0 : gm === id;
+        const nb = N ? nightBots(id, people, N.bots) : 0, ok = N ? nb !== null : f.ok;
+        return `<button type="button" class="gt${on ? ' on' : ''}${ok ? '' : ' nofit'}" ${N ? `data-c="night" data-op="toggle" data-g="${id}"` : `data-set="game" data-v="${id}"`} aria-pressed="${on}">
+          ${N && on ? `<span class="gt-no" aria-label="Game ${at + 1}">${at + 1}</span>` : ''}<span class="gt-i" aria-hidden="true">${ic}</span><span class="gt-n">${nm}</span>
           <span class="gt-r">${f.range} players</span>
-          <span class="gt-f ${f.ok ? 'ok' : 'no'}">${f.ok ? `✓ Fits ${n}` : esc(f.need)}</span></button>`;
-      }).join('')}</div>`
+          <span class="gt-f ${ok ? 'ok' : 'no'}">${!ok ? esc(f.need) : N ? (nb ? `✓ With ${nb} computer${nb > 1 ? 's' : ''}` : `✓ Fits ${people}`) : `✓ Fits ${n}`}</span></button>`;
+      }).join('')}</div>${N ? nightPlan(N, true) : ''}`
+      : N ? `<p class="hint small">${esc(hostName)} is planning a game night. Points from each game add up to the winner of the night.</p>${N.last ? champCard(N.last) : ''}${nightPlan(N, false)}`
       : `<div class="chosen"><span class="gt-i" aria-hidden="true">${GAME_UI[gm][0]}</span><div><b>${esc(hostName)} chose ${gname}</b>
           <small>${fit.range} players · ${fit.ok ? `fits the ${n} in this room` : esc(fit.reason)}</small></div></div>`}`);
     patch('#lb-code', `<button class="qr-btn" data-c="qr" aria-label="Show a bigger QR code"><span class="qr">${qrSvg()}</span><span class="qr-zoom" aria-hidden="true">Tap to enlarge</span></button>
@@ -464,10 +469,11 @@ const MP = (() => {
     patch('#lb-voice', vcCard());
     patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
+    const nightHands = N && ['poker', 'blackjack'].includes(gm) ? `<label>Length in the game night ${isHost && !N.started ? `<select data-night="hands">${NIGHT_HANDS.map(v => `<option value="${v}" ${v === N.hands ? 'selected' : ''}>${v} ${gm === 'poker' ? 'hands' : 'rounds'}</option>`).join('')}</select>` : `<b class="static-val">${N.hands} ${gm === 'poker' ? 'hands' : 'rounds'}</b>`}</label>` : '';
     const poker = gm === 'poker', board = ['ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool', 'mafia'].includes(gm);
     const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1" aria-label="Fewer computer players">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1" aria-label="More computer players">+</button>` : ''}</span></label>`;
     patch('#lb-settings', `<h3>${gname} settings ${isHost ? '' : '<small>(set by the host)</small>'}</h3>
-      <div class="opts">
+      <div class="opts">${nightHands}
         ${gm === 'poker' || gm === 'blackjack' ? `<label>Starting chips ${opt('startChips', [500, 1000, 2000, 5000, 10000], s.startChips, fmt)}</label>` : ''}
         ${poker ? `
           <label>Blinds <small class="gloss">(forced starting bets)</small> ${opt('bb', [10, 20, 50, 100, 200], s.bb, v => `${fmt(v / 2)} / ${fmt(v)}`)}</label>${bots}
@@ -493,14 +499,46 @@ const MP = (() => {
         ${gm === 'airhockey' || gm === 'foosball' || gm === 'mafia' ? '' : `<label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>`}
       </div>
       ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.', lastcard: 'The Uno-style card game: match the colour, number or symbol and get rid of your cards first. Tap “Last card!” when you are down to one. Your cards stay private on your phone.', foosball: 'Table football in real time. With 2 players it is one against one. With 4 it is two pairs: players 1 and 2 mind goal and defence, their partners 3 and 4 the midfield and attack.', pool: 'With 2 players it is one against one. With 4 it is two pairs (players 1 and 3 against 2 and 4), taking turns to shoot.', mafia: 'Secret roles for 5 to 12 players. The phones are the narrator, so nobody has to sit out. The host plays too and sees no more than anyone else.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : gm === 'mafia' ? 'If someone’s phone drops, the game does not wait for them. If they leave, a computer takes over their secret role.' : gm === 'foosball' ? 'If someone drops out, the computer plays for them.' : 'If someone’s time runs out, a move is made for them.'}</p>`
-        : isHost && ['poker', 'blackjack'].includes(gm) ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
-    const bar = isHost
+        : isHost && ['poker', 'blackjack'].includes(gm) ? (N ? '<p class="hint small">Everyone starts with the same chips. Whoever wins the most in this game gets the most points.</p>' : '<p class="hint small">Changing starting chips resets everyone’s chips.</p>') : ''}`);
+    const nightBad = N && !N.started ? N.games.find(g => nightBots(g, people, N.bots) === null) : null, nightWhy = !N || N.started ? '' : N.games.length < 2 ? 'Pick at least 2 games.' : nightBad ? `${GAME_LIMITS[nightBad].name} doesn’t work with ${people} ${people === 1 ? 'person' : 'people'}. Take it off the list.` : '';
+    const bar = isHost && N
+      ? `<button class="btn primary big" data-c="start" ${nightWhy ? 'disabled aria-describedby="lb-why"' : ''}>${N.started ? (N.games[N.i] ? `Play ${gname}` : 'Crown the winner') : `Start game night${N.games.length > 1 ? ` · ${N.games.length} games` : ''}`}</button>${nightWhy ? `<p id="lb-why" class="bar-why">${esc(nightWhy)}</p>` : ''}`
+      : isHost
       ? `<button class="btn primary big" data-c="start" ${fit.ok ? '' : 'disabled aria-describedby="lb-why"'}>Start ${gname}</button>
          ${fit.ok ? '' : `<p id="lb-why" class="bar-why">${esc(fit.reason)}. ${n < GAME_LIMITS[gm].min ? 'Invite a friend or add a computer player.' : 'Remove a player or a computer player, or pick another game.'}</p>`}`
       : `<p class="waiting">Waiting for ${esc(hostName)} to start…</p>`;
     patch('#lb-buttons', bar);
     patch('#lb-leave', `<button class="btn ${isHost ? 'danger' : ''}" data-c="leave">${isHost ? 'Close room' : 'Leave room'}</button>`);
     patch('#mp-status', statusBanner());
+    renderOver();   // the winner of the night is crowned here
+  }
+
+  /* ---------- Game night ---------- */
+  const plays = N => N.played.filter(p => !p.skipped).length;
+  function nightPlan(N, edit) {
+    if (!N.games.length) return '';
+    const s = view.settings;
+    return `<ol class="night-plan" aria-label="Tonight’s games">${N.games.map((g, i) => {
+      const inner = `<span class="np-no">${i + 1}</span><span aria-hidden="true">${GAME_UI[g][0]}</span><b>${GAME_UI[g][1]}</b>`;
+      return `<li class="${edit && s.game === g ? 'on' : ''}">${edit ? `<button type="button" class="np-main" data-c="night" data-op="pick" data-g="${g}" aria-pressed="${s.game === g}">${inner}<small>${s.game === g ? 'Settings below' : 'Settings'}</small></button>
+        <button type="button" class="np-b" data-c="night" data-op="up" data-g="${g}" ${i ? '' : 'disabled'} aria-label="Move ${GAME_UI[g][1]} earlier">↑</button><button type="button" class="np-b" data-c="night" data-op="toggle" data-g="${g}" aria-label="Take ${GAME_UI[g][1]} off the list">✕</button>` : `<span class="np-main">${inner}</span>`}</li>`;
+    }).join('')}</ol>${edit ? '<p class="hint small">Computer players join or leave by themselves so each game has the right number. Only people can win the night.</p>' : ''}`;
+  }
+  function nightTableHTML(table, gain, title) {
+    return `<div class="sb-mini night-t"><h4>${title}</h4><ol>${table.map(e => `<li class="${e.id === myId ? 'me' : ''}"><span class="sb-r">${e.pts > 0 ? ['', '🥇', '🥈', '🥉'][e.place] || e.place : '–'}</span><span class="sb-n">${esc(e.name)}</span>${gain?.[e.id] ? `<em>+${gain[e.id]}</em>` : ''}<b>${e.pts}<small> pts</small></b><small class="sb-w">${e.wins} win${e.wins === 1 ? '' : 's'}</small></li>`).join('')}</ol></div>`;
+  }
+  function champCard(last) {
+    const n = last.names;
+    return `<div class="night-champ"><span aria-hidden="true">👑</span><div><b>${n.length ? `${esc(n.join(' & '))} won the last game night` : 'Nobody scored in the last game night'}</b><small>${last.table.slice(0, 4).map(t => `${esc(t.name)} ${t.pts}`).join(' · ')}</small></div></div>`;
+  }
+  // the lobby in the middle of a game night: what has been played, the points and what is next
+  function nightProgress(N, isHost) {
+    return `<h3>Game night <small>(game ${Math.min(N.i + 1, N.games.length)} of ${N.games.length})</small></h3>
+      <ol class="night-plan" aria-label="Tonight’s games">${N.games.map((g, i) => {
+        const p = N.played[i], st = p ? (p.skipped ? 'Skipped' : p.draw ? 'Draw' : `🏆 ${esc(p.names.join(' & '))}`) : i === N.i ? 'Up next' : '';
+        return `<li class="${i === N.i ? 'on' : p ? 'done' : ''}"><span class="np-main"><span class="np-no">${p && !p.skipped ? '✓' : i + 1}</span><span aria-hidden="true">${GAME_UI[g][0]}</span><b>${GAME_UI[g][1]}</b><small>${st}</small></span></li>`;
+      }).join('')}</ol>${nightTableHTML(N.table, null, 'Tonight’s points')}
+      ${isHost ? `<div class="row wrap night-act">${N.games[N.i] ? `<button class="btn small" data-c="night" data-op="skip">Skip ${GAME_UI[N.games[N.i]][1]}</button>` : ''}<button class="btn small" data-c="night" data-op="end">End game night</button></div>` : ''}`;
   }
 
   const updAvail = () => !!(window.CardUpdate && window.CardUpdate.available());
@@ -533,10 +571,10 @@ const MP = (() => {
       <div id="g-emotes" class="emote-bar"></div>
       <div id="g-over"></div>
     </div>`);
-    const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
-      : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
+    const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo}${view.night?.started ? `/${view.night.hands}` : ''} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
+      : g.kind === 'blackjack' ? `♥ Blackjack${view.night?.started ? ` · Round ${Math.max(1, g.round)}/${view.night.hands}` : ''} · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
-    patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
+    patch('#g-top', `<span>${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <span class="g-top-r">${vcTopButtons()}</span>`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
     if (g.kind === 'poker') renderPoker(g);
@@ -601,19 +639,28 @@ const MP = (() => {
     const mine = o.winners.some(w => w.id === myId), team = o.winners.length > 1;
     const title = o.draw ? 'It’s a draw' : mine ? (team ? 'Your team wins!' : 'You win!') : o.title || `${names.join(' & ')} ${names.length > 1 ? 'win' : 'wins'}!`;
     if (goSeen !== o.seq) { goSeen = o.seq; UI.announce(`Game over. ${title}`); }
-    if (goHidden === o.seq) return patch('#g-over', '<button class="go-pill b b-raise" data-c="goopen">🏆 Results</button>');
+    const N = view.night, night = N && N.started && o.night ? N : null;
+    if (goHidden === o.seq) return patch('#g-over', o.final ? '' : '<button class="go-pill b b-raise" data-c="goopen">🏆 Results</button>');
+    if (o.final) return patch('#g-over', `<div class="go-ov night-final" data-seq="${o.seq}"><button class="go-back" data-c="goclose" tabindex="-1" aria-hidden="true"></button>${UI.gameOver({
+      title: mine && !team ? 'You win the night!' : o.title, sub: `Game night · ${o.detail}`, icon: '👑', standings: o.ranking.map(r => ({ ...r, me: r.id === myId })),
+      score: N?.last ? `<div class="sb-mini night-t"><h4>The games</h4><ol>${N.last.played.map(p => `<li><span class="sb-r" aria-hidden="true">${GAME_UI[p.game]?.[0] || ''}</span><span class="sb-n">${GAME_UI[p.game]?.[1] || ''}</span><small>${p.skipped ? 'Skipped' : p.draw ? 'Draw' : esc(p.names.join(' & '))}</small></li>`).join('')}</ol></div>` : '',
+      actions: '<button class="b b-raise big" data-c="goclose">Back to the lobby</button>' })}</div>`);
     const guests = view.members.filter(m => !m.bot && !m.host);
     const rd = guests.filter(m => o.ready.includes(m.id)).map(m => m.name);
     const status = guests.length ? (rd.length ? `${rd.map(esc).join(', ')} ready - ${rd.length} of ${guests.length}` : `Nobody is ready yet - 0 of ${guests.length}`) : '';
     const iReady = o.ready.includes(myId);
-    const actions = (isHost
+    const nextG = night && night.games[night.i];
+    const actions = (night && isHost
+      ? `<button class="b b-raise big" data-c="night" data-op="next">${nextG ? `Next game: ${GAME_UI[nextG][1]}` : 'Crown the winner'}</button>${nextG ? '<button class="b b-ghost" data-c="lobby2">Game night lobby</button>' : ''}`
+      : night ? (iReady ? '<button class="b b-ghost big" disabled>Ready ✓ — waiting for the host</button>' : `<button class="b b-raise big" data-c="ready">${nextG ? `Ready for ${GAME_UI[nextG][1]}` : 'Ready for the final result'}</button>`)
+      : isHost
       ? '<button class="b b-raise big" data-c="rematch">Play again</button><button class="b b-ghost" data-c="lobby2">Pick another game</button>'
       : iReady ? '<button class="b b-ghost big" disabled>Ready ✓ — waiting for the host</button>' : '<button class="b b-raise big" data-c="ready">Ready for another round</button>')
       + '<button class="b b-ghost small-b2" data-c="goclose">View the board</button>';
     patch('#g-over', `<div class="go-ov" data-seq="${o.seq}"><button class="go-back" data-c="goclose" tabindex="-1" aria-hidden="true"></button>${UI.gameOver({
-      title, sub: `${o.game}${o.detail && !o.draw ? ' · ' + o.detail : ''}`, draw: o.draw,
-      standings: o.ranking.map(r => ({ ...r, me: r.id === myId, gain: o.deltas[r.name] })),
-      score: scoreCard(), status, actions })}</div>`);
+      title, sub: `${night ? `Game ${night.i} of ${night.games.length} · ` : ''}${o.game}${o.detail && !o.draw ? ' · ' + o.detail : ''}`, draw: o.draw,
+      standings: o.ranking.map(r => ({ ...r, me: r.id === myId, gain: night ? o.night.gain[r.id] : o.deltas[r.name] })),
+      score: night ? nightTableHTML(night.table, o.night.gain, 'Game night so far') : scoreCard(), status, actions })}</div>`);
   }
 
   /* ---------- Ludo & Business ---------- */
@@ -1016,11 +1063,12 @@ const MP = (() => {
   // What the header's menu button offers during a game (app.js draws it): [action, label, small text, style]
   function menu() {
     const g = view?.game; if (!g || !el) return null;
-    const isHost = view.hostId === myId;
+    const isHost = view.hostId === myId, night = view.night?.started ? view.night : null;
     return [
       isHost && PAUSE_LABEL[g.kind] && !g.st?.over && ['pause', g.paused ? 'Resume the game' : PAUSE_LABEL[g.kind], g.paused ? '' : 'For everyone'],
       ['sheet', 'Room and players', 'Invite, voice chat, scoreboard' + (updAvail() ? ' · app update ready' : '')],
-      isHost && ['lobby', 'Back to lobby', 'Ends this game, pick another'],
+      isHost && night && !view.over && night.count > 0 && ['nightfinish', 'Finish this game now', 'Counts the points as they stand'],
+      isHost && ['lobby', 'Back to lobby', night ? 'Game night carries on from there' : 'Ends this game, pick another'],
       ['leave', isHost ? 'Close room' : 'Leave room', '', 'danger'],
     ].filter(Boolean);
   }
@@ -1067,6 +1115,7 @@ const MP = (() => {
           ${!m.host ? `<button class="x" data-c="kick" data-id="${esc(m.id)}" aria-label="Remove">✕</button>` : ''}</div>` : ''}
       </li>`).join('')}</ol>
       ${isHost && chipGame ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
+      ${view.night?.started ? nightTableHTML(view.night.table, null, `Game night · ${plays(view.night)} of ${view.night.games.length} played`) : ''}
       ${scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '')}
       ${winsHTML()}
       <div class="row wrap end">
@@ -1153,6 +1202,12 @@ const MP = (() => {
     if (c === 'goclose') { goHidden = view?.over?.seq || 0; renderOver(); return; }
     if (c === 'goopen') { goHidden = 0; renderOver(); return; }
     if (c === 'resetboard') { UI.ask('Reset the scoreboard? Everyone’s points and wins go back to zero.', 'Reset', true).then(ok => { if (ok) send({ t: 'resetboard' }); }); return; }
+    if (c === 'night') {
+      const go = () => send({ t: 'night', op: b.dataset.op, game: b.dataset.g });
+      if (b.dataset.op === 'end') { UI.ask(plays(view.night) ? 'End the game night now and crown the winner?' : 'End the game night? No games have been finished yet.', 'End game night').then(ok => { if (ok) go(); }); return; }
+      return go();
+    }
+    if (c === 'nightfinish') { UI.ask('Finish this game now? The hand being played is cancelled and the points count as they stand.', 'Finish game').then(ok => { if (ok) send({ t: 'night', op: 'finish' }); }); return; }
     switch (c) {
       case 'create': return createRoom();
       case 'update': return window.CardUpdate?.run();
@@ -1199,7 +1254,7 @@ const MP = (() => {
       case 'closesheet': return closeSheet();
       case 'give': return send({ t: 'chips', id: b.dataset.id, amount: +b.dataset.n });
       case 'pause': return send({ t: 'pause', on: !g.paused });
-      case 'lobby': closeSheet(); UI.ask('End this game and return everyone to the lobby? Chips are kept.', 'End game').then(ok => { if (ok) send({ t: 'lobby' }); }); return;
+      case 'lobby': closeSheet(); UI.ask(!view.night?.started || view.over ? 'End this game and return everyone to the lobby? Chips are kept.' : view.night.count > 0 ? 'Finish this game and return everyone to the lobby? Its points count as they stand.' : 'Stop this game and return everyone to the lobby? It won’t count, and you can play it again or skip it.', 'End game').then(ok => { if (ok) send({ t: 'lobby' }); }); return;
       case 'emote': return send({ t: 'emote', e: b.dataset.e });
       case 'pk': return send({ t: 'act', a: { type: b.dataset.a, to: raiseTo } });
       case 'rstep': {
@@ -1227,6 +1282,7 @@ const MP = (() => {
   }
   function onChange(e) {
     const t = e.target;
+    if (t.dataset.night) return send({ t: 'night', op: t.dataset.night, n: +t.value });
     if (t.dataset.set) send({ t: 'settings', patch: { [t.dataset.set]: t.type === 'checkbox' ? t.checked : +t.value } });
   }
   function onInput(e) {

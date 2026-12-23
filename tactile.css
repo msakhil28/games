@@ -609,3 +609,49 @@ body:has(#view:not(.menu)) .bar { background: transparent; }
 @media (max-height: 480px) { .buyins-panel { overflow-y: auto; max-height: calc(100dvh - 70px); } .buyins-panel .bi-main { overflow: visible; flex: none; } }
 .bi-give select { appearance: none; -webkit-appearance: none; padding-right: 36px; background: var(--t-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a8c78' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; }
 @media (max-width: 360px) { .bi-wrap { padding-inline: 8px; } .bi-table { font-size: .8rem; } .bi-table th, .bi-table td { padding-inline: 4px; } .bi-table thead th { font-size: .66rem; } .bi-own input { padding-inline: 10px 4px; } }
+
+/* Unfolded phones and small tablets on their side: the width, not the height, limits the board. Give it the wider column and
+   centre everything, so no big empty band is left underneath. Settlers also moves its players under the island. */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-aspect-ratio: 8/5) and (min-height: 561px) {
+  #view .cat { grid-template-columns: minmax(0, 1fr) clamp(264px, 28%, 400px); grid-template-rows: auto auto auto; grid-template-areas: "board dock" "players dock" "players foot";
+    min-height: calc(var(--app-h, 100dvh) - var(--chrome, 76px) - 12px); align-content: center; gap: 12px 14px; }
+  #view .cat-board { width: min(100%, max(120px, calc((var(--app-h, 100dvh) - var(--chrome, 76px) - 100px) * 1.3))); }
+  #view .cat-players { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); align-self: start; }
+  #view .cat-players.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #view .cat-dock { align-self: center; }
+  #view .cat-dock .cat-build button { padding-block: 12px; }
+  #view[data-kind="game-catan"] .mp-game > #g-main { container-type: size; }   /* in a room, banners come and go: size the island from the space that is really left */
+  #view[data-kind="game-catan"] .cat { min-height: 100cqh; }
+  #view[data-kind="game-catan"] .cat-board { width: min(100%, max(120px, calc((100cqh - 88px) * 1.3))); }
+  #view[data-kind="game-catan"] .cat:has(.many) .cat-board { width: min(100%, max(120px, calc((100cqh - 130px) * 1.3))); }
+  #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-sequence"], [data-kind="game-carrom"]) .mp-game > #g-main { container-type: size; }
+  #view[data-kind="game-sequence"] .sq-board-wrap { width: min(100%, max(120px, 100cqh)); }
+  #view[data-kind="game-carrom"] .car-root .car-board { width: min(100%, max(220px, 100cqh)); }
+  #view:is([data-kind="game-ludo"], [data-kind="game-business"]) :is(.ludo-board, .bboard) { width: min(100%, max(120px, 100cqh)); }
+  #view :is(.ludo, .biz) { grid-template-columns: minmax(0, 1fr) clamp(240px, 30%, 400px); }
+  #view .seq { grid-template-columns: minmax(0, 1fr) clamp(290px, 32%, 420px); }
+}
+
+/* Game night: the plan in the lobby, the points table and the crowning */
+.night-seg { margin-bottom: 10px; }
+.gt .gt-no { display: none; }
+.gt.on:has(.gt-no)::after { content: none; }
+.gt.on .gt-no { display: grid; place-items: center; position: absolute; top: -8px; right: -6px; width: 28px; height: 28px; border-radius: 50%; background: var(--t-go); color: #10261A; font: 900 15px/1 var(--t-font); }
+.night-plan { list-style: none; margin: 14px 0 10px; padding: 0; display: grid; gap: 8px; }
+.night-plan li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px 4px 4px; border-radius: 18px; background: var(--t-well); border: 2px solid transparent; color: var(--t-ink); }
+.night-plan li.on { border-color: var(--t-ink); } .night-plan li.done { opacity: .85; }
+.night-plan .np-main { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 9px; padding: 0 8px; background: none; border: 0; color: inherit; font: 800 16px/1.2 var(--t-font); text-align: left; }
+.night-plan .np-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .night-plan .np-main small { margin-left: auto; text-align: right; font-size: 13px; font-weight: 700; color: var(--t-ink2); overflow: hidden; text-overflow: ellipsis; }
+.night-plan .np-no { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--t-surface2); font-size: 14px; }
+.night-plan .np-b { flex: none; width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--t-surface2); color: var(--t-ink); font: 900 17px/1 var(--t-font); } .night-plan .np-b:disabled { opacity: .35; }
+.night-champ { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 14px; border-radius: 18px; background: var(--t-well); color: var(--t-ink); } .night-champ > span { font-size: 28px; }
+.night-champ b { display: block; font-size: 16px; } .night-champ small { color: var(--t-ink2); font-size: 13.5px; }
+.night-act { margin-top: 10px; } .night-act .btn { min-height: 44px; }
+.go-card { color: #F6EFE2; } #view .go-card .go-n small, #view .go-card .sb-mini { color: inherit; }   /* the results sheet is always dark, also over a light lobby */
+.lobby .sb-mini h4 { color: var(--t-ink2); }
+.lb-bar .waiting { color: var(--t-ink); }
+@media (max-width: 350px) { .code-box .code i { width: 26px; height: 38px; font-size: 21px; margin-inline: 0; } .code-box .code { gap: 3px; } }   /* narrow phones: all five letters fit */
+@media (max-height: 560px) {   /* a phone on its side: the results sheet scrolls, its buttons stay in view */
+  .go-card { width: min(100%, 560px); padding-bottom: 0; }
+  .go-act { position: sticky; bottom: 0; display: flex; gap: 8px; margin-inline: -4px; padding: 8px 4px 14px; background: #1E1E21; } .go-act .b { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; padding-inline: 8px; font-size: 14px; margin: 0; }
+}

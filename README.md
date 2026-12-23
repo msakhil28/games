@@ -227,6 +227,17 @@ existing room connections (guests are only connected to the host); the player wi
 so two phones never call each other at once. Audio uses the same STUN/TURN list as the rooms. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
+### Game night
+In the lobby, the host taps **Game night** and picks 2 to 8 games in order. The room then plays them one after another; every
+game gives the same points as the scoreboard (below), and at the end the person with the most points is crowned. Level points are
+decided by games won, and if that is level too the crown is shared.
+
+- Computer players join or leave by themselves so each game has the right number. They never win the night.
+- Poker and Blackjack last a set number of hands (5, 10, 15 or 20). Everyone starts them with the same chips and is placed by what
+  they won in that game; what they had won or bought before is still kept in the Buy-ins list.
+- Between games the host can carry on, skip a game or end the night early. A board game stopped halfway does not count.
+- The plan and the points survive a reload of the host's phone.
+
 ### Scoreboard and win history
 The **scoreboard** gives placement points for every finished game: 3 for first, 2 for second, 1 for third (3 and 1 with two sides). A Poker or Blackjack
 session counts once, by chips, when the host ends it. It is
