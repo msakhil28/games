@@ -133,3 +133,41 @@ test('a guest’s prediction: own mallet and own hits are where the host will pu
     assert.ok(Math.max(...jumps) < 120, 'no wild jumps: ' + Math.max(...jumps));
   }
 });
+
+test('the computer gets the puck out of its corners and off its walls, at every level', () => {
+  for (const level of [0, 1, 2]) for (const [x, y] of [[26, 26], [574, 26], [70, 40], [530, 90], [150, 26], [26, 130], [26, 260], [574, 400]]) for (let i = 0; i < 5; i++) {
+    const g = live(new AirHockeyGame({ players: [human('You'), cpu('Leo')], level, to: 1e9 }, io())), m = g.st.m[1];
+    Object.assign(g.st.p, { x, y, vx: 0, vy: 0 }); m.x = m.tx = 120 + i * 90; m.y = m.ty = 110 + i * 60;
+    let t = 0; while (t < 600 && g.st.p.y < AH.H / 2 && g.st.phase === 'play') { g.tick(); t++; }
+    assert.ok(t < 600, `level ${level}: still stuck from ${x},${y}`);
+  }
+});
+
+test('corners are rounded: a puck sent along one wall comes out along the next, and nothing gets past the curve', () => {
+  const s = { p: { x: 300, y: AH.H - AH.RP, vx: 700, vy: 0 }, m: [] }; let up = false;
+  for (let t = 0; t < 240; t++) {
+    AH.step(s, true, []); if (s.p.y < AH.H - 250) up = true;
+    const dx = s.p.x - (AH.W - AH.RC), dy = s.p.y - (AH.H - AH.RC); if (dx > 0 && dy > 0) assert.ok(Math.hypot(dx, dy) <= AH.RC - AH.RP + 1e-6);
+  }
+  assert.ok(up);
+  const [x, y] = AH.confine({ side: 0, lane: -1 }, 9999, 9999); assert.ok(Math.hypot(x - (AH.W - AH.RC), y - (AH.H - AH.RC)) <= AH.RC - AH.RM + 1e-6);
+});
+
+test('the same swipe sends the puck off at the same speed, however unevenly the finger is reported', () => {
+  const out = [];
+  for (const every of [1, 2, 4]) for (let gap = 0; gap < 40; gap += 3) {
+    const s = { p: { x: 300, y: 700 - gap, vx: 0, vy: 0 }, m: [{ ...AH.mallet(0, -1), x: 300, y: 900, tx: 300, ty: 900 }] };
+    for (let i = 0, y = 900; i < 400 && !s.p.vy; i++) { y -= 2.5; if (i % every === 0) s.m[0].ty = y; AH.step(s, true, []); }   // 300 units a second
+    out.push(-s.p.vy);
+  }
+  assert.ok(Math.min(...out) > 450 && Math.max(...out) < 650, `${Math.min(...out)} – ${Math.max(...out)}`);
+});
+
+test('a puck pressed against a wall does not build up speed, and nobody serves from on top of it', () => {
+  const s = { p: { x: AH.RP, y: 800, vx: 0, vy: 0 }, m: [{ ...AH.mallet(0, -1), x: 146, y: 800, tx: 146, ty: 800 }] };
+  for (let i = 0; i < 240; i++) { s.m[0].tx = Math.max(AH.RM, 146 - i); AH.step(s, true, []); assert.ok(Math.hypot(s.p.vx, s.p.vy) < 60, `step ${i}`); }
+  const t = { p: AH.serveSpot(0), m: [AH.mallet(0, -1)] }; [t.m[0].tx, t.m[0].ty] = [t.p.x + 5, t.p.y];
+  for (let i = 0; i < 120; i++) AH.step(t, false, []);
+  const x = t.p.x, y = t.p.y; AH.step(t, true, []);
+  assert.ok(Math.hypot(t.p.x - x, t.p.y - y) < 3 && Math.hypot(t.p.vx, t.p.vy) < 60, 'the puck stays put when play starts');
+});

@@ -10,7 +10,7 @@ const FOOS = (() => {
   const W = 680, H = 1200, R = 15, GOAL = 240, TPS = 120, DT = 1 / TPS;
   const HW = 18, HD = 8;                       // half the width / depth of a player's foot
   const BACK = -50, FWD = 62;                  // how far a kick swings behind and in front of the rod
-  const KICK_V = 1450, SIDE_V = 620, VMAX = 1900, SLIDE = 1700, DRAG = 0.2, FRICTION = 30, CORNER = 170, E_WALL = 0.8, E_MAN = 0.4;
+  const KICK_V = 1450, SIDE_V = 620, VMAX = 1900, SLIDE = 1700, PUSH = 450, DRAG = 0.2, FRICTION = 30, CORNER = 170, E_WALL = 0.8, E_MAN = 0.4;
   const RAISE = 3, SWEEP = 10, HOLD = 20, KICK_END = 30;   // ticks: draw back, swing through, follow through, return
   const OWNER = [0, 0, 1, 0, 1, 0, 1, 1], MEN = [1, 2, 3, 5, 5, 3, 2, 1];   // the 8 rods from the bottom of the table up
   const GAP = { 1: 0, 2: 260, 3: 210, 5: 125 }, REACH = { 1: 170, 2: 190, 3: 110, 5: 70 };
@@ -59,20 +59,26 @@ const FOOS = (() => {
         const mx = m0 + r.s, ox = b.x - mx; if (Math.abs(ox) > HW + R) continue;
         if (r.k > RAISE && r.k <= SWEEP) {     // swinging through
           const d = (b.y - q.y) * q.dir, f1 = foot(r.k);
-          if (d >= foot(r.k - 1) - R - 6 && d <= f1 + R && b.vy * q.dir < 850) {
+          if (d >= foot(r.k - 1) - R - 6 && d <= f1 + R && b.vy * q.dir < 740) {
             b.y = q.y + q.dir * Math.max(d, Math.min(f1 + R, d + 12));
             // the foot is fastest just in front of the rod: caught there the ball flies, caught early or late it goes slower.
             // A ball coming at the foot comes off harder, and one rolling across keeps a little of that.
-            const clean = Math.max(0, 1 - Math.abs(d - 22) / 60), power = clamp(950 + 550 * clean - Math.min(0, b.vy * q.dir) * 0.35, 950, 1650);
-            b.vx = clamp(ox / (HW + R) * SIDE_V + vs[i] * 0.35 + b.vx * 0.2, -900, 900); b.vy = q.dir * Math.max(900, Math.sqrt(power * power - b.vx * b.vx * 0.5));
+            const clean = Math.max(0, 1 - Math.abs(d - 22) / 60), power = clamp(750 + 750 * clean - Math.min(0, b.vy * q.dir) * 0.35, 750, 1650);
+            b.vx = clamp(ox / (HW + R) * SIDE_V * power / 1500 + clamp(vs[i], -PUSH, PUSH) * 0.35 + b.vx * 0.2, -900, 900); b.vy = q.dir * Math.max(750, Math.sqrt(power * power - b.vx * b.vx * 0.5));
             on?.('kick', power / 1650);
           }
         } else if (!r.k && !lifted(i, b)) {    // standing: the ball bounces off the foot
           const nx = clamp(b.x, mx - HW, mx + HW), ny = clamp(b.y, q.y - HD, q.y + HD);
           let ux = b.x - nx, uy = b.y - ny, d = Math.hypot(ux, uy); if (d >= R) continue;
           if (d < 1e-6) { ux = 0; uy = b.vy > 0 ? -1 : 1; d = 1; b.y = q.y + uy * (HD + R); } else { ux /= d; uy /= d; b.x = nx + ux * R; b.y = ny + uy * R; }
-          const rel = (b.vx - vs[i]) * ux + b.vy * uy;
-          if (rel < 0) { b.vx -= (1 + E_MAN) * rel * ux; b.vy -= (1 + E_MAN) * rel * uy; if (rel < -90) on?.('tap', Math.min(1, -rel / 1400)); }
+          // Sliding into the ball nudges it along; only a kick shoots. Pinned on the side wall it stays put: the foot and the
+          // wall must not bat it to and fro, faster every time. Nor may a slide ever add speed to a ball that has more already.
+          const pinned = Math.abs(ux) > 0.5 && (ux < 0 ? b.x < R + 1 : b.x > W - R - 1), v = pinned ? 0 : clamp(vs[i], -PUSH, PUSH), e = pinned ? 0 : E_MAN;
+          const rel = (b.vx - v) * ux + b.vy * uy, top = Math.max(Math.hypot(b.vx, b.vy), (1 + E_MAN) * Math.abs(v));
+          if (rel < 0) {
+            b.vx -= (1 + e) * rel * ux; b.vy -= (1 + e) * rel * uy; if (rel < -90) on?.('tap', Math.min(1, -rel / 1400));
+            const now = Math.hypot(b.vx, b.vy); if (now > top) { b.vx *= top / now; b.vy *= top / now; }
+          }
           // trapped between a foot and the side wall: the rod gives way, never the wall
           const lim = clamp(b.x, R, W - R); if (lim !== b.x) { r.s = clamp(r.s + lim - b.x, -q.max, q.max); b.x = lim; }
         }
@@ -140,7 +146,7 @@ class FoosballGame {
     if (this.io.hold?.()) { this.held = true; this.at = now; return; }
     if (this.held) { this.held = false; if (this.st.phase === 'play') { this.phase('count', 2); this.up(); } }
     if (this.at === null) this.at = now;
-    this.acc += Math.min(150, Math.max(0, now - this.at)) / 1000; this.at = Math.max(this.at, now);   // after a long freeze the match carries on, it does not fast-forward
+    this.acc += Math.min(60, Math.max(0, now - this.at)) / 1000; this.at = Math.max(this.at, now);   // after a long freeze the match carries on, it does not fast-forward (the ball would seem to shoot off)
     while (this.acc >= FOOS.DT) { this.acc -= FOOS.DT; this.step(); }
   }
   step() {
@@ -290,7 +296,8 @@ class FoosNet {
     if (t - this.t > 30) this.t = t - 30;       // we were asleep: the next snapshot puts it right
     const n = Math.max(0, t - this.t);
     while (this.t < t) { this.t++; this.tick(this.t, this.t - 1); }
-    const k = Math.pow(0.9, n), o = this.off; o.x *= k; o.y *= k; o.r = o.r.map(v => v * k);
+    // rods catch up quickly; the ball more gently, and never in a rush that looks like a kick
+    const k = Math.pow(0.9, n), o = this.off, d = Math.hypot(o.x, o.y), q = d > 0 ? Math.max(Math.pow(0.94, n), 1 - 700 * FOOS.DT * n / d) : 0; o.x *= q; o.y *= q; o.r = o.r.map(v => v * k);
   }
   frame(now) {
     this.flush(now); this.advance(now);
@@ -454,7 +461,7 @@ const FoosballView = (() => {
       q.pts.push({ x: p.x, y: p.y, t: e.timeStamp }); while (q.pts.length > 1 && e.timeStamp - q.pts[0].t > 90) q.pts.shift();
       const f = q.pts[0], fwd = f.y - p.y;
       if (dx) slide(q.pi, (us[q.pi] || 0) + dx / 165);
-      if (fwd > 48 && fwd > 1.4 * Math.abs(p.x - f.x) && e.timeStamp - q.flick > 260) { q.flick = e.timeStamp; q.pts = [q.pts[q.pts.length - 1]]; send(q.pi, true); }   // a flick forwards
+      if (fwd > 70 && fwd > 1.4 * Math.abs(p.x - f.x) && e.timeStamp - q.flick > 260) { q.flick = e.timeStamp; q.pts = [q.pts[q.pts.length - 1]]; send(q.pi, true); }   // a flick forwards
     });
     const lift = e => { const q = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (q && !q.second && e.type === 'pointerup' && e.timeStamp - q.t < 220 && q.moved < 26) send(q.pi, true); };
     cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('contextmenu', e => e.preventDefault());

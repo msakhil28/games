@@ -7,8 +7,8 @@
 //
 // Table coordinates are shared by everyone: side 0 defends the bottom (y = H), side 1 the top. Phones on side 1 draw it turned round.
 const AH = (() => {
-  const W = 600, H = 1000, RP = 26, RM = 42, GOAL = 220, HZ = 120, DT = 1000 / HZ;
-  const PMAX = 1900, MMAX = 3000, REACH = 0.35, E_W = 0.92, E_M = 0.85, DRAG = Math.exp(-0.22 / HZ);
+  const W = 600, H = 1000, RP = 26, RM = 42, GOAL = 220, RC = 120, HZ = 120, DT = 1000 / HZ;
+  const PMAX = 1900, MMAX = 3000, REACH = 0.35, SMOOTH = 0.2, E_W = 0.92, E_M = 0.85, DRAG = Math.exp(-0.22 / HZ);
   const GL = (W - GOAL) / 2, GR = (W + GOAL) / 2;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -17,7 +17,17 @@ const AH = (() => {
   function limits(side, lane) {
     return { x0: lane === 1 ? W / 2 + RM : RM, x1: lane === 0 ? W / 2 - RM : W - RM, y0: side === 0 ? H / 2 + RM : RM, y1: side === 0 ? H - RM : H / 2 - RM };
   }
-  const confine = (m, x, y) => { const l = limits(m.side, m.lane); return [clamp(x, l.x0, l.x1), clamp(y, l.y0, l.y1)]; };
+  // The table's corners are rounded (radius RC), so a puck pushed along one wall comes out along the next instead of jamming.
+  // For a disc of radius r at x, y: how far it is past the curve and the direction out of the table, or null.
+  function curve(x, y, r) {
+    const cx = x < RC ? RC : x > W - RC ? W - RC : x, cy = y < RC ? RC : y > H - RC ? H - RC : y;
+    if (cx === x || cy === y) return null;
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); return d > RC - r ? { by: d - RC + r, nx: dx / d, ny: dy / d } : null;
+  }
+  function confine(m, x, y) {
+    const l = limits(m.side, m.lane); x = clamp(x, l.x0, l.x1); y = clamp(y, l.y0, l.y1);
+    const c = curve(x, y, RM); return c ? [x - c.nx * c.by, y - c.ny * c.by] : [x, y];
+  }
   function mallet(side, lane) {
     const x = lane < 0 ? W / 2 : lane === 0 ? W * 0.3 : W * 0.7, y = side === 0 ? H - 150 : 150;
     return { side, lane, x, y, vx: 0, vy: 0, tx: x, ty: y };
@@ -26,6 +36,8 @@ const AH = (() => {
 
   function walls(p, ev) {
     const hit = v => { if (ev && Math.abs(v) > 60) ev.push({ t: 'wall', v: Math.min(1, Math.abs(v) / PMAX) }); };
+    const c = curve(p.x, p.y, RP);
+    if (c) { p.x -= c.nx * c.by; p.y -= c.ny * c.by; const vn = p.vx * c.nx + p.vy * c.ny; if (vn > 0) { hit(vn); p.vx -= (1 + E_W) * vn * c.nx; p.vy -= (1 + E_W) * vn * c.ny; } return; }
     if (p.x < RP) { p.x = RP; if (p.vx < 0) { hit(p.vx); p.vx *= -E_W; } }
     else if (p.x > W - RP) { p.x = W - RP; if (p.vx > 0) { hit(p.vx); p.vx *= -E_W; } }
     if (p.y >= RP && p.y <= H - RP) return;
@@ -45,6 +57,14 @@ const AH = (() => {
     }
   }
 
+  // before the serve nobody may stand on the puck: it would jump out from under the mallet when play starts
+  function apart(m, p) {
+    let nx = m.x - p.x, ny = m.y - p.y, d = Math.hypot(nx, ny); if (d >= RP + RM) return;
+    if (d < 0.001) { nx = 0; ny = m.side === 0 ? 1 : -1; d = 1; }
+    [m.x, m.y] = confine(m, p.x + nx / d * (RP + RM), p.y + ny / d * (RP + RM));
+    m.tx = m.x; m.ty = m.y;   // and it doesn't spring at the puck either: it waits there until the finger moves again
+  }
+
   // One 1/120 s step. s = { p: puck, m: [mallets] }. Mallets chase their target; the puck only moves when the game is live.
   function step(s, live, ev) {
     for (const m of s.m) {
@@ -53,7 +73,10 @@ const AH = (() => {
       const d = Math.hypot(dx, dy), cap = MMAX / HZ;
       if (d > cap) { dx *= cap / d; dy *= cap / d; }
       [m.x, m.y] = confine(m, m.x + dx, m.y + dy);
-      m.vx = (m.x - ox) * HZ; m.vy = (m.y - oy) * HZ;
+      if (!live) apart(m, s.p);
+      // A finger's position arrives in bursts, so the mallet moves in little spurts. Its hits use the evened-out speed, or
+      // the same swipe would send the puck off slowly one time and at full speed the next.
+      m.vx += ((m.x - ox) * HZ - m.vx) * SMOOTH; m.vy += ((m.y - oy) * HZ - m.vy) * SMOOTH;
     }
     if (!live) return;
     const p = s.p, R = RP + RM;
@@ -76,13 +99,17 @@ const AH = (() => {
     walls(p, ev);
     for (const m of s.m) {   // squeezed between a mallet and the wall: the mallet gives way, never the puck
       const nx = p.x - m.x, ny = p.y - m.y, d = Math.hypot(nx, ny);
-      if (d < R - 0.01 && d > 0.001) [m.x, m.y] = confine(m, p.x - nx / d * R, p.y - ny / d * R);
+      if (d >= R - 0.01 || d <= 0.001) continue;
+      const ox = m.x, oy = m.y, ux = nx / d, uy = ny / d, vn = p.vx * ux + p.vy * uy;
+      [m.x, m.y] = confine(m, p.x - ux * R, p.y - uy * R);
+      m.vx += (m.x - ox) * HZ * SMOOTH; m.vy += (m.y - oy) * HZ * SMOOTH;   // held up by the puck, so not really moving
+      if (vn < 0) { p.vx -= vn * ux; p.vy -= vn * uy; }   // and the puck may not rattle between the two, faster every time
     }
     if (ev && p.y < -RP) ev.push({ t: 'goal', side: 0 });
     else if (ev && p.y > H + RP) ev.push({ t: 'goal', side: 1 });
     p.y = clamp(p.y, -RP - 1, H + RP + 1);
   }
-  return { W, H, RP, RM, GOAL, GL, GR, HZ, DT, PMAX, MMAX, now, clamp, limits, confine, mallet, serveSpot, step };
+  return { W, H, RP, RM, RC, GOAL, GL, GR, HZ, DT, PMAX, MMAX, now, clamp, limits, confine, mallet, serveSpot, step };
 })();
 
 /* ======================================================================================= */
@@ -123,7 +150,7 @@ class AirHockeyGame {
     if (!this.timer || st.over || st.paused) return;
     if (this.io.hold?.()) { this.held = true; return; }
     if (this.held) { this.held = false; if (st.phase === 'play') { this.countdown(); this.up(); } }
-    this.acc += Math.min(100, Math.max(0, dt));   // a sleeping tab doesn't fast-forward
+    this.acc += Math.min(60, Math.max(0, dt));   // after a hiccup or a sleep the game carries on, it doesn't fast-forward (the puck would seem to shoot off)
     while (this.acc >= AH.DT && !st.over) { this.acc -= AH.DT; this.tick(); }
   }
   setPaused(on) {
@@ -225,14 +252,20 @@ class AirHockeyGame {
     if (py < H / 2 - 5) return vy > 80 ? block() : home();
     if (vy > 750 && py < my - 60) return block();
     if (m.lane >= 0 && (px < lo - RM || px > hi + RM)) return home();   // the partner's puck
-    if (my > py + 15) {
+    const wall = py > H - 110;
+    if (my > py + 15 && !wall) {
       const ax = W / 2 + (Math.random() - 0.5) * (lv === 2 ? 150 : 260), fx = px + vx * 0.06, fy = py + vy * 0.06;
       const dl = Math.hypot(ax - fx, fy), ux = (ax - fx) / dl, uy = -fy / dl;
-      const side = Math.abs((mx - fx) * uy - (my - fy) * ux);
-      return side < 34 ? out(fx + ux * 80 + err * 0.4, fy + uy * 80) : out(fx - ux * 92, fy - uy * 92);
+      const side = Math.abs((mx - fx) * uy - (my - fy) * ux), back = F(...AH.confine(m, ...out(fx - ux * 92, fy - uy * 92)));   // beside a wall we can't get right behind it: as near as we can is good enough
+      return side < 34 || Math.hypot(mx - back[0], my - back[1]) < 14 ? out(fx + ux * 80 + err * 0.4, fy + uy * 80) : out(fx - ux * 92, fy - uy * 92);
     }
-    if (py > H - 110) return out(px, py);   // it's against our back wall: knock it along
-    return out(px + (px < W / 2 ? 88 : -88), py + 105);   // it got past: go round it, not through it
+    // It is behind us, or by our back wall. Going straight at it would pin it there or knock it into our own goal, so go round it:
+    // clear of it sideways first, then down. By the wall, take the side nearer the middle and sweep it out round the corner.
+    let go = wall ? (px < W / 2 ? 1 : -1) : mx >= px ? 1 : -1; if (px + go * 95 < lo || px + go * 95 > hi) go = -go;
+    const beside = (mx - px) * go;
+    if (wall && beside > 30 && my > H - RM - 25) return out(px - go * 70, H - RM);
+    if (beside < 72) return beside < -50 && Math.abs(my - py) < 72 ? out(mx, py - 100) : out(px + go * 95, Math.min(my, py - 78));
+    return out(px + go * 90, wall ? H - RM : py + 105);
   }
 }
 Object.assign(AirHockeyGame, { WAIT: 25 * AH.HZ, COUNT: 3 * AH.HZ, GOAL: 1.9 * AH.HZ, SERVE: 0.7 * AH.HZ, KEEP: 7 * AH.HZ });
@@ -244,7 +277,7 @@ Object.assign(AirHockeyGame, { WAIT: 25 * AH.HZ, COUNT: 3 * AH.HZ, GOAL: 1.9 * A
 // says which of our inputs the host had already used; we start from there and replay the ones it hasn't seen yet. What is on
 // screen is therefore the table as it will be when our finger's position reaches the host, and our own hits are instant.
 class AirHockeyNet {
-  constructor(send) { this.send = send; this.st = null; this.me = -1; this.s = null; this.hist = []; this.want = null; this.sentAt = 0; this.cur = this.clock(); this.heard = []; this.phase = 'wait'; this.freeze = 0; this.keep = 0; this.off = null; this.seen = 0; this.drawn = AH.now(); }
+  constructor(send) { this.send = send; this.st = null; this.me = -1; this.s = null; this.hist = []; this.used = -1; this.want = null; this.sentAt = 0; this.cur = this.clock(); this.heard = []; this.phase = 'wait'; this.freeze = 0; this.keep = 0; this.off = null; this.seen = 0; this.drawn = AH.now(); }
   clock() { return Math.floor(AH.now() / AH.DT); }
   set(st, me) {
     this.st = st; this.me = me;
@@ -255,7 +288,7 @@ class AirHockeyNet {
   stepTo(tick, from, ev) {
     const mine = this.s.m[this.me];
     for (let t = from; t < tick; t++) {
-      if (mine) for (let i = this.hist.length - 1; i >= 0; i--) if (this.hist[i].s <= t) { mine.tx = this.hist[i].x; mine.ty = this.hist[i].y; break; }
+      if (mine) for (let i = this.hist.length - 1; i >= 0; i--) if (this.hist[i].s <= t) { if (this.hist[i].s > this.used) { this.used = this.hist[i].s; mine.tx = this.hist[i].x; mine.ty = this.hist[i].y; } break; }
       AH.step(this.s, this.live(), ev);
     }
   }
@@ -265,7 +298,7 @@ class AirHockeyNet {
     this.seen = AH.now(); this.phase = e.ph; this.freeze = e.f; this.keep = e.c;
     [this.s.p.x, this.s.p.y, this.s.p.vx, this.s.p.vy] = e.p;
     e.m.forEach((a, i) => { const m = this.s.m[i]; [m.x, m.y, m.vx, m.vy, m.tx, m.ty] = a; });
-    const k = e.k[this.me];
+    const k = e.k[this.me]; this.used = k ? k[0] : -1;   // our moves up to here are already in the host's table
     if (k && e.ph !== 'paused') {
       const from = Math.max(k[0] + k[1], this.cur - AirHockeyNet.AHEAD);
       while (this.hist.length > 1 && this.hist[1].s <= from) this.hist.shift();
@@ -274,7 +307,7 @@ class AirHockeyNet {
     for (const [i, v] of e.e) if (i >= 0 && i !== this.me) this.heard.push({ t: 'hit', i, v });
     // slide from what was on screen to the corrected position instead of jumping
     const d = (a, b, max) => { const x = a.x - b.x, y = a.y - b.y; return Math.hypot(x, y) > max ? [0, 0] : [x, y]; };
-    this.off = { p: phase !== e.ph ? [0, 0] : d(was.p, this.s.p, 260), m: this.s.m.map((m, i) => d(was.m[i], m, 260)) };
+    this.off = { p: phase !== e.ph ? [0, 0] : d(was.p, this.s.p, 400), m: this.s.m.map((m, i) => d(was.m[i], m, 260)) };
   }
   shown() {
     const o = this.off, at = (q, f) => ({ ...q, x: q.x + (f ? f[0] : 0), y: q.y + (f ? f[1] : 0) });
@@ -297,7 +330,9 @@ class AirHockeyNet {
     this.cur = tick;
     for (const e of ev) if (e.t === 'wall' || (e.t === 'hit' && e.i === this.me)) this.heard.push(e);
     if (this.heard.length > 24) this.heard.splice(0, this.heard.length - 24);
-    if (this.off) { const k = Math.exp(-dt / 55); for (const o of [this.off.p, ...this.off.m]) { o[0] *= k; o[1] *= k; } }
+    if (this.off) { const k = Math.exp(-dt / 55); for (const o of this.off.m) { o[0] *= k; o[1] *= k; }
+      // the puck more gently, and never in a rush that looks like a hit
+      const o = this.off.p, d = Math.hypot(o[0], o[1]), q = d > 0 ? Math.max(Math.exp(-dt / 130), 1 - 0.7 * dt / d) : 0; o[0] *= q; o[1] *= q; }
     return { ...this.shown(), phase: this.phase, freeze: this.freeze, keep: this.keep };
   }
 }
@@ -378,9 +413,9 @@ const AirHockeyView = (() => {
     function paintTable(s) {
       bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
       const g = bg.getContext('2d'); g.setTransform(...matrix(s));
-      g.fillStyle = '#2b2119'; g.beginPath(); g.roundRect(-M, -M, W + 2 * M, H + 2 * M, 46); g.fill();
-      g.strokeStyle = '#6b5442'; g.lineWidth = 3; g.beginPath(); g.roundRect(-M + 6, -M + 6, W + 2 * M - 12, H + 2 * M - 12, 40); g.stroke();
-      g.save(); g.beginPath(); g.roundRect(0, 0, W, H, 18); g.clip();
+      g.fillStyle = '#2b2119'; g.beginPath(); g.roundRect(-M, -M, W + 2 * M, H + 2 * M, AH.RC); g.fill();
+      g.strokeStyle = '#6b5442'; g.lineWidth = 3; g.beginPath(); g.roundRect(-M + 6, -M + 6, W + 2 * M - 12, H + 2 * M - 12, AH.RC - 6); g.stroke();
+      g.save(); g.beginPath(); g.roundRect(0, 0, W, H, AH.RC); g.clip();
       g.fillStyle = '#eef3f4'; g.fillRect(0, 0, W, H);
       g.fillStyle = 'rgba(42,99,216,.07)'; g.fillRect(0, 0, W, H / 2); g.fillStyle = 'rgba(220,59,48,.07)'; g.fillRect(0, H / 2, W, H / 2);
       g.fillStyle = 'rgba(40,60,70,.16)';
