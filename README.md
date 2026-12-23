@@ -1,6 +1,6 @@
 # Card Room
 
-An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey** and **Foosball**.
+An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey**, **Foosball** and **Last Card**.
 Plain HTML/CSS/JS — no build step, works offline once loaded.
 
 Casino-style look: oval felt table with a padded rail, realistic cards with deal/flip animations,
@@ -105,11 +105,19 @@ First to 3, 5, 7 or 10 goals. A ball that stays with one row for 10 seconds is d
 touched the table; the host runs it at a fixed 120 steps a second and sends about 30 snapshots a second, and each phone shows its own moves
 at once and corrects itself from those snapshots. The computer plays for anyone who disconnects until they are back. The host can pause.
 
+## Last Card
+An Uno-style card game with its own artwork, for 2–8 players: against 1–7 computer players (Easy, Medium or Hard) or online with friends.
+- **Rules:** 108 cards, 7 each. Match the colour, number or symbol; Skip, Reverse (a Skip with two players), Draw Two, Wild, and Wild Draw Four, which the next player can challenge. Draw one card and play it at once if it fits.
+- **“Last card!”:** tap it when you go down to one card. If somebody taps **Catch** before the next player moves, you draw two.
+- **Length:** one round, or first to 200 or 500 points.
+- **House rules (off by default):** stack Draw cards, and draw until you can play.
+- Every colour also has its own shape (triangle, circle, square, diamond). Online, the host never sends anyone another player's cards. The solo game is saved, so you can resume it.
+
 ## Play with friends (multiplayer)
 Tap **Play with friends** → **Create a room**. Friends open the same site on their phones and either scan the
 QR code, open the shared invite link, or type the 5-letter room code.
 
-- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey or Foosball), starting chips, blinds, number of computer players,
+- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball or Last Card), starting chips, blinds, number of computer players,
   turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
 - **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ Room).
 - **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
@@ -144,7 +152,7 @@ extra services. **Limitation:** on some strict mobile/corporate networks a direc
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
 ### Win history
-Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey and Foosball log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Last Card and Foosball log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).

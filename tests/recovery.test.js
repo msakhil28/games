@@ -14,7 +14,7 @@ function world() {
     MutationObserver: class { observe() {} }, MouseEvent: class {}, addEventListener: noop, requestAnimationFrame: f => setTimeout(f, 16),
     Voice: { VoiceRoster: class { drop() {} view() { return []; } handle() { return { out: [], changed: false }; } } },
   });
-  const files = ['gamelog.js', 'scoreboard.js', 'poker.js', 'ludo.js', 'megaludo.js', 'business.js', 'catan.js', 'tambola.js', 'rummy.js', 'carrom.js', 'sequence.js', 'airhockey.js', 'foosball.js', 'mp-host.js', 'mp-poker.js', 'mp-blackjack.js', 'mp-games.js'];
+  const files = ['gamelog.js', 'scoreboard.js', 'poker.js', 'ludo.js', 'megaludo.js', 'business.js', 'catan.js', 'tambola.js', 'rummy.js', 'carrom.js', 'sequence.js', 'airhockey.js', 'foosball.js', 'lastcard.js', 'mp-host.js', 'mp-poker.js', 'mp-blackjack.js', 'mp-games.js', 'mp-lastcard.js'];
   vm.runInContext(files.map(read).join('\n;') + ';this.RoomHost = RoomHost;', ctx);
   return ctx;
 }
@@ -28,7 +28,7 @@ function newRoom(W, game, humans = 2, bots = 1) {
   host.settings.game = game; host.settings.bots = bots; host.syncBots();
   return host;
 }
-const GAMES = [['sequence', 2, 0], ['foosball', 2, 0], ['rummy', 2, 1], ['carrom', 2, 0], ['airhockey', 2, 0], ['tambola', 2, 1], ['ludo', 2, 1], ['megaludo', 3, 3], ['business', 2, 1], ['catan', 2, 1], ['poker', 2, 1], ['blackjack', 2, 0]];
+const GAMES = [['sequence', 2, 0], ['foosball', 2, 0], ['lastcard', 3, 2], ['rummy', 2, 1], ['carrom', 2, 0], ['airhockey', 2, 0], ['tambola', 2, 1], ['ludo', 2, 1], ['megaludo', 3, 3], ['business', 2, 1], ['catan', 2, 1], ['poker', 2, 1], ['blackjack', 2, 0]];
 
 for (const [game, humans, bots] of GAMES) {
   test(`${game}: a reloaded host gets the running game back and it carries on`, async () => {
