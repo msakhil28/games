@@ -98,7 +98,7 @@ const UI = (() => {
     order.forEach((s, i) => {
       const a = rad(i === 0 ? 90 : 90 + 360 * i / (k + 1));
       const x = 50 + 44 * sq(Math.cos(a)), y = 50 + 43 * sq(Math.sin(a));
-      const cls = ['seat', s.me && 'me', Math.sin(a) < -0.5 && 'upper', s.turn && 'turn', s.folded && 'folded', s.won && 'winner', s.offline && 'offline', !s.inHand && 'idle'].filter(Boolean).join(' ');
+      const cls = ['seat', s.me && 'me', Math.sin(a) < -0.5 && 'upper', Math.sin(a) < -0.98 && 'top', s.turn && 'turn', s.folded && 'folded', s.won && 'winner', s.offline && 'offline', !s.inHand && 'idle'].filter(Boolean).join(' ');
       const cards = s.cards.map((c, j) => card(c, `${m.hand}:${s.id}:${j}`, s.me ? 'lg' : 'sm')).join('');
       const tag = s.won ? `<div class="won">+${fmt(s.won)}</div>` : '';
       seatsHTML += `<div class="${cls}" data-vid="${esc(s.id)}" style="left:clamp(48px,${pct(x)},calc(100% - 48px));top:${pct(y)}">

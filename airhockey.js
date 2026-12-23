@@ -532,8 +532,7 @@ const AirHockeyView = (() => {
       destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', resize); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); },
     };
   }
-  const beside = () => matchMedia('(orientation: landscape) and (max-height: 560px)').matches;   // buttons sit next to the table (see newgames.css)
-  return { mount, hudHTML, beside };
+  return { mount, hudHTML };
 })();
 
 /* ======================================================================================= */
@@ -578,7 +577,7 @@ const AirHockey = (() => {
   function foot() {
     const h = game.st.over ? '<button class="b b-raise" data-k="again">Play again</button><button class="b b-ghost" data-k="menu">Change setup</button>'
       : '', f = el.querySelector('.ah-foot');
-    if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); }
+    if (f._h !== h) { f.innerHTML = h; f._h = h; view?.render(); }
   }
   function start(st) {
     if (el) el.scrollTop = 0;

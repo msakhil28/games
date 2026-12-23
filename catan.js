@@ -864,7 +864,7 @@ const CatanView = (() => {
     const me = opts.me, p = st.players[me], pr = opts.prompt, cur = st.players[st.turn];
     if (st.over) {
       const order = st.players.map((q, i) => ({ q, vp: R.vp(st, i) })).sort((a, b) => b.vp - a.vp);
-      return `<div class="dock cat-dock"><h3 class="cat-win">🏆 ${st.players[st.winner].name === 'You' ? 'You win' : esc(st.players[st.winner].name) + ' wins'}!</h3>
+      return `<div class="dock cat-dock cat-over"><h3 class="cat-win">🏆 ${st.players[st.winner].name === 'You' ? 'You win' : esc(st.players[st.winner].name) + ' wins'}!</h3>
         ${order.map(o => `<div class="cp" style="--pc:${o.q.color}"><span class="cp-dot"></span><b>${esc(o.q.name)}</b><span class="cp-vp">${o.vp}<small>VP</small></span></div>`).join('')}
         ${opts.local ? '<div class="act-row"><button class="b b-ghost" data-k="menu">Setup</button><button class="b b-raise" data-k="again">Play again</button></div>' : ''}</div>`;
     }
@@ -874,8 +874,8 @@ const CatanView = (() => {
     const turnPh = pr && !opts.mode && !opts.trade && !opts.pickRes && !st.devPlayed ? pr.phase : '';
     const canPlay = t => t !== 'vp' && p.dev.some(d => d.t === t && !d.new) && (turnPh === 'main' || (turnPh === 'pre' && t === 'knight'));
     const devs = p.dev.length ? `<div class="cat-devs">${[...new Set(p.dev.map(d => d.t))].map(t => {
-      const n = p.dev.filter(d => d.t === t).length, txt = `${{ knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', mono: '💰' }[t]} ${DEV[t]}${n > 1 ? ` ×${n}` : ''}`;
-      return canPlay(t) ? `<button class="dv play" data-k="play" data-card="${t}">${txt.replace(' ', ' Play ')}</button>` : `<span class="dv${p.dev.some(d => d.t === t && !d.new) ? '' : ' new'}">${txt}</span>`;
+      const n = p.dev.filter(d => d.t === t).length, ic = { knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', mono: '💰' }[t], x = n > 1 ? ` ×${n}` : '', name = `${DEV[t]}${n > 1 ? `, ${n} cards` : ''}`;
+      return canPlay(t) ? `<button class="dv play" data-k="play" data-card="${t}" aria-label="Play ${name}">${ic}<span class="dv-n"> Play ${DEV[t]}</span>${x}</button>` : `<span class="dv${p.dev.some(d => d.t === t && !d.new) ? '' : ' new'}" role="img" aria-label="${name}">${ic}<span class="dv-n"> ${DEV[t]}</span>${x}</span>`;
     }).join('')}</div>` : '';
     const msg = `<div class="cat-msg">${esc(st.msg)}${opts.timer || ''}</div>`;
     if (!pr) return `<div class="dock cat-dock">${msg}${hand}${devs}<div class="cat-wait">${st.over ? '' : `${esc(cur.name)} is ${st.phase === 'special' ? 'special building' : 'playing'}…`}</div></div>`;
@@ -913,7 +913,9 @@ const CatanView = (() => {
             : '<div class="act-row"><button class="b b-ghost" data-k="trade">⇄ Trade</button><button class="b b-raise" data-k="end">End turn</button></div>'}`;
       }
     }
-    return `<div class="dock cat-dock">${msg}${hand}${devs}${body}</div>`;
+    // trading and discarding need all five resources in a row: that panel opens over the board, with your cards still in it
+    const sheet = opts.trade && (ph === 'main' || ph === 'special') || ph === 'discard';
+    return `<div class="dock cat-dock${sheet ? ' cat-sheet' : ''}${sheet && ph !== 'discard' ? ' cat-trade' : ''}">${sheet ? '' : msg}${hand}${sheet ? '' : devs}${body}</div>`;
   }
   function tradeHTML(st, me, p, t) {
     const ratios = R.ratios(st, me);
