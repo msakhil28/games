@@ -71,7 +71,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ap
 applyTheme(getTheme());
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
-const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey',foosball:'Foosball',lastcard:'Last Card',pool:'8-Ball Pool'};
+const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey',foosball:'Foosball',lastcard:'Last Card',pool:'8-Ball Pool',mafia:'Mafia'};
 function arcadeDecorate() {
  for(const tile of view.querySelectorAll('.tiles a.tile')){
   const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
@@ -100,12 +100,13 @@ function route() {
   if (screen === 'foosball') Foosball.unmount();
   if (screen === 'lastcard') LastCard.unmount();
   if (screen === 'pool') Pool.unmount();
-  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(name) ? name : 'menu';
+  if (screen === 'mafia') Mafia.unmount();
+  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool', 'mafia'].includes(name) ? name : 'menu';
   view.onscroll = null;
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(screen);
+  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool', 'mafia'].includes(screen);
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
@@ -157,6 +158,9 @@ function route() {
         <a class="tile t-pool" href="#pool">
           <div class="art"><span class="pool-art"></span></div>
           <div class="txt"><b>8-Ball Pool</b><small>Aim, spin and pot · one phone, vs computer or online</small></div><span class="go">›</span></a>
+        <a class="tile t-mafia" href="#mafia">
+          <div class="art"><span class="biz-art">🕵️</span></div>
+          <div class="txt"><b>Mafia</b><small>Secret roles · 5–12 players, online or one phone</small></div><span class="go">›</span></a>
       </nav>
       <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 3.1 1.9 1.1 3-1 2 3.5-2.4 2.1v2.4l2.4 2.1-2 3.5-3-1-1.9 1.1L14 22h-4l-.6-3.1-1.9-1.1-3 1-2-3.5 2.4-2.1v-2.4L2.5 8.7l2-3.5 3 1 1.9-1.1z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
@@ -196,6 +200,10 @@ function route() {
     title.textContent = '8-Ball Pool';
     view.className = 'pool-view';
     Pool.mount(view);
+  } else if (screen === 'mafia') {
+    title.textContent = 'Mafia';
+    view.className = 'mf-view';
+    Mafia.mount(view);
   } else if (screen === 'carrom') {
     title.textContent = 'Carrom';
     view.className = 'car-view';
@@ -546,6 +554,13 @@ const RULES = {
     '<b>The 8:</b> pot it after your last ball to win. Pot it too early, in the same shot as your last ball, or on a foul, and you lose.',
     'With four players it is two pairs. Everyone shoots in turn, and partners share the same balls.',
     'On a computer: ← → aim, ↑ ↓ set the power, Enter shoots, and Shift with the arrows moves the white ball when you have it in hand.'])],
+  mafia: ['Mafia', () => li([
+    'Everyone gets a <b>secret role</b>. Hold the card to see yours; let go and it hides. The <b>Mafia</b> know each other. The town does not know who they are.',
+    '<b>Night:</b> everyone taps a player, so nobody can tell who has a power. The Mafia choose who to remove, the <b>Doctor</b> protects one player (never the same one twice in a row), and the <b>Detective</b> learns if one player is Mafia. A Villager’s tap does nothing.',
+    '<b>Day:</b> the phones say who is gone. Talk it over, then vote. The player with the most votes goes. On a <b>tie</b>, or if skipping gets at least as many votes, nobody goes.',
+    '<b>Town</b> wins when every Mafia member is gone. <b>Mafia</b> wins when they are at least half of those left. The optional <b>Jester</b> wins alone by being voted out.',
+    'Once you are out you can watch but not act. You see only what the town sees, so please don’t give anything away. Online, microphones are off at night and for players who are out.',
+    'If the Mafia don’t choose in time, chance chooses for them. If the Doctor or Detective don’t, nothing happens.'])],
   sequence: ['Sequence', () => li([
     'Play a card from your hand and put your chip on a matching space on the board. Draw a new card.',
     'Make <b>five chips in a row</b> (across, down or diagonal) for a <b>sequence</b>. The four corners count as free chips for everyone.',
@@ -571,7 +586,7 @@ function showRules(k, first) {
   helpDlg.showModal();
 }
 // Game log: the header button opens a dropdown with the current game's history.
-const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey, foosball: Foosball, lastcard: LastCard, pool: Pool };
+const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey, foosball: Foosball, lastcard: LastCard, pool: Pool, mafia: Mafia };
 BuyIns.init($('#buyins'), () => screen === 'mp' ? MP.buyins() : null);
 GameLog.init($('#log'), () => {
   if (screen === 'poker') return Poker.log();
