@@ -15,8 +15,8 @@ for (const m of list[1].matchAll(/'([^']+)'/g)) if (m[1] !== './') want.add(m[1]
 const html = read('index.html');
 for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) want.add(m[1]);
 
-// fonts and images referenced by the stylesheet
-for (const m of read('styles.css').matchAll(/url\((?!data:)['"]?([^'")]+)['"]?\)/g)) if (!/^(%23|#)/.test(m[1])) want.add(m[1]);
+// fonts and images referenced by the stylesheets
+for (const css of ['styles.css', 'tactile.css']) for (const m of read(css).matchAll(/url\((?!data:)['"]?([^'")]+)['"]?\)/g)) if (!/^(%23|#)/.test(m[1])) want.add(m[1]);
 
 const missing = [...want].filter(f => !fs.existsSync(path.join(dir, f)));
 if (missing.length) { console.error('Missing files:\n  ' + missing.join('\n  ')); process.exit(1); }

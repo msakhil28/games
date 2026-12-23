@@ -14,7 +14,7 @@ const MAFIA = {
     detective: { name: 'Detective', icon: '🔍', side: 'town', what: 'Each night, check one player. In the morning you learn if they are Mafia.' },
     doctor: { name: 'Doctor', icon: '💊', side: 'town', what: 'Each night, protect one player. You may choose yourself, but nobody twice in a row.' },
     villager: { name: 'Villager', icon: '🧑‍🌾', side: 'town', what: 'You have no night power. Watch, talk and vote the Mafia out.' },
-    jester: { name: 'Jester', icon: '🃏', side: 'jester', what: 'You win alone if the others vote you out. Look guilty, but not too guilty.' },
+    jester: { name: 'Jester', icon: '🃏', side: 'jester', what: 'You win alone if the others vote you out by day, even on day 1. Being removed at night does not count. Look guilty, but not too guilty.' },
   },
   // seconds
   ROLE_TIME: 40, DAWN: 9, VERDICT: 8, VOTE: 60, GRACE: 4, QUIET: 6,
@@ -302,7 +302,7 @@ const MafiaView = (() => {
 
   function heading(v, ui) {
     const n = v.day, me = v.mine, live = me && me.alive, pass = ui.pass;
-    const dead = me && !me.alive && !v.over;
+    const dead = me && !me.alive && !v.over, jest = dead && me.role === 'jester';
     const T = { roles: ['🎭', 'Your secret role', ''], night: ['🌙', `Night ${n}`, ''], dawn: ['🌅', `Morning ${n}`, ''], talk: ['☀️', `Day ${n}: talk`, ''], vote: ['🗳️', `Day ${n}: vote`, ''], verdict: ['⚖️', `Day ${n}: result`, ''], over: [v.winner === 'mafia' ? '🔪' : v.winner === 'jester' ? '🃏' : '🌞', MafiaGame.WON[v.winner] || '', ''] }[v.phase];
     let line = '';
     if (v.paused) line = 'The host paused the game.';
@@ -311,14 +311,15 @@ const MafiaView = (() => {
       // people sitting together must not read a role off a glance at the screen: only alone against computers does it say more
       : !ui.solo ? 'Tap one player, then ' + (pass ? '<b>Lock in</b>' : '<b>Done</b>') + '. Hold the card to see what your tap does.'
       : { mafia: v.opts.mafia > 1 ? 'Choose who to remove. The most picked one goes; a tie is settled by chance.' : 'Choose who to remove tonight.', detective: 'Choose who to check. You get the answer in the morning.', doctor: 'Choose who to protect tonight. You may choose yourself.', villager: 'Who do you suspect most? Only you see this.', jester: 'Who do you suspect most? Only you see this.' }[me.role];
-    else if (v.phase === 'dawn' || v.phase === 'verdict') line = esc(v.msg.replace(/^Morning \d+\. /, '').replace(/🤖 ?/g, '')) + '.';
+    else if (v.phase === 'dawn' || v.phase === 'verdict') line = esc(v.msg.replace(/^Morning \d+\. /, '').replace(/🤖 ?/g, '')) + '.' + (v.phase === 'verdict' && v.out >= 0 && v.players[v.out]?.role === 'jester' && v.opts.reveal ? ' <b>The Jester wins!</b>' : '');
     else if (v.phase === 'talk') line = !me ? 'Talk it over. Who is Mafia?' : !live ? 'The town is talking. You can only listen.' : ui.sel != null ? `What do you say about <b>${esc(nm(v.players, ui.sel))}</b>?` : 'Talk it over. Tap a player to accuse or defend them.';
     else if (v.phase === 'vote') line = pass ? 'Count to three and point. Then tap whoever got the most fingers.' : !live ? 'The town is voting. You can only watch.' : v.vote[v.me] == null ? 'Tap who should go, or skip. You can change your vote.' : 'Vote in. You can still change it.';
     else if (v.phase === 'over') line = esc(v.msg.split('! ').slice(1).join('! ').replace(/🤖 ?/g, '')) + '.';
     const clock = !v.over && !v.paused && ui.until ? `<span class="mf-clock" aria-hidden="true"><span class="secs" data-until="${ui.until}"></span></span>` : '';
     const count = v.count && !pass && !v.over && !(v.phase === 'talk' && ui.solo) ? `<small class="mf-count">${v.count[0]} of ${v.count[1]} ${v.phase === 'talk' ? 'ready to vote' : 'done'}</small>` : '';
     return `<div class="mf-sky"><span class="mf-orb" aria-hidden="true">${T[0]}</span><div class="mf-h"><h2>${T[1]}</h2><p class="mf-line">${line}</p>${count}</div>${clock}</div>
-      ${dead ? `<p class="mf-dead-note">💀 <b>You are out of the game.</b> Keep what you know to yourself.</p>` : ''}`;
+      ${!dead ? '' : jest && v.phase === 'verdict' && v.out === v.me ? '<p class="mf-dead-note win">🃏 <b>You win!</b> You were the Jester, and they voted you out.</p>'
+        : `<p class="mf-dead-note">💀 <b>You are out of the game.</b> ${jest && (v.opts.reveal || ui.solo) ? 'The Jester only wins when voted out by day, not when removed at night.' : 'Keep what you know to yourself.'}</p>`}`;
   }
   // what the secret card shows while it is held. Everyone's card has the same parts, so a glance at someone holding it says nothing
   function secret(v) {
@@ -487,7 +488,7 @@ const Mafia = (() => {
         <label>Players <span class="stepper"><button type="button" data-s="-1" aria-label="Fewer players" ${n <= MAFIA.MIN ? 'disabled' : ''}>−</button><b>${n}</b><button type="button" data-s="1" aria-label="More players" ${n >= MAFIA.MAX ? 'disabled' : ''}>+</button></span></label>
         <label>Mafia ${sel('mafia', [0, ...Array.from({ length: top }, (_, i) => i + 1)], v => v ? v : `Suggested (${auto})`)}</label>
         <label>Discussion ${sel('talk', [60, 120, 180, 300], v => v / 60 + ' min')}</label>
-        ${tick('detective', 'Detective')}${tick('doctor', 'Doctor')}${tick('jester', 'Jester (wins if voted out)')}${tick('reveal', 'Show a player’s role when they go')}
+        ${tick('detective', 'Detective')}${tick('doctor', 'Doctor')}${tick('jester', 'Jester (wins if voted out by day)')}${tick('reveal', 'Show a player’s role when they go')}
       </div>
       ${pass ? `<fieldset class="mf-names"><legend>Who is playing?</legend>${setup.names.map((x, i) => `<input data-name="${i}" maxlength="14" autocomplete="off" aria-label="Player ${i + 1}" placeholder="Player ${i + 1}" value="${UI.esc(x)}">`).join('')}</fieldset>` : ''}
       <p class="hint small">${pass ? 'The phone goes round for the secret parts and lies on the table for the talking. Each player sees their role only while holding the card.' : `You and ${setup.cpus} computer players. They know only what a person in their seat would know.`} In play: ${UI.esc(MafiaGame.mix({ mafia: setup.mafia || auto, detective: setup.detective, doctor: setup.doctor, jester: setup.jester }, n))}.</p>
