@@ -43,6 +43,17 @@ function gameFit(game, n) {
   return { ok, range, need, reason: ok ? '' : `${need} – ${you}` };
 }
 
+// Game night: how many computer players a game gets with this many people. As close as possible to what the host asked for
+// (Blackjack never has any); null when the game can't be played with this group at all.
+function nightBots(game, people, wanted) {
+  let best = null;
+  for (let b = 0; b <= (game === 'blackjack' ? 0 : BOT_NAMES.length); b++)
+    if (gameFit(game, people + b).ok && (best === null || Math.abs(b - wanted) < Math.abs(best - wanted))) best = b;
+  return best;
+}
+const NIGHT_MAX = 8, NIGHT_HANDS = [5, 10, 15, 20];
+const isMoneyGame = g => g === 'poker' || g === 'blackjack';
+
 class RoomHost {
   constructor(me, onLocalView, resume) {
     this.me = me;
@@ -60,6 +71,7 @@ class RoomHost {
     this.joining = [];                          // friends whose phones are still connecting, see attempt()
     this.ready = new Set();                     // guests who tapped "ready for another round"
     this.sessionHands = 0;                      // Poker / Blackjack hands finished in this session
+    this.night = null;                          // Game night: see the section below
     this.code = null;
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
     if (resume) this.restore(resume);
@@ -75,7 +87,7 @@ class RoomHost {
       try { const data = this.engine.snapshot(); refund = data.refund || {}; game = { kind: this.phase, data }; } catch (e) { console.error(e); }
     }
     const chips = m => m.chips + (refund[m.id] || 0);
-    return { v: 2, at: Date.now(), code: this.code, settings: this.settings, wins: this.wins,
+    return { v: 2, at: Date.now(), code: this.code, settings: this.settings, wins: this.wins, night: this.night,
       members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, secret: m.secret, chips: chips(m), buyIn: m.buyIn, bot: !!m.bot })),
       hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game,
       ledger: Object.fromEntries(Object.entries(this.ledger || {}).map(([id, m]) => [id, { chips: m.chips, buyIn: m.buyIn }])) };
@@ -84,6 +96,7 @@ class RoomHost {
     if (!r || (r.v !== 1 && r.v !== 2)) return;
     Object.assign(this.settings, r.settings || {});
     this.wins = r.wins && r.wins.tally && Array.isArray(r.wins.log) ? r.wins : this.wins;
+    this.night = this.cleanNight(r.night);
     this.members[0].chips = r.hostChips ?? this.members[0].chips;
     this.members[0].buyIn = r.hostBuyIn ?? this.members[0].chips;
     for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: true }
@@ -99,6 +112,7 @@ class RoomHost {
         this.recovering = { until: 0 };
       } catch (e) { console.error('could not restore the game', e); this.engine = null; this.phase = 'lobby'; this.recovering = null; }
     }
+    if (!this.engine) this.nightLobby();
   }
   // After a reload the game waits (up to 30 s) for everyone to reconnect, so nobody is auto-played while they are still coming back.
   armRecovery() {
@@ -240,9 +254,10 @@ class RoomHost {
     switch (msg.t) {
       case 'settings': {
         if (this.phase !== 'lobby') return;
-        const s = this.settings, p = msg.patch || {};
+        const s = this.settings, p = msg.patch || {}, N = this.night;
+        if (N && N.started) delete p.game;   // the plan decides which game is next
         if (['poker', 'blackjack', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool', 'mafia'].includes(p.game)) s.game = p.game;
-        if (s.game === 'blackjack' && this.members.some(x => x.bot)) { s.bots = 0; this.syncBots(); }   // Blackjack has no computer players
+        if (!N && s.game === 'blackjack' && this.members.some(x => x.bot)) { s.bots = 0; this.syncBots(); }   // Blackjack has no computer players
         if ([1, 2, 3].includes(p.tamTickets)) s.tamTickets = p.tamTickets;
         if (p.tamSpeed >= 2 && p.tamSpeed <= 12) s.tamSpeed = p.tamSpeed;
         if ([1, 2, 3, 5].includes(p.rumDeals)) s.rumDeals = p.rumDeals;
@@ -267,16 +282,17 @@ class RoomHost {
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
         if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; m.buyIn = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }
         if (p.bb > 0) s.bb = Math.round(p.bb);
-        if (p.bots >= 0) { s.bots = Math.min(this.capacity() - 1, Math.round(p.bots)); this.syncBots(); }
+        if (p.bots >= 0) { s.bots = Math.min(this.capacity() - 1, Math.round(p.bots)); this.syncBots(); if (N) N.bots = s.bots; }
         if ([5, 8, 12, 20].includes(p.handPause)) s.handPause = p.handPause;
         if (p.timer >= 0) s.timer = Math.round(p.timer);
         if (typeof p.blindsUp === 'boolean') s.blindsUp = p.blindsUp;
         if (p.minBet > 0) s.minBet = Math.round(p.minBet);
         break;
       }
-      case 'start': this.startGame(); break;
-      case 'lobby': this.stopGame(); this.toast('Back to the lobby'); break;
-      case 'rematch': this.rematch(); break;
+      case 'start': if (this.night) this.nightGo(); else this.startGame(); break;
+      case 'lobby': this.stopGame(); if (this.night?.started && this.night.i >= this.night.games.length) this.nightEnd(); else { this.nightLobby(); this.toast('Back to the lobby'); } break;
+      case 'rematch': if (!this.night) this.rematch(); break;
+      case 'night': this.nightCommand(msg); break;
       case 'resetboard': this.board = Scoreboard.blank(); Scoreboard.save(this.board, this.store); this.toast('Scoreboard reset'); break;
       case 'pause': if (this.engine) { this.engine.paused = !!msg.on; this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); } break;
       case 'chips': {
@@ -350,9 +366,10 @@ class RoomHost {
     }
     this.phase = g;
     this.result = null; this.ready = new Set(); this.sessionHands = 0;
+    if (this.night) this.nightLevelChips(g);
     this.engine = this.makeEngine(g);
     this.engine.start();
-    this.toast(`${NAMES[g]} started — good luck!`);
+    this.toast(this.night && isMoneyGame(g) ? `${NAMES[g]} started. Everyone begins with ${Store.fmt(this.settings.startChips)}.` : `${NAMES[g]} started — good luck!`);
   }
   makeEngine(g) {
     return g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : g === 'airhockey' ? new AirHockeyRoomEngine(this) : g === 'foosball' ? new FoosballRoomEngine(this) : g === 'lastcard' ? new LastCardRoomEngine(this) : g === 'pool' ? new PoolRoomEngine(this) : g === 'mafia' ? new MafiaRoomEngine(this) : new BusinessRoomEngine(this);
@@ -367,13 +384,14 @@ class RoomHost {
     clearTimeout(this.recoverTimer); this.recovering = null;
     if (!this.engine) return;
     // a Poker / Blackjack session that really got going counts as one finished game: placement by chips
-    if (['poker', 'blackjack'].includes(this.phase) && this.sessionHands > 0) {
+    if (this.night?.started) { if (!this.result && this.sessionCount() > 0) this.nightSession(); }
+    else if (['poker', 'blackjack'].includes(this.phase) && this.sessionHands > 0) {
       const humans = this.members.filter(m => !m.bot).sort((a, b) => b.chips - a.chips);
       const ranking = Scoreboard.place(humans, m => m.chips).map(m => ({ id: m.id, name: m.name, place: m.place, bot: !!m.bot }));
       if (ranking.filter(r => !r.bot).length >= 2) { Scoreboard.award(this.board, ranking); Scoreboard.save(this.board, this.store); }
     }
     this.result = null; this.ready = new Set(); this.sessionHands = 0;
-    this.engine.stop();
+    if (!this.engine.halted) this.engine.stop();
     this.engine = null;
     this.phase = 'lobby';
     this.syncBots();
@@ -403,6 +421,157 @@ class RoomHost {
     Scoreboard.save(this.board, this.store);
     this.result = { seq: ++this.resultSeq, game, kind: e.kind, winners: r.winners || [], ranking, detail: r.detail || '', draw: !!r.draw, deltas, title: r.title || '' };
     this.ready = new Set();
+    this.nightScore(game, ranking, !!r.draw);
+  }
+
+  /* ---------- Game night ----------
+     The host picks a few games; the room plays them one after another and the points (the same 3 / 2 / 1 as the scoreboard)
+     add up to an overall winner. Only people can win the night. The plan and the points survive a reload of the host's page.
+     night = { games, hands, bots, started, i, table: { id: { name, pts, wins } }, played: [{ game, names, skipped }], base, last }
+       i     the game being played, or up next (it moves on as soon as a game has counted)
+       hands how many hands Poker / Blackjack last; `base` is what everyone had won before it, so only this game's winnings count
+       last  the final standings of the night that just ended */
+  cleanNight(n) {
+    if (!n || typeof n !== 'object' || !Array.isArray(n.games)) return null;
+    const games = [...new Set(n.games)].filter(g => GAME_LIMITS[g]).slice(0, NIGHT_MAX);
+    return { games, hands: NIGHT_HANDS.includes(n.hands) ? n.hands : 10, bots: Math.max(0, +n.bots || 0), started: !!n.started && games.length > 0, i: Math.max(0, +n.i || 0),
+      table: n.table && typeof n.table === 'object' ? n.table : {}, played: Array.isArray(n.played) ? n.played : [], base: n.base || {}, last: n.last || null };
+  }
+  people() { return this.members.filter(m => !m.bot).length; }
+  nightCommand(msg) {
+    let N = this.night; const lobby = this.phase === 'lobby', g = msg.game;
+    switch (msg.op) {
+      case 'on': if (lobby && !N) { this.night = this.cleanNight({ games: [this.settings.game], bots: this.settings.bots }); } return;
+      case 'off': if (lobby && N && !N.started) { this.night = null; this.result = null; } return;
+    }
+    if (!N) return;
+    if (!N.started && lobby) {   // still planning
+      const at = N.games.indexOf(g);
+      if (msg.op === 'toggle' && GAME_LIMITS[g]) {
+        if (at >= 0) { N.games.splice(at, 1); if (this.settings.game === g && N.games.length) this.settings.game = N.games[N.games.length - 1]; }
+        else if (N.games.length >= NIGHT_MAX) this.toast(`A game night has up to ${NIGHT_MAX} games`);
+        else { N.games.push(g); this.settings.game = g; }
+      }
+      if (msg.op === 'pick' && at >= 0) this.settings.game = g;   // show this game's settings
+      if (msg.op === 'up' && at > 0) [N.games[at - 1], N.games[at]] = [N.games[at], N.games[at - 1]];
+      if (msg.op === 'hands' && NIGHT_HANDS.includes(+msg.n)) N.hands = +msg.n;
+      return;
+    }
+    if (!N.started) return;
+    if (msg.op === 'next' && (this.result || lobby)) { this.stopGame(); this.nightGo(); }
+    else if (msg.op === 'skip' && lobby && N.i < N.games.length) { this.nightSkip('skipped'); this.nightLobby(); if (N.i >= N.games.length) this.nightEnd(); }
+    else if (msg.op === 'finish' && !this.result && this.sessionCount() > 0) this.nightSession();
+    else if (msg.op === 'end') this.nightEnd();
+  }
+  nightSkip(why) { const N = this.night; N.played.push({ game: N.games[N.i], names: [], skipped: why }); N.i++; }
+  // Between games: the lobby shows the game that is up next, with the right number of computer players for it.
+  nightLobby() {
+    const N = this.night; if (!N || !N.started || this.phase !== 'lobby') return;
+    const g = N.games[N.i]; if (!g) return;
+    this.settings.game = g;
+    this.settings.bots = nightBots(g, this.people(), N.bots) ?? 0;
+    this.syncBots();
+  }
+  // Start the night, or its next game. Games that no longer suit the number of people are skipped.
+  nightGo() {
+    const N = this.night; if (!N || this.phase !== 'lobby') return;
+    if (!N.started) {
+      if (N.games.length < 2) return this.toast('Pick at least 2 games for a game night', 5000);
+      const bad = N.games.find(g => nightBots(g, this.people(), N.bots) === null);
+      if (bad) return this.toast(`${GAME_LIMITS[bad].name} doesn’t work with ${this.people()} people. Take it off the list.`, 6000);
+      Object.assign(N, { started: true, i: 0, table: {}, played: [], base: {}, last: null });
+    }
+    while (N.games[N.i] && nightBots(N.games[N.i], this.people(), N.bots) === null) {
+      this.toast(`${GAME_LIMITS[N.games[N.i]].name} was skipped: it doesn’t work with ${this.people()} people`, 6000);
+      this.nightSkip('players');
+    }
+    if (N.i >= N.games.length) return this.nightEnd();
+    this.result = null;
+    this.nightLobby();
+    this.startGame();
+  }
+  // Poker and Blackjack: everyone starts level. What is added or taken counts as buy-in, so what people have won so far is kept.
+  nightLevelChips(g) {
+    if (!isMoneyGame(g)) return;
+    const N = this.night, start = this.settings.startChips; N.base = {};
+    for (const m of this.members) { m.buyIn = (m.buyIn ?? m.chips) + start - m.chips; m.chips = start; N.base[m.id] = m.chips - m.buyIn; }
+  }
+  // hands / rounds finished in the running Poker or Blackjack game (the engines keep counting after a reload)
+  sessionCount() {
+    const e = this.engine; if (!e || !isMoneyGame(this.phase)) return 0;
+    const running = ['play', 'dealing', 'dealer'].includes(e.phase) && !e.halted;
+    return Math.max(0, (e.handNo ?? e.roundNo ?? 0) - (running ? 1 : 0));
+  }
+  // the engines ask this after every hand: is this game of the night over?
+  handDone() {
+    const N = this.night; if (!N || !N.started || this.result || !isMoneyGame(this.phase)) return false;
+    if (this.sessionCount() < N.hands) return false;
+    this.nightSession(); this.update();
+    return true;
+  }
+  // nobody can go on (all but one are out of chips): don't leave the night waiting for a top-up
+  handStuck() {
+    const N = this.night; if (!N || !N.started || this.result || this.sessionCount() < 1) return false;
+    const need = this.phase === 'poker' ? 1 : this.settings.minBet, left = this.members.filter(m => m.chips >= need && !(this.phase === 'blackjack' && m.bot)).length;
+    if (left >= (this.phase === 'poker' ? 2 : 1)) return false;
+    this.nightSession(); this.update();
+    return true;
+  }
+  // A Poker / Blackjack game of the night ends: unfinished bets go back, and people are placed by what they won in it.
+  nightSession() {
+    const N = this.night, e = this.engine, name = GAME_LIMITS[this.phase].name, hands = this.sessionCount();
+    e.stop(); e.halted = true;
+    const net = m => m.chips - m.buyIn - (N.base[m.id] || 0);
+    const ranking = Scoreboard.place(this.members.filter(m => !m.bot).sort((a, b) => net(b) - net(a)), net)
+      .map(m => ({ id: m.id, name: m.name, place: m.place, bot: false, detail: net(m) === 0 ? 'broke even' : `${net(m) > 0 ? 'won' : 'lost'} ${Store.fmt(Math.abs(net(m)))}` }));
+    const winners = ranking.filter(r => r.place === 1).map(r => ({ id: r.id, name: r.name })), draw = ranking.length > 1 && winners.length === ranking.length;
+    const deltas = ranking.length >= 2 && !draw ? Scoreboard.award(this.board, ranking) : {};
+    Scoreboard.save(this.board, this.store);
+    const unit = this.phase === 'poker' ? 'hand' : 'round';
+    this.result = { seq: ++this.resultSeq, game: name, kind: this.phase, winners, ranking, detail: `${hands} ${unit}${hands === 1 ? '' : 's'}`, draw, deltas, title: '' };
+    this.ready = new Set();
+    this.nightScore(name, ranking, draw);
+  }
+  // a game of the night has finished: add its points and move on to the next one
+  nightScore(game, ranking, draw) {
+    const N = this.night; if (!N || !N.started) return;
+    const comps = new Set(ranking.map(r => r.team ?? r.id)).size, gain = {};
+    if (!draw) for (const r of ranking) {
+      if (r.bot) continue;
+      const t = N.table[r.id] ||= { name: r.name, pts: 0, wins: 0 }, pts = Scoreboard.pointsFor(r.place, comps);
+      t.name = r.name; t.pts += pts; if (r.place === 1) t.wins++;
+      gain[r.id] = pts;
+    }
+    N.played.push({ game: N.games[N.i], names: draw ? [] : ranking.filter(r => r.place === 1).map(r => String(r.name).replace(/🤖/g, '').trim()), draw });
+    N.i++;
+    this.result.night = { gain };
+  }
+  nightTable() {
+    const N = this.night, rows = { ...N.table };
+    for (const m of this.members) if (!m.bot) rows[m.id] = { pts: 0, wins: 0, ...rows[m.id], name: m.name };
+    const list = Object.entries(rows).map(([id, t]) => ({ id, name: t.name, pts: t.pts, wins: t.wins })).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.name.localeCompare(b.name));
+    return Scoreboard.place(list, t => t.pts + '/' + t.wins);
+  }
+  // Crown the winner: most points, then most games won; still level means they share it.
+  nightEnd() {
+    const N = this.night; if (!N || !N.started) return;
+    this.stopGame();   // a Poker / Blackjack game that got going still counts
+    const table = this.nightTable(), count = N.played.filter(p => !p.skipped).length, plan = { started: false, i: 0, table: {}, played: [], base: {} };
+    const champs = table.filter(t => t.place === 1 && t.pts > 0), names = champs.map(t => t.name);
+    this.result = null;
+    if (count) {
+      Object.assign(N, plan, { last: { table, names, played: N.played } });
+      const and = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+      this.result = { seq: ++this.resultSeq, game: 'Game night', kind: 'night', final: true, winners: champs.map(t => ({ id: t.id, name: t.name })), draw: false, deltas: {}, detail: `${count} game${count === 1 ? '' : 's'}`,
+        title: !names.length ? 'Nobody scored tonight' : names.length > 1 ? `${and} share the crown!` : `${and} wins the night!`,
+        ranking: table.map(t => ({ id: t.id, name: t.name, place: t.place, bot: false, detail: `${t.pts} point${t.pts === 1 ? '' : 's'} · ${t.wins} win${t.wins === 1 ? '' : 's'}` })) };
+    } else Object.assign(N, plan);
+    this.settings.bots = Math.min(N.bots, this.capacity() - 1); this.settings.game = N.games[0] || this.settings.game; this.syncBots();
+    this.ready = new Set();
+  }
+  nightView() {
+    const N = this.night; if (!N) return null;
+    return { games: N.games, hands: N.hands, bots: N.bots, started: N.started, i: N.i, played: N.played, table: N.started ? this.nightTable() : [], last: N.last, count: this.sessionCount() };
   }
   winsView() {
     const board = Object.entries(this.wins.tally).map(([id, t]) => ({ id, name: t.name, n: t.n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
@@ -420,6 +589,7 @@ class RoomHost {
       watching: this.engine && this.engine.seatOf ? this.members.filter(m => this.engine.seatOf(m.id) < 0).map(m => m.id) : [],
       voice: this.voice.view(),
       wins: this.winsView(),
+      night: this.nightView(),
     };
   }
   update() { // coalesce many changes into one broadcast

@@ -300,7 +300,7 @@ const UI = (() => {
     const medal = p => ['', '🥇', '🥈', '🥉'][p] || p + '.';
     const conf = reduced.matches ? '' : `<span class="go-conf" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 26}deg;--r:${46 + (i % 4) * 14}px;--d:${(i % 5) * 60}ms;--c:${['#f5d06f', '#e74c3c', '#2ecc71', '#3498db', '#fff'][i % 5]}"></i>`).join('')}</span>`;
     return `<div class="go-card" role="group" aria-label="Game over">
-      <div class="go-hero"><span class="go-trophy" aria-hidden="true">${o.draw ? '🤝' : '🏆'}</span>${conf}<h2>${esc(o.title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div>
+      <div class="go-hero"><span class="go-trophy" aria-hidden="true">${o.icon || (o.draw ? '🤝' : '🏆')}</span>${conf}<h2>${esc(o.title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div>
       <ol class="go-rank">${o.standings.map(r => `<li class="${r.place === 1 && !o.draw ? 'first' : ''}${r.me ? ' me' : ''}">
         <span class="go-p">${o.draw ? '' : medal(r.place)}</span>${avatar(r.name, r.id, r.bot)}
         <span class="go-n"><b>${esc(String(r.name).replace(/🤖/g, '').trim())}${r.me ? ' <em>(you)</em>' : ''}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span>

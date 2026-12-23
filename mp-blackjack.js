@@ -109,7 +109,9 @@ class BlackjackEngine {
       await this.wait(g, 600);
       while (g === this.gen) {
         if (this.paused) { this.phase = 'paused'; this.msg = 'Paused by the host.'; this.update(); await this.wait(g, 1000); continue; }
+        const before = this.roundNo;
         await this.round(g);
+        if (this.roundNo > before ? this.room.handDone?.() : this.room.handStuck?.()) return;
       }
     } catch (e) { if (e !== ABORT_MP) { console.error(e); this.msg = 'Something went wrong — the host can go back to the lobby and restart.'; this.update(); } }
   }
