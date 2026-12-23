@@ -357,3 +357,6 @@
 /* the seat at the very top says "bet" beside itself, not on top of its chips; a narrow table gets smaller middle cards, clear of the side seats */
 @media (max-height: 720px) { .table.poker .seat.top .tag { position: absolute; left: calc(100% + 4px); bottom: 2px; margin: 0; white-space: nowrap; } }
 @media (orientation: landscape) and (max-width: 760px) { .table.poker .board .pc { --w: 30px; } .table.poker .board { gap: 3px; } }
+#view .ludo-setup { width: 100%; min-width: 0; box-sizing: border-box; } .ludo-setup > *, .opts label { min-width: 0; } #view .opts select { flex: 0 1 auto; }
+#view .car-team strong { white-space: normal; line-height: 1.15; font-size: 13.5px; overflow-wrap: anywhere; min-width: 0; }
+#view .car-ctl .car-pow { grid-column: 1 / -1; }

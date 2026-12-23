@@ -259,6 +259,7 @@ it shows an **Update** button instead.
     node tools/check-site.js .      # every file the app needs is there and in the offline cache
     npm install --no-save playwright && npx playwright install chromium webkit
     node tools/browser-smoke.cjs    # opens the app in Chromium and WebKit at several screen sizes
+    node tools/fit-check.cjs        # every game on 14 screen shapes: nothing cut off, the board fills the space
 
 GitHub runs all three on every pull request and on `main`.
 
@@ -270,6 +271,7 @@ GitHub runs all three on every pull request and on `main`.
 | `mp-games.js`, `mp-poker.js` and the other `mp-*.js` | how each game runs in a room |
 | `voice.js`, `scoreboard.js` | voice chat, points |
 | `tactile.css` | the current look, on top of `styles.css`, `newgames.css` and `glass.css`; some games have their own file |
+| `fit.css` | how every game fills the screen, upright, sideways, folded and unfolded; loaded last |
 
 Animate tokens, dice and pawns through the `--pc-*` properties in `styles.css`, not `transform`, `opacity` or `filter` directly: on iPhone
 and iPad directly animated pieces could disappear. `tests/pieces-css.test.js` checks this.

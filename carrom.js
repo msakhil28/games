@@ -276,7 +276,8 @@ const CarromView = (() => {
     const mine = st.players[me], myTeam = mine ? mine.team : -1;
     const row = (k, name) => {
       const n = 9 - st.coins.filter(c => !c.in && c.k === k).length;
-      return `<div class="car-team ${k === 'w' ? 'tw' : 'tb'}${myTeam === (k === 'w' ? 0 : 1) ? ' me' : ''}"><i></i><strong>${name}</strong><span aria-label="${n} of 9 coins pocketed">${n}/9</span></div>`;
+      const who = st.players.filter(p => p.team === (k === 'w' ? 0 : 1)).map(p => esc(String(p.name).replace(/🤖/g, '').trim())).join(' & ');   // the dot shows the colour, the names say whose it is
+      return `<div class="car-team ${k === 'w' ? 'tw' : 'tb'}${myTeam === (k === 'w' ? 0 : 1) ? ' me' : ''}"><i></i><strong aria-label="${name}: ${who}">${who}</strong><span aria-label="${n} of 9 coins pocketed">${n}/9</span></div>`;
     };
     const q = st.queen.s, qtxt = q === 'board' ? 'Queen on the board' : q === 'pending' ? `Queen: ${esc(st.players[st.queen.by].name)} must cover!` : `Queen won by ${q === 'w' ? 'White' : 'Black'}`;
     const turnP = st.players[st.turn];
