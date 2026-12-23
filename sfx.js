@@ -55,6 +55,8 @@ const Sfx = (() => {
     tock(v = 0.5) { if (!ready()) return; const t = at(0); tone(t, 420 + v * 380, 0.05, 'triangle', 0.05 + v * 0.1, 200); noise(t, 0.035, 2400, 1.5, 0.05 + v * 0.12); },
     hop() { if (!ready()) return; const t = at(0); tone(t, 660 + Math.random() * 60, 0.06, 'sine', 0.08); },
     capture() { if (!ready()) return; const t = at(0); tone(t, 520, 0.3, 'sawtooth', 0.06, 130); noise(t, 0.2, 500, 0.8, 0.2); },
+    owl() { if (!ready()) return; const t = at(0); tone(t, 392, 0.32, 'sine', 0.1, 330); tone(t + 0.42, 392, 0.5, 'sine', 0.1, 311); },   // Mafia: nightfall
+    bell(n = 1) { if (!ready()) return; const t = at(0); for (let i = 0; i < n; i++) { tone(t + i * 0.55, 440, 0.7, 'triangle', 0.13); tone(t + i * 0.55, 1108, 0.4, 'sine', 0.04); } },   // Mafia: morning
     fold() { if (!ready()) return; noise(at(0), 0.12, 900, 0.7, 0.2); },
     toggle() { Store.s.sound = !enabled(); Store.changed(); if (enabled()) { ac(); setTimeout(() => this.chip(), 30); } return enabled(); },
     enabled,
