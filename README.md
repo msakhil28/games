@@ -141,7 +141,7 @@ QR code, open the shared invite link, or type the 5-letter room code.
 
 - **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball, Last Card, 8-Ball Pool or Mafia), starting chips, blinds, number of computer players,
   turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
-- **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ Room).
+- **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ in the header → Room and players).
 - **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
   return to the lobby and switch games — chips carry over between games in the same room.
 - **Dropped connection?** Phones reconnect automatically and keep their seat and chips.
@@ -166,7 +166,7 @@ Testing on one computer: open `index.html?transport=local#mp` in several tabs of
 
 ### Voice chat
 Everyone in a room can talk while they play — in the lobby and in every game. It is **opt-in**: tap **Join voice**
-(lobby card, the 🎧 button next to ☰ Room, or ☰ Room → Voice chat). The panel explains what happens first; the browser
+(lobby card, the 🎧 button above the game, or ☰ in the header → Room and players → Voice chat). The panel explains what happens first; the browser
 only asks for the microphone after that tap, and nobody's microphone is ever opened otherwise. No mic, or permission
 blocked? Choose **Listen only** to hear the others without a microphone.
 - Big mute button (also in the game's top bar), **Sound on/off** to silence everyone, and per-person mute + volume
@@ -184,7 +184,7 @@ so two phones never call each other at once. Audio uses the same STUN/TURN list 
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
 ### Win history
-Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball, Last Card, 8-Ball Pool and Mafia log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball, Last Card, 8-Ball Pool and Mafia log each finished game (team wins credit every teammate). Open it from **☰ in the header → Room and players** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).

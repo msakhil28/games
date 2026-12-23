@@ -306,7 +306,7 @@ body #view[data-kind="lobby"] .lb-bar { margin-bottom: 0; padding-bottom: max(12
   .ah-root { gap: 3px; } .ah-hud { display: flex; align-items: center; gap: 12px; } .ah-top { flex: 1 1 62%; margin: 0; } .ah-msg { flex: 1 1 38%; }
   .ah-side { padding: 0 10px; } .ah-side b { font-size: 20px; }
   /* buttons and reactions go beside the table, not under it */
-  #view.ah-view:has(.ah-foot) { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; align-items: center; padding-bottom: 6px; }
+  #view.ah-view:has(.ah-foot:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; align-items: center; padding-bottom: 6px; }
   .ah-foot { flex-direction: column; margin: 0; width: 100%; } .ah-foot .b { flex: none; width: 100%; padding-inline: 6px; font-size: 14px; }
   #view[data-kind="game-airhockey"] .mp-game { grid-template-columns: minmax(0, 1fr) 100px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "status status" "main emotes"; column-gap: 10px; }
   #view[data-kind="game-airhockey"] .mp-game > #g-emotes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-self: center; overflow: visible; }

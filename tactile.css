@@ -581,3 +581,9 @@ body:has(#view:not(.menu)) .bar { background: transparent; }
 .diag { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--t-ink2); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .diag:empty { display: none; }
 .bar-why { color: var(--t-warn) !important; }
 :root[data-theme="dark"] .mp-home .error { color: #FF9AA8; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mp-home .error { color: #FF9AA8; } }
+:is(.ah-foot, .fb-foot, .pool-foot, .car-foot, .lc-foot):empty { display: none !important; }
+#game-menu-dlg h2 { margin: 0 0 12px; text-align: center; }
+.gm-list { display: flex; flex-direction: column; gap: 10px; } .gm-list .b { width: 100%; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.gm-list .b small { font-size: 12.5px; font-weight: 600; opacity: .8; }
+.gm-list .gm-sound { display: none; }
+@media (max-width: 479px) { .has-game-menu .bar #sound { display: none; } .has-game-menu .gm-list .gm-sound { display: flex; } }   /* phones: the header has room for one of the two */

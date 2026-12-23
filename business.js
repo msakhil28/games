@@ -699,7 +699,7 @@ const Business = (() => {
   function draw() {
     if (!el || !game) return;
     UI.setHTML(el, BizView.html(game.st, { me: 0, info, manage, profile, trade: tradeUi, local: true, rollingFace: rollFace,
-      footer: game.st.over ? '' : '<button class="b b-ghost wide small-b2" data-b="menu">Setup / quit</button>' }));
+      footer: game.st.over ? '' : '' }));
   }
 
   function renderSetup() {
@@ -733,6 +733,7 @@ const Business = (() => {
     game.run();
   }
 
+  function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; renderSetup(); }
   function onClick(e) {
     const b = e.target.closest('button'); if (!b) return;
     if (!game) {
@@ -754,11 +755,7 @@ const Business = (() => {
     if (a === 'close') { info = null; manage = false; profile = null; tradeUi.t = null; return draw(); }
     if (a === 'manage') { manage = true; info = null; profile = null; tradeUi.t = null; return draw(); }
     if (a === 'again') return start();
-    if (a === 'menu') {
-      const go = () => { game.stop(); save(); game = null; waiter = null; renderSetup(); };
-      if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go();
-      return;
-    }
+    if (a === 'menu') return leave();
     if (waiter && ['roll', 'buy', 'skip', 'end'].includes(a)) { const w = waiter; waiter = null; manage = false; info = null; w(a); }
   }
   function onChange(e) {
@@ -768,5 +765,5 @@ const Business = (() => {
   }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; clearInterval(rollTimer); if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

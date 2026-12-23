@@ -579,7 +579,7 @@ const AirHockey = (() => {
   }
   function foot() {
     const h = game.st.over ? '<button class="b b-raise" data-k="again">Play again</button><button class="b b-ghost" data-k="menu">Change setup</button>'
-      : `<button class="b b-ghost" data-k="pause">${game.st.paused ? 'Resume' : 'Pause'}</button><button class="b b-ghost" data-k="menu">Setup / quit</button>`, f = el.querySelector('.ah-foot');
+      : '', f = el.querySelector('.ah-foot');
     if (f._h !== h) { f.innerHTML = h; f._h = h; }
   }
   function start(st) {
@@ -594,17 +594,16 @@ const AirHockey = (() => {
     view.use(new AirHockeyLocal(game, shared() ? -1 : 0));
     game.run();
   }
-  function quit() { game.stop(); save(); view?.destroy(); view = null; game = null; renderSetup(); }
+  function leave() { if (!game) return; game.stop(); save(); view?.destroy(); view = null; game = null; renderSetup(); }
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.k;
     if (!game) { if (k === 'start') start(); else if (k === 'resume') start(load('game')); return; }
     if (k === 'again') return start();
-    if (k === 'pause') return game.setPaused(!game.st.paused);
-    if (k === 'menu') { if (game.st.over) quit(); else UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && game && quit()); }
+    if (k === 'menu') return leave();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); if (o === 'mode') { renderSetup(); el.querySelector('[data-o="mode"]').focus(); } } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); view?.destroy(); view = null; game = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

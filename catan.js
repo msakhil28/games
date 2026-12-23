@@ -1060,7 +1060,7 @@ const Catan = (() => {
   function draw() {
     if (!el || !game) return;
     el.innerHTML = CatanView.html(game.st, { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, ...ui, local: true, rollingFace: rollFace,
-      footer: game.st.over ? '' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>' });
+      footer: game.st.over ? '' : '' });
   }
   function renderSetup() {
     el.innerHTML = `<div class="ludo-setup">
@@ -1082,6 +1082,7 @@ const Catan = (() => {
     game = st ? CatanGame.restore(st, io) : new CatanGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))] }, io);
     save(); render(); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; CatanView.reset(); renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button, [data-v], [data-e], [data-h]'); if (!b) return;
     if (!game) {
@@ -1090,7 +1091,7 @@ const Catan = (() => {
       if (b.dataset.k === 'resume') return start(load('game'));
       return;
     }
-    if (b.dataset.k === 'menu') { const go = () => { game.stop(); save(); game = null; waiter = null; CatanView.reset(); renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); return; }
+    if (b.dataset.k === 'menu') return leave();
     if (b.dataset.k === 'again') return start();
     const prompt = waiter && { phase: waiter.phase, data: waiter.data };
     const handled = catanClick(b, game.st, 0, prompt, ui, a => { const w = waiter; waiter = null; w && w.r(a); return true; });
@@ -1098,7 +1099,7 @@ const Catan = (() => {
   }
   function mount(container) { el = container; el.onclick = onClick; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; CatanView.reset(); clearInterval(rollTimer); if (el) el.onclick = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();
 
 // sounds & celebrations shared by both modes

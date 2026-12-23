@@ -461,7 +461,7 @@ const Sequence = (() => {
     if (ui.sel != null && !me.hand.some(c => c.i === ui.sel)) ui.sel = null;
     const y = el.scrollTop;
     el.innerHTML = SeqView.html(SequenceGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
-      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>' });
+      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '' });
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -488,6 +488,7 @@ const Sequence = (() => {
     save(); draw(); game.run();
   }
   const act = a => { const w = waiter; if (w) { waiter = null; w.r(a); } return true; };
+  function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!game) {
@@ -497,11 +498,11 @@ const Sequence = (() => {
     }
     const k = b.dataset.k;
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); game = null; waiter = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); return; }
+    if (k === 'menu') return leave();
     if (sequenceClick(b, game.st, 0, waiter && { phase: waiter.phase, data: waiter.data }, ui, act)) draw();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; waiter = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

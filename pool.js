@@ -669,7 +669,7 @@ const Pool = (() => {
       <button class="b b-raise big" data-k="start">Start game</button>
     </div>`;
   }
-  function foot() { const f = el.querySelector('.pool-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>'; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
+  function foot() { const f = el.querySelector('.pool-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : ''; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
   function start(st) {
     game?.stop(); view?.destroy(); waiter = null;
     const players = +setup.mode === 2 ? [{ name: 'Player 1', kind: 'human' }, { name: 'Player 2', kind: 'human' }] : [{ name: 'You', kind: 'human' }, { name: 'Vikram 🤖', kind: 'cpu' }];
@@ -681,14 +681,15 @@ const Pool = (() => {
     });
     foot(); view.set(game.st, me()); view.resize(); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); view?.destroy(); view = null; game = null; waiter = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const k = b.dataset.k;
     if (!game) { if (k === 'start') return start(); if (k === 'resume') return start(load('game')); return; }
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); view?.destroy(); view = null; game = null; waiter = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && game && go()); else go(); }
+    if (k === 'menu') return leave();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); if (!game) renderSetup(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); view?.destroy(); view = null; game = null; waiter = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; }, get view() { return view; } };
+  return { mount, unmount, leave, get game() { return game; }, get view() { return view; } };
 })();
