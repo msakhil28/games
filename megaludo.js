@@ -350,6 +350,7 @@ const MegaView = (() => {
       node.setAttribute('aria-label', `${col(o.pi).name} token ${o.ti + 1}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
     }));
     const T = st.tokens || 4;
+    const put = (sel, html) => { const n = container.querySelector(sel); if (n._html !== html) { n.innerHTML = html; n._html = html; } };   // the dice redraws 14 times a second: leave what didn't change alone
     const badge = pi => {
       const p = st.players[pi];
       if (p.kind === 'none') return '';
@@ -360,15 +361,15 @@ const MegaView = (() => {
     };
     const seats = st.players.map((_, i) => i).filter(i => st.players[i].kind !== 'none');
     const half = Math.ceil(seats.length / 2);
-    container.querySelector('#lp-top').innerHTML = seats.slice(half).map(badge).join('');
-    container.querySelector('#lp-bottom').innerHTML = seats.slice(0, half).map(badge).join('');
+    put('#lp-top', seats.slice(half).map(badge).join(''));
+    put('#lp-bottom', seats.slice(0, half).map(badge).join(''));
     container.querySelector('.ludo').dataset.players = seats.length;
     const dock = container.querySelector('.ludo-dock');
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;
     const cur = st.players[st.turn];
-    container.querySelector('.ludo-msg').innerHTML = `${esc(myTurn && st.phase === 'roll' ? 'Your turn — tap the dice' : myTurn && st.phase === 'pick' ? 'Tap a glowing token to move' : st.msg)}${opts.timer || ''}`;
-    container.querySelector('.turn-chip').innerHTML = `<span class="sw c-${col(st.turn).id}"></span>${esc(cur.name)}`;
+    put('.ludo-msg', `${esc(myTurn && st.phase === 'roll' ? 'Your turn — tap the dice' : myTurn && st.phase === 'pick' ? 'Tap a glowing token to move' : st.msg)}${opts.timer || ''}`);
+    put('.turn-chip', `<span class="sw c-${col(st.turn).id}"></span>${esc(cur.name)}`);
     const die = container.querySelector('.ludo-die');
     die.className = `ludo-die c-${col(st.turn).id}${st.rolling ? ' rolling' : ''}${myTurn && st.phase === 'roll' && !st.rolling ? ' ready' : ''}`;
     setDie(die, st.rolling ? (opts.face || 1) : st.dice || 6);
