@@ -294,7 +294,7 @@ PoolGame.WIND = 550;   // the cue draws back and strikes before the ball moves
 /*  View                                                                                   */
 /* ======================================================================================= */
 const PoolView = (() => {
-  const esc = s => UI.esc(s), { W, H, R, HOLES } = POOL, M = 96, TW = W + 2 * M, TH = H + 2 * M, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = s => UI.esc(s), { W, H, R, HOLES } = POOL, M = 122, TW = W + 2 * M, TH = H + 2 * M, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const HUE = ['#fbf7ec', '#f2b51d', '#2456c4', '#d8322a', '#6a35a8', '#ee7420', '#15803f', '#8c1f2b', '#17181c'];
   const colour = n => HUE[n > 8 ? n - 8 : n], sideName = g => (g === 's' ? 'Solids' : g === 't' ? 'Stripes' : 'Open');
   const isMine = (st, me, t) => st.players[me]?.team === t;
@@ -308,7 +308,7 @@ const PoolView = (() => {
     return box(0) + box(1);
   }
 
-  // o: { canShoot(), onShoot(shot), onAim?(shot), reserve() → px kept free below }
+  // o: { canShoot(), onShoot(shot), onAim?(shot), reserve('beside' | 'stack') → px kept free below }
   function mount(root, o) {
     root.innerHTML = `<div class="pool-hud"></div><p class="pool-msg"></p>
       <div class="pool-table"><canvas tabindex="0" role="application"></canvas>
@@ -326,23 +326,64 @@ const PoolView = (() => {
     // table → canvas: lying down as it is, or standing with the breaking end at the bottom
     const base = (g, k) => (land ? g.setTransform(k, 0, 0, k, M * k, M * k) : g.setTransform(0, -k, k, 0, M * k, (W + M) * k));
     const scr = (x, y) => (land ? [x, y] : [-y, x]);   // a direction on the screen, in table terms
+    // Painted once per size: a lit tournament table with polished rails, brass corners, leather pockets and woven cloth.
     function paint() {
       bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
       const g = bg.getContext('2d'), k = cv.width / (land ? TW : TH); base(g, k);
       const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-      const wood = g.createLinearGradient(-M, -M, W + M, H + M); wood.addColorStop(0, '#6b3d22'); wood.addColorStop(.5, '#4a2715'); wood.addColorStop(1, '#6b3d22');
-      g.fillStyle = wood; rr(-M, -M, TW, TH, 84); g.fill(); g.strokeStyle = 'rgba(255,214,150,.28)'; g.lineWidth = 5; rr(-M + 7, -M + 7, TW - 14, TH - 14, 78); g.stroke();
-      g.fillStyle = '#17674f'; rr(-40, -40, W + 80, H + 80, 20); g.fill();   // cloth under the cushions
-      const cl = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, W * .62); cl.addColorStop(0, '#2a9474'); cl.addColorStop(1, '#1b7359'); g.fillStyle = cl; g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 3; g.beginPath(); g.moveTo(POOL.HEAD, 0); g.lineTo(POOL.HEAD, H); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(POOL.FOOT, H / 2, 6, 0, 7); g.fill();
-      for (const [x, y, r] of HOLES) { const s = g.createRadialGradient(x, y, r * .3, x, y, r + 9); s.addColorStop(0, '#000'); s.addColorStop(.8, '#0b0b0c'); s.addColorStop(1, '#2b2320'); g.fillStyle = s; g.beginPath(); g.arc(x, y, r + 7, 0, 7); g.fill(); }
+      const lin = (x0, y0, x1, y1, ...c) => { const l = g.createLinearGradient(x0, y0, x1, y1); c.forEach(([at, col]) => l.addColorStop(at, col)); return l; };
+      const rad = (x, y, r0, r1, ...c) => { const l = g.createRadialGradient(x, y, r0, x, y, r1); c.forEach(([at, col]) => l.addColorStop(at, col)); return l; };
+      let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;   // the same grain every time
+      const IN = 40, RAIL = M - IN;                        // the rails end where the cushions begin
+
+      /* polished rails, lit along the middle, with a fine grain that runs their length */
+      g.save(); rr(-M, -M, TW, TH, 92); g.clip(); g.fillStyle = '#8a3f1c'; g.fillRect(-M, -M, TW, TH);
+      const across = [[0, '#5e2510'], [.16, '#a14f22'], [.42, '#d98445'], [.6, '#b4602b'], [.88, '#7c3516'], [1, '#48190a']];
+      const rail = (len, place) => {
+        g.save(); place(); g.beginPath(); g.moveTo(0, 0); g.lineTo(len, 0); g.lineTo(len - M, M); g.lineTo(M, M); g.closePath(); g.clip();
+        g.fillStyle = lin(0, 0, 0, RAIL, ...across); g.fillRect(0, 0, len, M);
+        for (let i = 0; i < 46; i++) { const y = rnd() * RAIL, a = rnd() * 9, x = rnd() * len, w = 200 + rnd() * 900; g.strokeStyle = rnd() < .55 ? `rgba(62,20,6,${.1 + rnd() * .2})` : `rgba(255,205,150,${.05 + rnd() * .12})`; g.lineWidth = 1 + rnd() * 2.6; g.beginPath(); g.moveTo(x - w, y); g.bezierCurveTo(x - w * .4, y + a, x + w * .3, y - a, x + w, y + a / 2); g.stroke(); }
+        g.fillStyle = lin(0, RAIL * .22, 0, RAIL * .52, [0, 'rgba(255,255,255,0)'], [.5, 'rgba(255,240,220,.34)'], [1, 'rgba(255,255,255,0)']); g.fillRect(0, 0, len, RAIL);
+        g.restore();
+      };
+      rail(TW, () => g.translate(-M, -M)); rail(TW, () => { g.translate(W + M, H + M); g.rotate(Math.PI); });
+      rail(TH, () => { g.translate(W + M, -M); g.rotate(Math.PI / 2); }); rail(TH, () => { g.translate(-M, H + M); g.rotate(-Math.PI / 2); });
+      g.restore();
+      g.lineWidth = 6; g.strokeStyle = 'rgba(255,214,160,.5)'; rr(-M + 5, -M + 5, TW - 10, TH - 10, 88); g.stroke();
+      g.lineWidth = 7; g.strokeStyle = '#e2b659'; rr(-IN - 5, -IN - 5, W + 2 * IN + 10, H + 2 * IN + 10, 14); g.stroke();   // brass line round the cloth
+
+      /* cloth: bright, warm in the middle under two lamps, with a visible weave */
+      const CL = ['#2fd393', '#14b277', '#07895a'];
+      g.fillStyle = CL[2]; g.fillRect(-IN, -IN, W + 2 * IN, H + 2 * IN);
+      g.fillStyle = rad(W / 2, H / 2, 60, W * .6, [0, CL[0]], [.55, CL[1]], [1, CL[2]]); g.fillRect(0, 0, W, H);
+      for (const x of [W * .27, W * .73]) { g.fillStyle = rad(x, H / 2, 10, H * .62, [0, 'rgba(225,255,215,.3)'], [.5, 'rgba(200,255,215,.1)'], [1, 'rgba(200,255,215,0)']); g.fillRect(0, 0, W, H); }
+      const n = 128, t = document.createElement('canvas'); t.width = t.height = n; const q = t.getContext('2d'), px = q.createImageData(n, n);
+      for (let i = 0; i < n * n; i++) { const v = rnd() < .5 ? 0 : 255, weave = ((i % n) + (i / n | 0)) % 4 < 2 ? 5 : 0; px.data[i * 4] = px.data[i * 4 + 1] = px.data[i * 4 + 2] = v; px.data[i * 4 + 3] = rnd() * 13 + weave; }
+      q.putImageData(px, 0, 0); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(t, 'repeat'); g.fillRect(0, 0, bg.width, bg.height); g.restore();
+      g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(POOL.HEAD, 0); g.lineTo(POOL.HEAD, H); g.stroke();
+      for (const x of [POOL.HEAD, POOL.FOOT]) { g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(x, H / 2, 7, 0, 7); g.fill(); }
+
+      /* pockets: leather collar, brass rim, then down into the dark */
+      for (const [x, y, r] of HOLES) {
+        g.fillStyle = rad(x, y, r, r + 24, [0, '#1b0d07'], [.55, '#4a2a19'], [1, '#26120a']); g.beginPath(); g.arc(x, y, r + 22, 0, 7); g.fill();
+        g.lineWidth = 6; g.strokeStyle = lin(x - r, y - r, x + r, y + r, [0, '#fff0bd'], [.35, '#d9a441'], [.65, '#8f6320'], [1, '#f3d27e']); g.beginPath(); g.arc(x, y, r + 20, 0, 7); g.stroke();
+        g.fillStyle = rad(x, y, r * .2, r + 7, [0, '#000'], [.72, '#060404'], [.9, '#1d120c'], [1, '#3a2417']); g.beginPath(); g.arc(x, y, r + 7, 0, 7); g.fill();
+      }
+
+      /* cushions: a soft shadow on the cloth, then rubber that catches the light on its nose */
       POOL.CUSHIONS.forEach(c => {
-        g.beginPath(); c.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-        g.fillStyle = '#125843'; g.fill(); g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#2f9f7e'; g.beginPath(); g.moveTo(...c[1]); g.lineTo(...c[2]); g.stroke();
+        const path = () => { g.beginPath(); c.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }, [ax, ay] = c[1], [bx, by] = c[2], flat = Math.abs(ay - by) < 1;
+        const nx = flat ? 0 : ax < W / 2 ? 1 : -1, ny = flat ? (ay < H / 2 ? 1 : -1) : 0;   // from the rail towards the cloth
+        g.save(); g.shadowColor = 'rgba(0,45,25,.6)'; g.shadowBlur = 20 * k; { const v = land ? [nx, ny] : [ny, -nx]; g.shadowOffsetX = (v[0] * 9 + 3) * k; g.shadowOffsetY = (v[1] * 9 + 4) * k; } path(); g.fillStyle = CL[2]; g.fill(); g.restore();
+        g.fillStyle = lin(ax - nx * IN, ay - ny * IN, ax, ay, [0, '#056644'], [.45, '#0c9a65'], [.85, '#2fcf90'], [1, '#6ff0bb']); path(); g.fill();
+        g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = 'rgba(200,255,228,.75)'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
       });
-      g.fillStyle = '#efe3c4'; for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [-M + 27, H + M - 27]) { g.beginPath(); g.arc(W * i / 8, y, 7, 0, 7); g.fill(); }
-      for (let i = 1; i < 4; i++) for (const x of [-M + 27, W + M - 27]) { g.beginPath(); g.arc(x, H * i / 4, 7, 0, 7); g.fill(); }
+
+      /* mother-of-pearl diamonds */
+      const gem = (x, y) => { const d = 13, e = 8.5; g.save(); g.translate(x, y); g.fillStyle = 'rgba(40,12,2,.55)'; g.beginPath(); g.moveTo(0, -d - 3); g.lineTo(e + 3, 0); g.lineTo(0, d + 3); g.lineTo(-e - 3, 0); g.fill(); g.fillStyle = lin(-e, -d, e, d, [0, '#fff'], [.5, '#f7e9ff'], [1, '#c9f0ea']); g.beginPath(); g.moveTo(0, -d); g.lineTo(e, 0); g.lineTo(0, d); g.lineTo(-e, 0); g.fill(); g.restore(); };
+      const mid = IN + RAIL / 2 + 2;
+      for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [-mid, H + mid]) gem(W * i / 8, y);
+      for (let i = 1; i < 4; i++) for (const x of [-mid, W + mid]) gem(x, H * i / 4);
     }
 
     /* ---- balls: a real little sphere that turns as it rolls ---- */
@@ -367,7 +408,7 @@ const PoolView = (() => {
     function drawBall(g, n, x, y, scale = 1) {
       const f = face(n), [sx, sy] = scr(5, 9), [hx, hy] = scr(-.36, -.42);
       g.save(); g.translate(x, y); if (scale !== 1) g.scale(scale, scale);
-      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(sx, sy, R, 0, 7); g.fill();
+      const sh = g.createRadialGradient(sx, sy, R * .55, sx, sy, R * 1.4); sh.addColorStop(0, 'rgba(0,30,15,.62)'); sh.addColorStop(1, 'rgba(0,30,15,0)'); g.fillStyle = sh; g.beginPath(); g.arc(sx, sy, R * 1.4, 0, 7); g.fill();
       g.fillStyle = colour(n); g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
       if (n > 8) { g.fillStyle = HUE[0]; for (const s of [1, -1]) if (patchPath(g, f.a.map(v => v * s), .82)) g.fill(); }
       if (n) {
@@ -377,8 +418,9 @@ const PoolView = (() => {
           g.fillStyle = '#17181c'; g.font = `800 ${n > 9 ? 17 : 20}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 0, 1); g.restore();
         }
       } else if (f.q[2] > -.2 && patchPath(g, f.q, .16)) { g.fillStyle = '#d8322a'; g.fill(); }
-      const s = g.createRadialGradient(hx * R, hy * R, 1, hx * R * .4, hy * R * .4, R * 1.12); s.addColorStop(0, 'rgba(255,255,255,.75)'); s.addColorStop(.22, 'rgba(255,255,255,.12)'); s.addColorStop(.65, 'rgba(0,0,0,.04)'); s.addColorStop(1, 'rgba(0,0,0,.42)');
-      g.fillStyle = s; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore();
+      const s = g.createRadialGradient(hx * R, hy * R, 1, hx * R * .4, hy * R * .4, R * 1.12); s.addColorStop(0, 'rgba(255,255,255,.5)'); s.addColorStop(.25, 'rgba(255,255,255,.12)'); s.addColorStop(.65, 'rgba(0,0,0,.03)'); s.addColorStop(1, 'rgba(0,0,0,.4)');
+      g.fillStyle = s; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.88)'; g.beginPath(); g.ellipse(hx * R * 1.25, hy * R * 1.25, R * .2, R * .13, land ? -.7 : .9, 0, 7); g.fill(); g.restore();   // (the small highlight is the lamp's reflection)
     }
     function drawCue(g, x, y, a, gap) {
       g.save(); g.translate(x, y); g.rotate(a); g.translate(-R - gap, 0);
@@ -549,13 +591,18 @@ const PoolView = (() => {
 
     /* ---- layout ---- */
     function resize() {
-      if (dead) return; const pane = root.closest('#view') || document.documentElement, wide = pane.clientWidth > pane.clientHeight * 1.05;
-      root.classList.toggle('land', wide); if (wide !== land) { land = wide; bg = null; look = []; }
-      const pad = getComputedStyle(root.parentElement), room = root.parentElement.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 62; const top0 = box.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop, under = land ? 0 : bar.offsetHeight + 8, h = Math.max(land ? 210 : 280, pane.clientHeight - top0 - under - o.reserve()), ar = land ? TW / TH : TH / TW;
-      const w = Math.floor(Math.min(land ? box.clientWidth : room, h * ar)); if (w < 40) return;
-      dpr = Math.min(2.5, devicePixelRatio || 1); width = w; height = Math.round(w / ar);
+      if (dead) return; const pane = root.closest('#view') || document.documentElement, wide = pane.clientWidth > pane.clientHeight * 1.05, host = root.parentElement;
+      const pad = getComputedStyle(host), room = host.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight), ar = wide ? TW / TH : TH / TW;
+      const k = Math.min(1.4, Math.max(1, Math.min(pane.clientWidth / (wide ? 780 : 430), pane.clientHeight / (wide ? 560 : 800)))); root.style.setProperty('--k', k.toFixed(3));   // words and buttons grow with the screen
+      const below = pane.clientHeight - (root.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop);   // from our top edge to the bottom of the screen
+      // On its side there are two ways to lay it out: controls beside the table (short screens), or above and below it (squarer ones). Take the one with the bigger table.
+      const besideW = Math.min(room - Math.min(240, Math.max(142, innerWidth * .17)) - 84, (below - o.reserve('beside')) * ar), stackW = Math.min(room - 62 * k - 12, (below - o.reserve('stack') - 128 * k) * ar), stack = wide && stackW > besideW;
+      root.classList.toggle('land', wide); root.classList.toggle('stack', stack); if (wide !== land) { land = wide; bg = null; look = []; }
+      const top0 = box.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop, under = land && !stack ? 0 : bar.offsetHeight + 8, h = Math.max(land ? 210 : 280, pane.clientHeight - top0 - under - o.reserve(land && !stack ? 'beside' : 'stack'));
+      const w = Math.floor(Math.min(land && !stack ? box.clientWidth : room - pow.offsetWidth - 10, h * ar)); if (w < 40) return;
+      dpr = Math.min(3, devicePixelRatio || 1); width = w; height = Math.round(w / ar);
       const cw = Math.round(width * dpr), ch = Math.round(height * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; bg = null; }
-      root.style.maxWidth = land ? '' : Math.max(332, width + 62) + 'px'; cv.style.width = width + 'px'; cv.style.height = height + 'px'; root.style.setProperty('--ph', height + 'px'); dirty = true; fineAria();
+      root.style.maxWidth = land && !stack ? '' : Math.max(332, width + pow.offsetWidth + 10) + 'px'; cv.style.width = width + 'px'; cv.style.height = height + 'px'; root.style.setProperty('--ph', height + 'px'); dirty = true; fineAria();
     }
     const ro = new ResizeObserver(resize); ro.observe(root); if (root.closest('#view')) ro.observe(root.closest('#view')); addEventListener('resize', resize);
 
@@ -629,7 +676,7 @@ const Pool = (() => {
     game = st ? PoolGame.restore(st, io) : new PoolGame({ players, level: +setup.level }, io);
     el.innerHTML = '<div class="pool-root"></div><div class="pool-foot"></div>';
     view = PoolView.mount(el.querySelector('.pool-root'), {
-      canShoot: () => !!waiter, reserve: () => (view && !el?.querySelector('.pool-root.land') ? (el?.querySelector('.pool-foot')?.offsetHeight || 40) + 20 : 14),
+      canShoot: () => !!waiter, reserve: how => (how === 'beside' ? 14 : (el?.querySelector('.pool-foot')?.offsetHeight || 48) + 20),
       onShoot: shot => { const w = waiter; if (w) { waiter = null; w(shot); } },
     });
     foot(); view.set(game.st, me()); view.resize(); game.run();

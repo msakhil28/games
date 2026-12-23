@@ -29,6 +29,9 @@ const routes=['poker','blackjack','ludo','megaludo','business','catan','tambola'
  assert.ok(dock.every(r=>r.w>=40 && r.h>=40 && (vertical?Math.abs(r.x-dock[0].x)<3:Math.abs(r.y-dock[0].y)<3)),'dock wraps or clips');
  await page.locator('#open-settings').click();await page.locator('#settings[open]').waitFor();
  await page.locator('#settings').evaluate(d=>d.close());
+ // our own computer player icon must be the one drawn, not the phone's emoji: the font alone has glyphs 1.1em wide with nothing else
+ const icon=await page.evaluate(async()=>{const out={};for(const f of ['Nunito','Inter','Cinzel']){await document.fonts.load('700 100px '+f,'\u{1F916}');const c=document.createElement('canvas');c.width=c.height=140;const x=c.getContext('2d');x.font='700 100px '+f+', sans-serif';x.fillText('\u{1F916}',10,110);const at=(a,b)=>Array.from(x.getImageData(a,b,1,1).data.slice(0,3));out[f]=[Math.round(x.measureText('\u{1F916}').width),at(65,53),at(22,55)];}return out;});
+ for(const f in icon)assert.deepEqual(icon[f],[110,[248,239,221],[31,26,23]],'computer icon in '+f);
  for(const route of routes){
  await page.evaluate(r=>location.hash=r,route);
  await page.waitForFunction(()=>!document.querySelector('#view').classList.contains('menu'));

@@ -95,6 +95,7 @@ test('winning: town, Mafia at half, and the Jester by being voted out', () => {
   let g = table(['mafia', 'detective', 'doctor', 'villager', 'villager']); pick(g, { 0: 3 }); g.endNight(); day(g); vote(g, { 1: 0, 2: 0 }); assert.equal(g.st.over, false, 'the announcement comes first'); g.skip(); assert.equal(g.st.winner, 'town'); assert.deepEqual(plain(g.winners()), [1, 2, 3, 4], 'the dead win with their side');
   g = table(['mafia', 'detective', 'doctor', 'villager', 'villager']); pick(g, { 0: 3 }); g.endNight(); day(g); vote(g, { 0: 4, 1: 4 }); g.skip(); assert.equal(g.st.phase, 'night'); pick(g, { 0: 1 }); g.endNight(); g.skip(); assert.equal(g.st.winner, 'mafia');
   g = table(['mafia', 'jester', 'doctor', 'villager', 'villager']); pick(g, { 0: 3 }); g.endNight(); day(g); vote(g, { 0: 1, 2: 1 }); g.skip(); assert.equal(g.st.winner, 'jester'); assert.deepEqual(plain(g.winners()), [1]);
+  g = table(['mafia', 'jester', 'doctor', 'villager', 'villager']); pick(g, { 0: 3 }); g.endNight(); day(g); vote(g, { 0: 1, 2: 1 }); assert.match(MafiaView.html(MafiaGame.viewFor(g.st, 1), {}), /You win!/); assert.doesNotMatch(MafiaView.html(MafiaGame.viewFor(g.st, 1), {}), /You are out of the game/); assert.match(MafiaView.html(MafiaGame.viewFor(g.st, 4), {}), /The Jester wins!/);
   g = table(['mafia', 'jester', 'doctor', 'villager', 'villager']); pick(g, { 0: 1 }); g.endNight(); g.skip(); assert.equal(g.st.over, false, 'dying at night wins the Jester nothing');
 });
 

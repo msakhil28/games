@@ -558,7 +558,7 @@ const RULES = {
     'Everyone gets a <b>secret role</b>. Hold the card to see yours; let go and it hides. The <b>Mafia</b> know each other. The town does not know who they are.',
     '<b>Night:</b> everyone taps a player, so nobody can tell who has a power. The Mafia choose who to remove, the <b>Doctor</b> protects one player (never the same one twice in a row), and the <b>Detective</b> learns if one player is Mafia. A Villager’s tap does nothing.',
     '<b>Day:</b> the phones say who is gone. Talk it over, then vote. The player with the most votes goes. On a <b>tie</b>, or if skipping gets at least as many votes, nobody goes.',
-    '<b>Town</b> wins when every Mafia member is gone. <b>Mafia</b> wins when they are at least half of those left. The optional <b>Jester</b> wins alone by being voted out.',
+    '<b>Town</b> wins when every Mafia member is gone. <b>Mafia</b> wins when they are at least half of those left. The optional <b>Jester</b> wins alone by being voted out by day, even on day 1. Being removed at night does not count.',
     'Once you are out you can watch but not act. You see only what the town sees, so please don’t give anything away. Online, microphones are off at night and for players who are out.',
     'If the Mafia don’t choose in time, chance chooses for them. If the Doctor or Detective don’t, nothing happens.'])],
   sequence: ['Sequence', () => li([
