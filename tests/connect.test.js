@@ -14,7 +14,7 @@ const { RoomMemory, RoomRetry } = net;
 const fakeStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 
 test('every lobby game has a limit entry with a name', () => {
-  for (const g of ['poker', 'blackjack', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball']) assert.ok(GAME_LIMITS[g] && GAME_LIMITS[g].name, g);
+  for (const g of ['poker', 'blackjack', 'ludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'pool']) assert.ok(GAME_LIMITS[g] && GAME_LIMITS[g].name, g);
 });
 
 test('player ranges and fit', () => {

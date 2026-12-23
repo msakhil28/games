@@ -1,6 +1,6 @@
 # Card Room
 
-An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey** and **Foosball**.
+An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey**, **Foosball** and **8-Ball Pool**.
 Plain HTML/CSS/JS — no build step, works offline once loaded.
 
 Casino-style look: oval felt table with a padded rail, realistic cards with deal/flip animations,
@@ -105,11 +105,19 @@ First to 3, 5, 7 or 10 goals. A ball that stays with one row for 10 seconds is d
 touched the table; the host runs it at a fixed 120 steps a second and sends about 30 snapshots a second, and each phone shows its own moves
 at once and corrects itself from those snapshots. The computer plays for anyone who disconnects until they are back. The host can pause.
 
+## 8-Ball Pool
+Casual 8-ball rules: solids or stripes, then the 8; no pockets to call; a foul gives the other side the white ball in hand anywhere.
+Drag to aim (with a fine-aim strip), pull the power bar back and let go; the spin picker gives follow, draw and side. Play the computer
+(easy / medium / hard), share one phone, or play online: 1 v 1, or two pairs taking turns, with computers filling seats. Games are saved.
+The physics (`pool.js`) runs at a fixed 600 steps a second with sliding, rolling and side spin, angled pocket jaws and cushion grip. It only
+uses arithmetic every phone does identically, so online the host sends just the balls and the push of each shot and every phone rolls out
+the same result. While someone aims, the others see their cue move.
+
 ## Play with friends (multiplayer)
 Tap **Play with friends** → **Create a room**. Friends open the same site on their phones and either scan the
 QR code, open the shared invite link, or type the 5-letter room code.
 
-- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey or Foosball), starting chips, blinds, number of computer players,
+- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball or 8-Ball Pool), starting chips, blinds, number of computer players,
   turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
 - **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ Room).
 - **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
@@ -144,7 +152,7 @@ extra services. **Limitation:** on some strict mobile/corporate networks a direc
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
 ### Win history
-Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey and Foosball log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball and 8-Ball Pool log each finished game (team wins credit every teammate). Open it from **☰ Room** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
 - Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).
