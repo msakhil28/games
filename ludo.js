@@ -238,9 +238,9 @@ const LudoView = (() => {
     container._footer = footer;
     container.innerHTML = `<div class="ludo">
       <div class="ludo-players" id="lp-top"></div>
-      <div class="ludo-board">${boardHTML()}<div class="ludo-tokens">${
+      <div class="fit"><div class="ludo-board">${boardHTML()}<div class="ludo-tokens">${
         COLORS.map((c, pi) => [0, 1, 2, 3].map(ti => `<button class="token t-${c.id}" data-p="${pi}" data-t="${ti}" aria-label="${c.name} token ${ti + 1}" disabled></button>`).join('')).join('')
-      }</div></div>
+      }</div></div></div>
       <div class="ludo-players" id="lp-bottom"></div>
       <div class="sr-only" id="ludo-live" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="dock ludo-dock">
@@ -401,6 +401,7 @@ const Ludo = (() => {
   }
   const resumable = () => { const s = load('game2'); return s && s.players && !s.over; };
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null;
     setup.seats[0] = 'human'; fixDiagonal();
     game = st ? LudoGame.restore(st, io) : new LudoGame({

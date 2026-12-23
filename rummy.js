@@ -45,6 +45,17 @@ const RUM = (() => {
     return null;
   }
 
+  // A finished run reads low to high, with jokers standing in the gaps they fill (extra ones at the end); a set just puts them last.
+  function ordered(cs, w) {
+    const t = meldType(cs, w); if (!t) return cs;
+    if (t === 'pure') { const hi = cs.some(c => c.r === 13) && cs.some(c => c.r === 1) && !cs.some(c => c.r === 2), v = c => hi && c.r === 1 ? 14 : c.r; return [...cs].sort((a, b) => v(a) - v(b)); }
+    const nat = cs.filter(c => !joker(c, w)), jk = cs.filter(c => joker(c, w));
+    if (t === 'set') return [...nat, ...jk];
+    const wide = nat.some(c => c.r === 1) && Math.max(...nat.map(c => c.r)) > 7, v = c => wide && c.r === 1 ? 14 : c.r, out = [];
+    nat.sort((a, b) => v(a) - v(b)).forEach((c, i) => { if (i) for (let k = v(nat[i - 1]) + 1; k < v(c) && jk.length; k++) out.push(jk.shift()); out.push(c); });
+    return [...out, ...jk];
+  }
+
   // Finds the best way to split a hand into melds. Cost = unmatched points, plus 200 for a missing pure
   // sequence and 200 for a missing second sequence — so a legal arrangement always beats an illegal one.
   class Hand {
@@ -86,7 +97,7 @@ const RUM = (() => {
     const s = new Hand(cards, wild).solve();
     return { pts: Math.min(80, s.ok ? s.dead : cards.reduce((a, c) => a + pts(c), 0)), sol: s };
   }
-  return { SUITS, shuffle, deck, pts, joker, meldType, Hand, declareCard, canFinish, handPoints };
+  return { SUITS, shuffle, deck, pts, joker, meldType, ordered, Hand, declareCard, canFinish, handPoints };
 })();
 
 /* ======================================================================================= */
@@ -150,7 +161,7 @@ class RummyGame {
     st.turn = (st.dealer + 1) % n; st.phase = 'draw';
     st.players.forEach(p => p.loose.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : a.r - b.r)));
     st.msg = `Deal ${st.deal}${st.deals > 1 ? ' of ' + st.deals : ''} — wild card ${cut.r === 1 ? 'A' : { 11: 'J', 12: 'Q', 13: 'K' }[cut.r] || cut.r}`;
-    this.log(st.msg + ` · ${this.P(st.turn).name} starts`);
+    this.log(st.msg + ` · ${this.P(st.turn).name === 'You' ? 'You start' : this.P(st.turn).name + ' starts'}`);
     this.io.fx('deal', -1); this.up();
   }
 
@@ -233,14 +244,14 @@ class RummyGame {
     });
     st.result = { winner, rows };
     st.phase = 'dealover'; st.nextAt = Date.now() + 30000; st.nextNow = false;
-    st.msg = `${this.P(winner).name} wins the deal!`;
+    st.msg = this.P(winner).name === 'You' ? 'You win the deal!' : `${this.P(winner).name} wins the deal!`;
     this.log(`${st.msg} Scores: ${rows.map(r => `${this.P(r.pi).name} ${r.pts}`).join(' · ')}`); this.io.fx(winner >= 0 ? 'win' : 'lose', winner);
     this.up();
   }
   finish() {
     const st = this.st, min = Math.min(...st.players.map(p => p.score));
     st.over = true; st.winner = st.players.findIndex(p => p.score === min); st.phase = 'over';
-    st.msg = `${this.P(st.winner).name} wins the game with ${min} points!`; this.log(st.msg);
+    st.msg = `${this.P(st.winner).name} ${this.P(st.winner).name === 'You' ? 'win' : 'wins'} the game with ${min} points!`; this.log(st.msg);
     this.io.fx('winner', st.winner); this.up();
   }
   forfeit(pi) { const p = this.P(pi); if (p && p.kind === 'human') { p.kind = 'cpu'; this.log(`${p.name} left — a computer plays on`); } }
@@ -294,10 +305,11 @@ const RumView = (() => {
   const SUIT_NAMES = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
   const cardName = c => c.r === 0 ? 'Joker' : `${{ 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' }[c.r] || c.r} of ${SUIT_NAMES[c.s] || c.s}`;
   const RN = r => r === 1 ? 'A' : { 11: 'J', 12: 'Q', 13: 'K' }[r] || String(r);
+  const short = c => c.r === 0 ? 'Joker' : RN(c.r) + c.s;
   function card(c, o = {}) {
     const cls = `${o.sel ? ' sel' : ''}${o.wild ? ' wild' : ''}`;
     const inner = c.r === 0
-      ? `<div class="pc md jk" role="img" aria-label="Joker"><span aria-hidden="true">★</span><em aria-hidden="true">JOKER</em></div>`
+      ? `<div class="pc ${o.size || 'md'} jk" role="img" aria-label="Joker"><span aria-hidden="true">★</span><em aria-hidden="true">JOKER</em></div>`
       : UI.card({ r: c.r === 1 ? 14 : c.r, s: c.s }, null, o.size || 'md');
     return o.tap === false ? `<div class="rc${cls}">${inner}</div>` : `<button class="rc${cls}" data-rc="${c.i}">${inner}${o.wild ? '<i class="wtag">W</i>' : ''}</button>`;
   }
@@ -323,8 +335,8 @@ const RumView = (() => {
         const one = sel.size === 1 ? [...sel][0] : null;
         const idx = one !== null ? hand.findIndex(c => c.i === one) : -1;
         const fin = idx >= 0 && RUM.canFinish(hand, w, idx);
-        acts = `<span class="your-turn">Select a card to discard${o.timer || ''}</span>
-          <button class="b b-fold small-b2" data-r="discard" ${one !== null ? '' : 'disabled'}>Discard</button>
+        acts = `<span class="your-turn">${one !== null ? 'Tap Discard, or pick another card' : 'Pick a card to discard'}${o.timer || ''}</span>
+          <button class="b b-fold small-b2" data-r="discard" ${one !== null ? '' : 'disabled'}>Discard${idx >= 0 ? ' ' + short(hand[idx]) : ''}</button>
           <button class="b b-raise small-b2" data-r="declare" ${fin ? '' : 'disabled'}>Declare ✓</button>`;
       }
     }
@@ -339,8 +351,8 @@ const RumView = (() => {
       </div>
       ${dealover || over ? resultHTML(st, o) : ''}
       ${me && !dealover && !over && !me.out ? `<div class="rum-hand">
-        <div class="rgroups">${me.groups.map(g => groupHTML(g, w, sel)).join('')}</div>
-        ${me.loose.length ? `<div class="rloose"><div class="rcards">${me.loose.map(c => card(c, { sel: sel.has(c.i), wild: RUM.joker(c, w) && c.r !== 0 })).join('')}</div></div>` : ''}
+        <div class="rfan">${me.groups.length ? `<div class="rgroups">${me.groups.map(g => groupHTML(g, w, sel)).join('')}</div>` : ''}
+        ${me.loose.length ? `<div class="rloose"><div class="rcards">${me.loose.map(c => card(c, { sel: sel.has(c.i), wild: RUM.joker(c, w) && c.r !== 0 })).join('')}</div></div>` : ''}</div>
         <div class="rtools">
           <button class="b b-ghost small-b2" data-r="group" ${sel.size >= 2 ? '' : 'disabled'}>Group ${sel.size >= 2 ? sel.size : ''}</button>
           <button class="b b-ghost small-b2" data-r="sort">Sort</button>
@@ -359,7 +371,7 @@ const RumView = (() => {
         <div class="rmini">${row.groups.map(g => `<div class="rgm">${g.map(c => card(c, { tap: false, size: 'sm' })).join('')}</div>`).join('')}${row.rest.length ? `<div class="rgm rest">${row.rest.map(c => card(c, { tap: false, size: 'sm' })).join('')}</div>` : ''}</div></div>`;
     }).join('') : '';
     const btn = st.over ? '' : `<button class="b b-raise big" data-r="next">${st.deal >= st.deals ? 'See final result' : 'Next deal'}</button>`;
-    return `<div class="rum-result"><h3>${st.over ? 'Final result' : 'Deal result'}</h3>${rows}${st.over ? `<p class="rwin">🏆 ${esc(st.players[st.winner].name)} wins with ${st.players[st.winner].score} points</p>` : ''}${btn}</div>`;
+    return `<div class="rum-result"><h3>${st.over ? 'Final result' : 'Deal result'}</h3>${rows}${st.over ? `<p class="rwin">🏆 ${esc(st.players[st.winner].name)} ${st.players[st.winner].name === 'You' ? 'win' : 'wins'} with ${st.players[st.winner].score} points</p>` : ''}${btn}</div>`;
   }
   return { html };
 })();
@@ -378,7 +390,7 @@ function rummyClick(b, st, me, prompt, ui, act) {
   if (r === 'sort') { send(p.groups, [...p.loose].sort((a, c) => (a.s < c.s ? -1 : a.s > c.s ? 1 : a.r - c.r))); return true; }
   if (r === 'auto') {
     const s = new RUM.Hand(hand, st.wild).solve();
-    send(s.groups.map(g => g.map(k => hand[k])), s.rest.map(k => hand[k]).sort((a, c) => (a.s < c.s ? -1 : a.s > c.s ? 1 : a.r - c.r)));
+    send(s.groups.map(g => RUM.ordered(g.map(k => hand[k]), st.wild)), s.rest.map(k => hand[k]).sort((a, c) => (a.s < c.s ? -1 : a.s > c.s ? 1 : a.r - c.r)));
     return true;
   }
   if (r === 'next') { act({ type: 'next' }); return true; }
@@ -414,8 +426,8 @@ const Rummy = (() => {
     // forget selected cards that are no longer in the hand
     const ids = new Set([...me.groups.flat(), ...me.loose].map(c => c.i)); [...ui.sel].forEach(i => { if (!ids.has(i)) ui.sel.delete(i); });
     const y = el.scrollTop;
-    el.innerHTML = RumView.html(RummyGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
-      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' });
+    UI.setHTML(el, RumView.html(RummyGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
+      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' }));
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -437,6 +449,7 @@ const Rummy = (() => {
     </div>`;
   }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null; ui = { sel: new Set() };
     game = st ? RummyGame.restore(st, io) : new RummyGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))], deals: +setup.deals }, io);
     save(); draw(); game.run();

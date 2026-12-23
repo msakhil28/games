@@ -120,7 +120,7 @@ class TambolaGame {
       p.out[id] = true; st.msg = `${p.name} made a wrong claim for ${info.name} and ${p.name === 'You' ? 'are' : 'is'} out of that prize.`; GameLog.add(st, st.msg); this.io.fx('bogus', pi); this.up(); return 'bogus';
     }
     pr.winners.push(pi); pr.closedAt = st.called.length; p.won.push(id);
-    st.msg = `${p.name} wins ${info.name}!`; GameLog.add(st, st.msg); this.io.fx('prize', pi);
+    st.msg = `${p.name === 'You' ? 'You win' : p.name + ' wins'} ${info.name}!`; GameLog.add(st, st.msg); this.io.fx('prize', pi);
     if (id === 'full') st.endAt = st.called.length;
     this.up();
     return 'ok';
@@ -178,7 +178,7 @@ const TamView = (() => {
       return `<button class="prize${pr.winners.length ? ' won' : ''}${ready ? ' ready' : ''}" data-claim="${info.id}" ${dis ? 'disabled' : ''}><b>${info.name}</b>${sub}</button>`;
     }).join('');
     const rank = st.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.won.length - a.p.won.length);
-    return `<div class="tam">
+    return `<div class="tam"><div class="tam-rail">
       <div class="tam-caller${st.paused ? ' paused' : ''}">
         <div class="tam-ball${last ? '' : ' empty'}${o.fresh ? ' fresh' : ''}">${last || '—'}</div>
         <div class="tam-info">
@@ -187,11 +187,13 @@ const TamView = (() => {
           <small class="tam-left">${st.called.length} called · ${left} left${st.paused ? ' · paused' : ''}</small>
         </div>
       </div>
+      </div><div class="tam-main">
       ${me ? `<div class="tam-tickets">${me.tickets.map(t => ticketHTML(t, called, marks, true)).join('')}</div>`
         : '<p class="hint">You’re watching this game.</p>'}
+      ${boardHTML(called, last)}
+      </div><div class="tam-rail">
       <div class="tam-prizes">${prizes}</div>
       <div class="tam-players">${rank.map(({ p, i }) => `<span class="${i === o.me ? 'me' : ''}">${esc(p.name)} <b>${p.won.length ? '🏆'.repeat(p.won.length) : ''}</b></span>`).join('')}</div>
-      ${boardHTML(called, last)}
       <div class="tam-tools">
         ${me ? `<button class="b b-ghost small-b2" data-k="auto">${me.auto ? '✓ Auto-mark' : 'Auto-mark'}</button>` : ''}
         <button class="b b-ghost small-b2" data-k="voice">${o.voice ? '🔊 Announce' : '🔈 Announce'}</button>
@@ -199,7 +201,7 @@ const TamView = (() => {
       ${st.over ? `<div class="tam-over"><h3>Game over</h3>${TAM.PRIZES.map((info, k) => {
         const w = st.prizes[k].winners; return `<p><span>${info.name}</span><b>${w.length ? esc(w.map(i => st.players[i].name).join(' & ')) : '—'}</b></p>`;
       }).join('')}${o.footer || ''}</div>` : (o.footer || '')}
-    </div>`;
+    </div></div>`;
   }
   // read the number out loud (optional)
   let lastSpoken = 0;
@@ -279,7 +281,7 @@ const Tambola = (() => {
     TamView.announce(game.st, voice);
     const y = el.querySelector('.tam') ? el.scrollTop : 0;
     const fresh = game.st.last !== prevLast; prevLast = game.st.last;
-    el.innerHTML = TamView.html(game.st, { me: 0, voice, fresh, footer: game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' });
+    UI.setHTML(el, TamView.html(game.st, { me: 0, voice, fresh, footer: game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' }));
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -303,6 +305,7 @@ const Tambola = (() => {
   }
   const pause = on => { if (game && !game.st.over && !!game.st.paused !== on) { game.st.paused = on; game.up(); } };   // while the header menu is open
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); TamView.reset(); if (st) st.paused = false;
     game = st ? TambolaGame.restore(st, io) : new TambolaGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))], tickets: +setup.tickets, speed: +setup.speed }, io);
     save(); draw(); game.run();

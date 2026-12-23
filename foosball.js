@@ -348,12 +348,12 @@ const FoosballView = (() => {
     function resize() {
       if (dead) return;
       const w = box.clientWidth; if (!w) return;
-      const z = box.getBoundingClientRect().width / w || 1, scr = root.closest('#view') || document.documentElement, sr = scr.getBoundingClientRect();
+      const z = box.getBoundingClientRect().width / w || 1;
       // joystick on a wide screen that is not short: the controls go beside the table or in one row under it, whichever leaves the bigger table
-      const own = root.nextElementSibling?.matches('.fb-foot'), acts = own ? 0 : document.getElementById('g-actions')?.offsetHeight || 0, full = root.clientWidth, under = sr.height / z - (root.getBoundingClientRect().top - sr.top + scr.scrollTop) / z - hud.offsetHeight - (own ? 152 : 168) - (acts && acts + 10);
-      const beside = Math.min((full - 272) / TH, (under + 152 - (own ? 48 : 72)) / TW), low = padOn() && !st?.over && matchMedia('(orientation: landscape) and (min-height: 561px)').matches && Math.min(full / TH, under / TW) > beside;
+      const full = root.clientWidth, all = UI.space(root), cols = 2 * Math.min(124, Math.max(100, innerWidth * .15)) + 24, under = all - hud.offsetHeight - 140;
+      const beside = Math.min((full - cols) / TH, (all - hud.offsetHeight - 12) / TW), low = padOn() && !st?.over && matchMedia('(orientation: landscape) and (min-height: 561px)').matches && Math.min(full / TH, under / TW) > beside;
       if (root.classList.contains('low') !== low) { root.classList.toggle('low', low); travel = 0; return resize(); }
-      const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches; let room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
+      const top = (box.getBoundingClientRect().top - root.getBoundingClientRect().top) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches; let room = Math.max(140, all - top - (side || (padOn() && !st?.over && matchMedia('(orientation: landscape)').matches) ? 2 : bar.offsetHeight + 10));
       if (low) room = Math.max(190, under);
       const p = Math.min(w / TW, room / TH), l = Math.min(w / TH, room / TW), nl = l > p * 1.05, nk = Math.min(nl ? l : p, 1.05);
       const key = [nl, nk.toFixed(4), devicePixelRatio].join(); if (key === sizeKey) return; sizeKey = key;
@@ -610,6 +610,7 @@ const Foosball = (() => {
   }
   function foot() { const f = el.querySelector('.fb-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : ''; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); view?.destroy();
     const players = +setup.mode === 2 ? [{ name: 'Red', kind: 'human' }, { name: 'Blue', kind: 'human' }] : [{ name: 'You', kind: 'human' }, { name: 'Leo 🤖', kind: 'cpu' }];
     game = st ? FoosballGame.restore(st, io) : new FoosballGame({ players, to: +setup.to, level: +setup.level }, io);

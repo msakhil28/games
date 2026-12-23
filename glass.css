@@ -601,7 +601,6 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) {
   .mp-game > #g-main { min-width: 0; overflow-x: hidden; overflow-y: auto; }
   #view[data-kind="game-ludo"], #view[data-kind="game-business"], #view[data-kind="game-catan"] { --chrome: 178px; }
-  #view[data-kind="game-tambola"] .tam { max-width: 720px; margin-inline: auto; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   #view[data-kind="game-ludo"], #view[data-kind="game-business"], #view[data-kind="game-catan"] { --chrome: 150px; }
@@ -619,10 +618,6 @@ html,body,html:has(#view.menu),body:has(#view.menu) { background:var(--g-canvas)
 
 /* Portrait tablets: the reaction bar was capped at 420px and sat in the left half of the screen. */
 @media (orientation: portrait) {
-  #view[data-kind="game-tambola"] .mp-game > #g-emotes, #view[data-kind="game-rummy"] .mp-game > #g-emotes,
-  #view[data-kind="game-carrom"] .mp-game > #g-emotes, #view[data-kind="game-sequence"] .mp-game > #g-emotes,
-  #view[data-kind="game-ludo"] .mp-game > #g-emotes, #view[data-kind="game-business"] .mp-game > #g-emotes,
-  #view[data-kind="game-catan"] .mp-game > #g-emotes { max-width: none; }
 }
 
 /* Pop-ups ("Dad joined", "Poker started") sit at the bottom so they never cover the room code or the Room button. */
@@ -802,7 +797,6 @@ input[type="range"]:focus-visible { border-radius: 8px; }
   body:has(#view[data-kind^="game-"]) .bar { padding-block: 2px; }
   body:has(#view[data-kind^="game-"]) .bar .icon-btn { width: 40px; height: 40px; }
   #view[data-kind^="game-"] { padding-top: 4px; padding-bottom: 8px; }
-  #view[data-kind^="game-"] .mp-game { gap: 4px; }
   #view[data-kind^="game-"] .g-top { min-height: 40px; }
   #view[data-kind^="game-"] .g-top .btn.small { min-height: 40px; }
   #view[data-kind^="game-"] .g-top > span:first-child { -webkit-line-clamp: 1; }

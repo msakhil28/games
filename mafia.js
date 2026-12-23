@@ -363,7 +363,7 @@ const MafiaView = (() => {
       if (v.phase === 'roles') o.push(m.done ? B('', 'Ready ✓', 'b-ghost', 'disabled') : B('ready', 'I’m ready'));
       if (v.phase === 'night') o.push(m.done ? B('', 'Done ✓ (tap a player to change)', 'b-ghost', 'disabled') : B('done', 'Done', 'b-raise', m.pick === null ? 'disabled' : ''));
       if (v.phase === 'talk') {
-        if (ui.sel != null && v.players[ui.sel]?.alive) o.push(B('sus', '👀 I suspect them', 'b-ghost'), B('trust', '👍 I trust them', 'b-ghost'), B('det', '🔍 “I checked: Mafia!”', 'b-ghost'));
+        if (ui.sel != null && v.players[ui.sel]?.alive) o.push(B('sus', '👀 Suspect', 'b-ghost'), B('trust', '👍 Trust', 'b-ghost'), B('det', '🔍 I checked: Mafia!', 'b-ghost'));
         else o.push(m.done ? B('', 'Ready to vote ✓', 'b-ghost', 'disabled') : B('ready', ui.solo ? 'Go to the vote' : 'Ready to vote'));
       }
       if (v.phase === 'vote') o.push(B('skip', v.vote[v.me] === MAFIA.SKIP ? 'Skipping ✓' : 'Skip: nobody goes', 'b-ghost', `aria-pressed="${v.vote[v.me] === MAFIA.SKIP}"`));
@@ -512,6 +512,7 @@ const Mafia = (() => {
     MafiaView.paint(box, v, ui);
   }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); const pass = +setup.mode === 2;
     const names = setup.names.map((x, i) => x.trim() || 'Player ' + (i + 1)), seen = {};
     const players = pass ? names.map(x => { const k = x.toLowerCase(); seen[k] = (seen[k] || 0) + 1; return { name: seen[k] > 1 ? `${x} ${seen[k]}` : x, kind: 'human' }; }) : [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))];

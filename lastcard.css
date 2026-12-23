@@ -84,14 +84,10 @@
 @media (min-width: 900px) and (min-height: 700px) { .lcg { gap: 16px; } .lc-top { gap: 14px; } .lc-pile { width: 104px; height: 164px; } .lc-pile .lc-c { --cw: 96px; } .lc-disc { width: 120px; height: 150px; } .lc-disc .lc-c { --cw: 96px; } .lc-table { padding: 20px; } .lc-op { padding: 8px 14px 8px 8px; } .lc-on b { font-size: 15px; } .lc-on small { font-size: 13px; } .lc-op .avatar { width: 36px; height: 36px; } .lc-col b { font-size: 20px; } .lc-msg { font-size: 16px; } }
 
 /* online: full width with the room bar on top, like the other board games */
-#view[data-kind="game-lastcard"] .mp-game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "status" "main" "actions" "emotes"; }
-#view[data-kind="game-lastcard"] .mp-game > #g-emotes { display: flex; justify-self: end; width: 100%; max-width: 420px; } #view[data-kind="game-lastcard"] .mp-game > #g-actions:empty { display: none; }
-@media (orientation: portrait) { #view[data-kind="game-lastcard"] .mp-game > #g-emotes { max-width: none; } }
 
 /* phones on their side: players and table on the left, your hand on the right */
 @media (orientation: landscape) and (max-height: 560px) {
   .lc-root { max-width: none; }
-  .lcg:not(.done, .watch) { display: grid; grid-template-columns: minmax(270px, 5fr) minmax(0, 6fr); align-items: start; gap: 10px; }
   .lc-top { gap: 6px; } .lc-opps { display: flex !important; gap: 4px; } .lc-opps .lc-op { flex-direction: row !important; padding: 3px 7px !important; flex: 0 1 auto; border-radius: 10px; } .lc-op .avatar { display: none; } .lc-on { width: auto !important; } .lc-on b { font-size: 12px; } .lc-on small { font-size: 11px; }
   .lc-table { padding: 6px 8px; min-height: 0; gap: 8px; } .lc-pile { width: 56px; height: 94px; } .lc-pile .lc-c { --cw: 52px; } .lc-disc { width: 64px; height: 88px; } .lc-disc .lc-c { --cw: 54px; left: 4px; } .lc-mid { gap: 5px; } .lc-col { padding: 4px 10px; }
   .lc-msg { font-size: 12.5px; min-height: 2.6em; }

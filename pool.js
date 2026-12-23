@@ -591,20 +591,19 @@ const PoolView = (() => {
 
     /* ---- layout ---- */
     function resize() {
-      if (dead) return; const pane = root.closest('#view') || document.documentElement, wide = pane.clientWidth > pane.clientHeight * 1.05, host = root.parentElement;
-      const pad = getComputedStyle(host), room = host.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight), ar = wide ? TW / TH : TH / TW;
-      const k = Math.min(1.4, Math.max(1, Math.min(pane.clientWidth / (wide ? 780 : 430), pane.clientHeight / (wide ? 560 : 800)))); root.style.setProperty('--k', k.toFixed(3));   // words and buttons grow with the screen
-      const below = pane.clientHeight - (root.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop);   // from our top edge to the bottom of the screen
-      // On its side there are two ways to lay it out: controls beside the table (short screens), or above and below it (squarer ones). Take the one with the bigger table.
-      const besideW = Math.min(room - Math.min(240, Math.max(142, innerWidth * .17)) - 84, (below - o.reserve('beside')) * ar), stackW = Math.min(room - 62 * k - 12, (below - o.reserve('stack') - 128 * k) * ar), stack = wide && stackW > besideW;
-      root.classList.toggle('land', wide); root.classList.toggle('stack', stack); if (wide !== land) { land = wide; bg = null; look = []; }
-      const top0 = box.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop, under = land && !stack ? 0 : bar.offsetHeight + 8, h = Math.max(land ? 210 : 280, pane.clientHeight - top0 - under - o.reserve(land && !stack ? 'beside' : 'stack'));
+      if (dead) return; const pane = root.closest('#g-main') || root.closest('#view') || document.documentElement, cs = getComputedStyle(root.parentElement), room = root.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), all = UI.space(root);
+      const long = room > all * 1.05, k = Math.min(1.4, Math.max(1, Math.min(pane.clientWidth / (long ? 780 : 430), pane.clientHeight / (long ? 500 : 640)))); root.style.setProperty('--k', k.toFixed(3));   // words and buttons grow with the screen
+      // Three ways to lay it out: upright, on its side with the controls above and below, or on its side with the controls beside it. Take the one with the biggest table.
+      const up = Math.min((room - 62 * k) / TH, (all - 148 * k) / TW), stacked = Math.min((room - 62 * k - 12) / TW, (all - 118 * k) / TH), beside = Math.min((room - Math.min(240, Math.max(142, innerWidth * .17)) - Math.min(84, Math.max(56, innerWidth * .06)) - 24) / TW, (all - 2) / TH);
+      const wide = Math.max(stacked, beside) > up, stack = wide && stacked > beside, ar = wide ? TW / TH : TH / TW;
+      root.classList.toggle('land', wide); root.classList.toggle('pool-stack', stack); if (wide !== land) { land = wide; bg = null; look = []; }
+      const under = land && !stack ? 2 : bar.offsetHeight + 8, h = Math.max(130, all - (box.getBoundingClientRect().top - root.getBoundingClientRect().top) - under);
       const w = Math.floor(Math.min(land && !stack ? box.clientWidth : room - pow.offsetWidth - 10, h * ar)); if (w < 40) return;
       dpr = Math.min(3, devicePixelRatio || 1); width = w; height = Math.round(w / ar);
       const cw = Math.round(width * dpr), ch = Math.round(height * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; bg = null; }
       root.style.maxWidth = land && !stack ? '' : Math.max(332, width + pow.offsetWidth + 10) + 'px'; cv.style.width = width + 'px'; cv.style.height = height + 'px'; root.style.setProperty('--ph', height + 'px'); dirty = true; fineAria();
     }
-    const ro = new ResizeObserver(resize); ro.observe(root); if (root.closest('#view')) ro.observe(root.closest('#view')); addEventListener('resize', resize);
+    const ro = new ResizeObserver(resize); ro.observe(root); if (root.closest('#g-main, #view')) ro.observe(root.closest('#g-main, #view')); addEventListener('resize', resize);
 
     function note() {
       if (!st) return; const on = mine(), bad = on && !POOL.free(st.balls, cue.x, cue.y);
@@ -671,12 +670,13 @@ const Pool = (() => {
   }
   function foot() { const f = el.querySelector('.pool-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : ''; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); view?.destroy(); waiter = null;
     const players = +setup.mode === 2 ? [{ name: 'Player 1', kind: 'human' }, { name: 'Player 2', kind: 'human' }] : [{ name: 'You', kind: 'human' }, { name: 'Vikram 🤖', kind: 'cpu' }];
     game = st ? PoolGame.restore(st, io) : new PoolGame({ players, level: +setup.level }, io);
     el.innerHTML = '<div class="pool-root"></div><div class="pool-foot"></div>';
     view = PoolView.mount(el.querySelector('.pool-root'), {
-      canShoot: () => !!waiter, reserve: how => (how === 'beside' ? 14 : (el?.querySelector('.pool-foot')?.offsetHeight || 48) + 20),
+      canShoot: () => !!waiter,
       onShoot: shot => { const w = waiter; if (w) { waiter = null; w(shot); } },
     });
     foot(); view.set(game.st, me()); view.resize(); game.run();

@@ -1,0 +1,303 @@
+/* ==========================================================================================
+   Fit the screen. Loaded last.
+   Every game is laid out inside the space that is really left (100cqh = the height of the game's
+   own area), instead of guessing how tall the header, turn strip and buttons are. Boards sit in a
+   .fit cell that takes whatever the panels leave over, and fill it as far as their shape allows.
+   ========================================================================================== */
+#view { --dock-w: clamp(232px, 34vw, 400px); --strip-h: 0px; }
+#view:is(.ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .lc-view, .mf-view, .ah-view, .fb-view, .pool-view) { container-type: size; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+#view .fit { container-type: size; min-width: 0; min-height: 0; display: grid; place-items: center; width: 100%; }
+#view .fit > :is(.ludo-board, .bboard, .sq-board-wrap, .car-board) { width: min(100cqw, 100cqh); min-width: 0; max-width: none; height: auto; }
+#view .fit > .cat-board { width: min(100cqw, calc(100cqh * var(--ar, 1.3))); min-width: 0; max-width: none; }
+
+/* ---------- rooms: header, one slim row, then the game ---------- */
+.bar h1 small { display: block; font-size: 11px; line-height: 1.2; font-weight: 700; letter-spacing: 0; opacity: .75; overflow: hidden; text-overflow: ellipsis; }
+.bar h1:has(small) { font-size: 18px !important; line-height: 1.1; }
+@media (max-width: 720px) { .bar h1 .rm-w { display: none; } }
+.room-tools { display: flex; align-items: center; gap: 6px; flex: none; } .room-tools[hidden] { display: none; }
+:is(.room-tools, .g-top-r) :is(.vc-open, .vc-mic, .emo-btn) { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
+:is(.room-tools, .g-top-r) .vc-mic { width: 44px; padding: 0; }
+.vc-open svg { width: 20px; height: 20px; } .emo-btn span { font-size: 20px; line-height: 1; }
+#view[data-kind] .mp-game { position: relative; display: grid; height: 100%; min-height: 0; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "status top" "main main" "actions actions" "emotes emotes"; }
+#view[data-kind] .mp-game > #g-top { grid-area: top; align-self: center; } #view[data-kind] .mp-game > #mp-status { grid-area: status; align-self: center; min-width: 0; }
+#view[data-kind] .mp-game > #g-main { grid-area: main; container-type: size; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+#view[data-kind] .mp-game > #g-actions { grid-area: actions; } #view[data-kind] .mp-game > #g-actions:empty { display: none; }
+#view[data-kind] .mp-game > #g-emotes { grid-area: emotes; max-width: none; width: auto; justify-self: stretch; }
+#view[data-kind] .mp-game > #g-emotes button { min-height: 44px; }
+#view[data-kind] .mp-game > #mp-status:empty { display: none; } #view[data-kind] .mp-game > #mp-status:empty + * { min-width: 0; }
+#view[data-kind] .mp-game:has(> #mp-status:empty) > #g-top { grid-column: 1 / -1; }
+#view[data-kind] .mp-game:has(.turn-strip, .watch-banner) > #g-top > span:first-child { display: none; }   /* the same words are under the room code */
+/* short or sideways: the reactions open from their button */
+@media (orientation: portrait) and (min-height: 721px) { .emo-btn { display: none !important; } }
+@media (orientation: landscape), (max-height: 720px) {
+  #view[data-kind] .mp-game > #g-emotes { display: none; }
+  #view[data-kind] .mp-game.emo > #g-emotes { display: grid; grid-template-columns: repeat(6, 48px); gap: 6px; position: absolute; z-index: 45; top: 0; right: 0; padding: 10px; border-radius: 20px; background: var(--t-surface); border: 1px solid var(--t-line); box-shadow: 0 18px 40px rgb(0 0 0 / .6); }
+}
+@media (orientation: portrait) and (max-height: 720px) { #view[data-kind] .mp-game.emo > #g-emotes { top: 52px; } }
+@media (orientation: landscape) {
+  #view[data-kind] .mp-game { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "main" "actions"; }
+  #view[data-kind] .mp-game > #g-top { display: none; }
+}
+
+/* ---------- board games ---------- */
+#view :is(.ludo, .biz, .cat, .seq, .car-root) { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: none; margin: 0; min-height: 100cqh; box-sizing: border-box; }
+#view :is(.ludo, .biz, .cat, .seq, .car-root) > * { flex: none; }
+#view :is(.ludo, .biz, .cat, .seq, .car-root) > .fit { flex: 1 1 0; min-height: min(100cqw, 42cqh); }
+#view :is(.ludo-players, .ludo-dock, .bplayers, .blog, .cat-players, .cat-dock, .biz-dock, .sq-side, .sq-dock) { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
+#view :is(.ludo, .biz, .cat, .seq) .act-row .b { min-height: 48px; min-width: 0; }
+
+/* Ludo */
+#view .ludo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } #view .ludo-die { width: 72px; height: 72px; }
+/* Business */
+#view .bplayers { grid-template-columns: repeat(2, minmax(0, 1fr)); } #view .bplayers:is(.n5, .n6) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#view .bplayers:is(.n5, .n6) .bp { flex-wrap: wrap; gap: 2px 6px; padding: 5px 7px; } #view .bplayers:is(.n5, .n6) .bp-av { display: none; }
+#view .bplayers:is(.n5, .n6) .bp { box-shadow: inset 4px 0 0 var(--pc); padding-left: 11px; }
+.biz-dock { min-height: 72px; justify-content: center; text-align: center; } .biz-dock:empty { display: none; } .biz-dock .bwait { align-self: center; font-size: 14px; }
+.bsq { font-size: clamp(7px, 2cqw, 11px); }
+.bsq .nm { letter-spacing: -.03em; }
+.bcenter .bmsg { font-size: clamp(12px, 3.2cqw, 15px); }
+.bcenter .bcenter-in.buying { padding: 4px; gap: 4px; } .buying :is(.blogo, .bmsg, small.muted) { display: none; }
+.bcenter .binfo { width: min(96%, 300px); font-size: clamp(10px, 3.1cqw, 14px); line-height: 1.2; } .bcenter .binfo-head { padding: 4px; font-size: 1.3em; } .bcenter .binfo-ic { font-size: 1.2em; } .bcenter .binfo-price { padding: 3px 8px; } .bcenter .binfo td { padding: 1px 8px; }
+.bcenter-in > .b { min-height: 40px; }
+.biz-sheet { position: absolute; z-index: 20; inset: auto 0 0 0; max-height: 100cqh; display: flex; filter: drop-shadow(0 -14px 30px rgb(0 0 0 / .6)); }
+.biz-sheet .bmanage { flex: 1; min-width: 0; background: var(--t-surface); color: var(--t-ink); border: 1px solid var(--t-line); border-radius: 22px; padding: 0 14px 14px; gap: 8px; font-size: 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.biz-sheet .bm-head { position: sticky; top: 0; z-index: 2; background: var(--t-surface); padding: 12px 0 8px; font-size: 16px; } .biz-sheet .bm-head .x { width: 44px; height: 44px; margin: -6px -6px -6px 4px; }
+.biz-sheet .act-row { position: sticky; bottom: -14px; z-index: 2; background: var(--t-surface); padding: 10px 0 14px; margin-bottom: -14px; }
+.biz-sheet :is(.bm-row button, .tpick button) { min-height: 44px; padding: 0 14px; font-size: 13.5px; } .biz-sheet .trow { min-height: 44px; font-size: 13.5px; }
+.biz-sheet .tcash button { width: 44px; height: 44px; font-size: 20px; } .biz-sheet .tcash b { font-size: 14px; } .biz-sheet h4 { font-size: 13px; } .biz-sheet .pstat small { font-size: 12px; } .biz-sheet .pstat b { font-size: 14px; } .biz-sheet .hint { font-size: 12.5px; }
+.biz-sheet .bm-ic { width: 32px; height: 32px; font-size: 18px; }
+#view .blog { display: none; } @container (min-height: 690px) and (max-width: 500px) { #view .blog { display: flex; } }   /* the log is also in the header: it never costs the board its size */
+/* Settlers */
+#view .cat-players { grid-template-columns: repeat(2, minmax(0, 1fr)); } #view .cat-players.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#view .cp { flex-wrap: nowrap; padding: 6px 9px; gap: 6px; } #view .cp b { flex: 1 1 auto; } #view .cp .cp-vp { flex: none; } #view .cat-players .cp { flex-wrap: wrap; row-gap: 1px; }
+#view .cat-players .cp-meta { font-size: 12px; display: flex; flex-wrap: wrap; gap: 0 8px; white-space: nowrap; line-height: 1.3; } #view .cat-players.many .cp-meta { font-size: 11px; gap: 0 5px; }
+#view .cat-dock { gap: 8px; }
+.cat-build .cost { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; } .cat-build button { min-height: 52px; } .cat-build .cost i { font-size: 12px !important; letter-spacing: -2px; }
+#view .dv { font-size: 12.5px; padding: 5px 10px; } button.dv.play { min-height: 44px; padding: 0 14px; color: #1F1A17; background: var(--yellow); border: 0; font: 800 13.5px var(--sans); cursor: pointer; }
+.cat-devs { align-items: center; }
+#view .pk { gap: 4px; font-size: 14px; } #view .pk button { width: 100%; height: 40px; font-size: 20px; line-height: 1; } #view .pk { display: grid; grid-template-columns: 1fr; }
+.cat-res button { min-height: 48px; } .cat-res button small { font-size: 11px; }
+.cat-svg .pr { font-size: 2.1px; } .cat-svg .pt { font-size: 2.3px; } .cat-svg .vtarget { stroke-width: .7; }
+/* Sequence */
+#view .seq { padding: 0; } #view .sq-hand { flex-wrap: nowrap; gap: 0; padding: 12px 0 6px; justify-content: center; min-height: 0; }
+#view .sq-hc { flex: 0 1 56px; min-width: 0; justify-items: start; } #view .sq-hc:last-child { flex-shrink: 0; flex-basis: auto; } #view .sq-hc .pc { --w: clamp(42px, 12.4cqw, 62px); }
+#view .sq-tag { position: absolute; bottom: -4px; left: 0; min-width: 0; font-size: 10.5px; padding: 2px 5px; z-index: 2; }
+#view .sq-dock { padding: 8px 12px 10px; } #view .sq-act { margin-top: 6px; min-height: 44px; }
+/* Carrom */
+.car-team span { font-size: 15px !important; font-weight: 900; letter-spacing: 0 !important; }
+#view .car-ctl input[type=range] { height: 40px; }
+#view.car-view { display: flex; flex-direction: column; } #view.car-view > .car-root { flex: 1 0 auto; min-height: 0; } #view.car-view > .car-root > .fit { flex-basis: 42cqh; } #view.car-view > .car-foot { flex: none; width: 100%; max-width: none; }
+
+@media (orientation: landscape) {
+  /* board on the left, everything else in one column on the right with its buttons at the bottom */
+  #view :is(.ludo, .biz, .cat, .seq, .car-root) { display: grid; height: 100cqh; min-height: 0; grid-template-columns: minmax(0, 1fr) var(--dock-w); gap: 8px 14px; align-content: stretch; align-items: start; justify-content: stretch; }
+  #view :is(.ludo, .biz, .cat, .seq, .car-root) > .fit { grid-area: board; height: 100%; min-height: 0; align-self: stretch; }
+  #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"], [data-kind="game-sequence"], [data-kind="game-rummy"], [data-kind="game-carrom"]) .mp-game { grid-template-rows: minmax(0, 1fr); grid-template-areas: "main"; }
+  #view:is([data-kind="game-ludo"], [data-kind="game-business"], [data-kind="game-catan"], [data-kind="game-sequence"], [data-kind="game-rummy"], [data-kind="game-carrom"]) .mp-game > #mp-status { grid-area: main; justify-self: end; align-self: start; width: var(--dock-w); z-index: 6; }
+  #view:is([data-kind="game-carrom"]) .mp-game { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "main" "actions"; }
+  #view .ludo { grid-template-rows: var(--strip-h) auto auto minmax(0, 1fr); row-gap: 6px; grid-template-areas: "board ." "board top" "board bottom" "board dock"; }
+  #view .ludo-players { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #view .ludo-dock { align-self: end; max-height: 100%; overflow-y: auto; } #view .lp { padding: 5px 8px; }
+  #view .ludo-row { flex-wrap: nowrap; justify-content: space-between; }
+  #view .biz { grid-template-rows: var(--strip-h) minmax(0, auto) minmax(0, 1fr) auto; grid-template-areas: "board ." "board players" "board log" "board dock"; }
+  #view .bplayers { grid-area: players; max-height: 100%; overflow-y: auto; } #view .blog { grid-area: log; height: 100%; min-height: 0; overflow: hidden; display: flex; } .blog .blog-list { max-height: none; flex: 1; min-height: 0; } .biz-dock { grid-area: dock; }
+  .biz-sheet { inset: 0 0 0 auto; width: max(var(--dock-w), 56%); align-items: flex-end; } .biz-sheet .bmanage { max-height: 100%; }
+  #view .cat { grid-template-rows: var(--strip-h) auto minmax(0, 1fr); grid-template-areas: "board ." "board players" "board dock"; }
+  #view .cat-players { grid-area: players; } #view .cat-dock { grid-area: dock; align-self: end; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+  #view .cat-dock > :is(.act-row, .b.big, .b-ghost):last-child { position: sticky; bottom: -12px; z-index: 2; background: var(--t-surface); padding-block: 6px 12px; margin-bottom: -12px; }
+  #view .cat-dock > .b:last-child { bottom: 0; margin-bottom: 0; padding-block: 0; }
+  #view .seq { grid-template-rows: var(--strip-h) auto minmax(0, 1fr); grid-template-areas: "board ." "board side" "board dock"; }
+  #view .sq-side { grid-area: side; } #view :is(.sq-dock, .sq-result, .seq > .hint) { grid-area: dock; align-self: end; } #view .sq-foot { grid-area: dock; align-self: start; }
+  #view .sq-hc .pc { --w: 48px; }
+  #view .car-root { grid-template-rows: var(--strip-h) auto minmax(0, 1fr); grid-template-areas: "board ." "board info" "board ctl"; }
+  #view .car-info { grid-area: info; } #view .car-ctl { grid-area: ctl; align-self: end; grid-column: 2; } #view .car-root > .fit { grid-row: 1 / -1; grid-column: 1; }
+  /* narrow side column: the name on one line, the numbers under it */
+  #view .bp { flex-wrap: wrap; gap: 0 8px; padding: 5px 9px; } #view .bp-av { display: none; } #view .bp { box-shadow: inset 4px 0 0 var(--pc); padding-left: 12px; }
+}
+#view .cat-dice .ludo-die.small { width: clamp(20px, 8cqw, 34px); height: clamp(20px, 8cqw, 34px); padding: 3px; } #view .cat-dice { gap: 4px; top: 0; right: 0; }
+
+/* ---------- Tambola: tickets are the big thing, the claims are always in reach ---------- */
+#view .tam { display: flex; flex-direction: column; gap: 10px; min-height: 100cqh; max-width: none; width: 100%; margin: 0; box-sizing: border-box; }
+#view :is(.tam-main, .tam-rail) { display: contents; }
+#view .tam-tickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; order: 1; }
+#view .tam-prizes { order: 2; position: sticky; bottom: 0; z-index: 4; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; padding: 6px 0; background: var(--t-bg); }
+#view .prize { grid-column: span 2; } #view .prize:nth-child(n+4) { grid-column: span 3; }
+#view .tam-board { order: 3; flex: 1 0 auto; grid-template-columns: repeat(15, 1fr); grid-auto-rows: minmax(22px, 44px); align-content: center; } #view .tam-board i { display: grid; place-items: center; padding: 0; font-size: clamp(12px, 3cqw, 16px); }
+#view[data-kind="game-tambola"] .mp-game > #g-top { grid-area: main; align-self: start; justify-self: end; z-index: 5; margin: 8px; } #view[data-kind="game-tambola"] .mp-game > #g-top > span:first-child { display: none; } #view[data-kind="game-tambola"] .mp-game > #mp-status:empty + #g-main { grid-row: 1 / 3; }
+#view .tam-players { order: 4; } #view .tam-tools { order: 5; } #view .tam-over { order: 0; } #view .tam > .b { order: 6; flex: none; }
+.prize.won { position: static; animation: none; white-space: normal; transform: none; } .prize b { font-size: 13.5px; } .prize small { font-size: 12px !important; }
+.tam-tools .b { min-height: 44px; }
+@media (orientation: landscape) {
+  #view .tam { display: grid; height: 100cqh; min-height: 0; grid-template-columns: minmax(0, 1.25fr) minmax(250px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px 14px; }
+  #view .tam-main { grid-area: 1 / 1 / 3 / 2; } #view .tam-rail { grid-column: 2; }
+  #view :is(.tam-main, .tam-rail) { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  #view .tam-tickets { flex: none; } #view .tam-board { grid-auto-rows: minmax(18px, 44px); } #view .tam-board i { font-size: clamp(11px, 1.6cqw, 15px); }
+  #view .tam-ball { width: 60px; height: 60px; font-size: 28px; } #view .tam-caller { padding: 8px 10px; gap: 10px; } #view .tam-msg { font-size: 14px; }
+  #view .tam-prizes { order: 1; flex: 0 1 auto; grid-auto-rows: minmax(44px, 76px); padding: 0; gap: 6px; position: static; } #view .prize { min-height: 44px; padding: 3px; } #view .tam-players { order: 3; } #view .tam-tools { order: 2; }
+  #view .tam-rail > .b { order: 9; position: sticky; bottom: 0; }
+}
+
+/* ---------- Rummy ---------- */
+#view .rum { display: flex; flex-direction: column; gap: 10px; min-height: 100cqh; max-width: none; width: 100%; margin: 0; box-sizing: border-box; --rw: clamp(46px, min(14.5cqw, 9.6cqh), 70px); }
+#view .rum > * { flex: none; }
+#view .rum .rum-table { padding: 12px; } #view .rum .rum-hand { flex: 1 0 auto; }
+.rfan { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+#view .rfan .pc.md { --w: var(--rw); } #view .rum-table .pc.md { --w: clamp(42px, min(13cqw, 8.6cqh), 68px); }
+#view .rgroup .rcards .rc + .rc { margin-left: calc(var(--rw) * -.44); } #view .rgroup:has(.rc:nth-child(6)) .rcards .rc + .rc { margin-left: calc(var(--rw) * -.5); }
+.rbadge button { width: 44px; height: 44px; margin: -8px -4px -8px 0; font-size: 15px; } .rbadge { min-height: 30px; }
+#view .rtools .b { min-height: 44px; } #view .ract .b { min-height: 48px; flex: 1 1 auto; } #view .ract .your-turn { flex: 1 1 100%; text-align: center; margin: 0; }
+#view .ract { min-height: 48px; position: sticky; bottom: 0; z-index: 3; }
+#view .rum-result > .b.big, #view .rum > .b.big { position: sticky; bottom: 0; z-index: 4; }
+@media (orientation: landscape) {
+  #view .rum { display: grid; height: 100cqh; min-height: 0; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); grid-template-rows: var(--strip-h) auto minmax(0, 1fr); gap: 8px 14px; grid-template-areas: ". hand" "opps hand" "table hand"; --rw: clamp(44px, 7.4cqw, 70px); }
+  #view[data-kind="game-rummy"] .mp-game > #mp-status { justify-self: start !important; width: max(220px, 34%) !important; }
+  #view .rum-opps { grid-area: opps; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #view .ropp { padding: 6px 8px; min-width: 0; } #view .ropp .avatar { display: none; } #view .rum-table { grid-area: table; align-self: end; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 6px 8px; padding: 10px; max-height: 100%; overflow-y: auto; box-sizing: border-box; } #view .rum-table .rmsg { grid-column: 1 / -1; } #view .rum-table .pc.md { --w: clamp(40px, 6.4cqw, 62px); }
+  #view .rum .rum-hand { grid-area: hand; height: 100%; min-height: 0; box-sizing: border-box; } .rfan { min-height: 0; overflow: hidden auto; justify-content: safe center; scrollbar-width: none; }
+  #view .rum-result { grid-area: hand; height: 100%; min-height: 0; box-sizing: border-box; overflow-y: auto; padding-bottom: 0; } #view .rum > .b.big { grid-area: hand; align-self: end; margin: 0 14px 10px; } #view .rum:has(> .b.big) .rum-result { padding-bottom: 70px; }
+  #view .ract { flex-wrap: nowrap; } #view .ract .your-turn { flex: 1 1 auto; text-align: left; } #view .ract .b { flex: 0 1 auto; min-width: 0; }
+}
+/* a folded phone held upright is short: panels give up lines so the board keeps its size */
+@media (orientation: portrait) {
+  @container (max-height: 600px) {
+    #view .sq-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; } #view .sq-side > * { margin: 0; } #view .sq-players { grid-column: 1 / -1; }
+    #view .sq-hand { padding-top: 8px; } #view .sq-hc .pc { --w: 46px; } #view .sq-hc { flex-basis: 48px; } #view .sq-act { min-height: 0; margin-top: 2px; }
+    #view .car-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; } #view .car-ctl > :last-child { grid-column: 1 / -1; } #view .car-hint { display: none; }
+    #view .car-info { display: grid; gap: 2px; }
+    #view .rum { gap: 8px; } #view .rum .rum-table { padding: 8px 10px; }
+  }
+}
+
+/* ---------- tables that size themselves (UI.space): centred, end buttons in one row under them ---------- */
+#view:is(.ah-view, .fb-view, .pool-view):not(:has(.ludo-setup)), #view:is([data-kind="game-airhockey"], [data-kind="game-foosball"], [data-kind="game-pool"]) #g-main { display: flex; flex-direction: column; justify-content: safe center; }
+#view :is(.ah-root, .fb-root, .pool-root) { flex: none; }
+#view :is(.ah-foot, .fb-foot, .pool-foot, .car-foot, .lc-foot) { flex: none; position: static; display: flex; flex-direction: row; gap: 8px; width: 100%; max-width: 520px; margin: 8px auto 0; }
+#view :is(.ah-foot, .fb-foot, .pool-foot, .car-foot, .lc-foot) .b { flex: 1 1 0; width: auto; min-width: 0; min-height: 48px; margin: 0; padding-inline: 10px; font-size: 15px; }
+/* Pool beside the table: Spin between the two step buttons, and the fine-aim strip gets the whole width */
+.land:not(.pool-stack) .pool-bar { grid-template-columns: 44px minmax(0, 1fr) 44px; } .land:not(.pool-stack) .pool-bar .pool-sb { grid-column: 2; grid-row: 1; padding: 0 4px; gap: 4px; } .land:not(.pool-stack) .pool-bar > .pool-n:first-of-type { grid-column: 1; } .land:not(.pool-stack) .pool-bar .pool-fine { grid-column: 1 / -1; grid-row: 2; }
+/* names in the score bars: two lines before anything is cut */
+#view :is(.ah-n, .fb-nm, .pool-team strong) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* ---------- card tables: the felt fills the pane; sideways, the buttons stand beside it ---------- */
+#view[data-kind] #g-main > .table { min-height: 0; height: 100%; }
+@media (orientation: landscape) {
+  #view:is([data-kind="game-poker"], [data-kind="game-blackjack"]) .mp-game { grid-template-columns: minmax(0, 1fr) var(--dock-w); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "main status" "main actions"; gap: 8px 14px; }
+  #view:is([data-kind="game-poker"], [data-kind="game-blackjack"]) .mp-game > #g-actions { align-self: end; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+  #view:is([data-kind="game-poker"], [data-kind="game-blackjack"]) .mp-game > #mp-status { align-self: start; }
+}
+/* revealed cards stand in front of the player's picture */
+.table.poker .seat:not(.me) .hole:has(.pc:not(.back)) { z-index: 4; }
+
+/* ---------- Last Card ---------- */
+#view.lc-view:not(:has(.ludo-setup)) { display: flex; flex-direction: column; } #view .lc-root { flex: 1 1 auto; max-width: none; display: flex; flex-direction: column; }
+#view .lcg { flex: 1; } #view .lcg:not(.done) .lc-top { flex: 1; } #view .lcg:not(.done) .lc-table { flex: 1; max-height: 360px; margin-block: auto; }
+#view .lc-hand .lc-c { --cw: inherit; }
+@media (orientation: portrait) {
+  #view .lc-table { --big: clamp(64px, min(12cqh, 24cqw), 128px); }
+  #view .lc-pile { width: calc(var(--big) + 6px); height: calc(var(--big) * 1.5 + 20px); } #view .lc-pile .lc-c { --cw: var(--big); } #view .lc-disc { width: calc(var(--big) * 1.2); height: calc(var(--big) * 1.55); } #view .lc-disc .lc-c { --cw: var(--big); }
+}
+@media (orientation: landscape) {
+  #view .lc-root { height: 100cqh; flex: 1 1 0; min-height: 0; } #view .lcg:not(.done, .watch) { display: grid; min-height: 0; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 12px; align-items: stretch; }
+  #view .lc-top { min-height: 0; } #view .lc-dock { align-self: stretch; display: flex; flex-direction: column; justify-content: safe center; min-height: 0; box-sizing: border-box; } #view .lcg:not(.done) .lc-table { max-height: 300px; }
+  #view[data-kind="game-lastcard"] .mp-game { grid-template-rows: minmax(0, 1fr); grid-template-areas: "main"; }
+  #view[data-kind="game-lastcard"] .mp-game > #mp-status { grid-area: main; align-self: start; justify-self: start; width: calc((100% - 12px) * 5 / 11); z-index: 6; } #view[data-kind="game-lastcard"] .lc-top { padding-top: var(--strip-h); }
+}
+
+/* ---------- Mafia ---------- */
+#view .mf:not(.mf-coverpage, .over) { min-height: 100cqh; box-sizing: border-box; }
+#view .mf-act { background: var(--t-bg); padding: 8px 0 2px; } #view .mf-act .b { min-width: 0; padding-inline: 8px; }
+#view .mf-act:has(.b:nth-child(3)) { flex-wrap: nowrap; } #view .mf-act:has(.b:nth-child(3)) .b { flex: 1 1 0; font-size: 13.5px; line-height: 1.15; }
+@media (orientation: portrait) {
+  #view .mf:not(.mf-coverpage, .over) { display: flex; flex-direction: column; } #view .mf:not(.mf-coverpage, .over) .mf-side { display: contents; } #view .mf:not(.mf-coverpage, .over) .mf-main { flex: 1 0 auto; order: 4; height: auto; display: flex; flex-direction: column; }
+  #view .mf:not(.over) .mf-grid { flex: 1; max-height: 640px; grid-auto-rows: minmax(76px, 1fr); }
+  @container (min-height: 640px) { #view .mf:not(.over) .mf-p .avatar { --s: 48px; width: 48px; height: 48px; font-size: 20px; } #view .mf:not(.over) .mf-p { font-size: 14.5px; } }
+  @container (max-height: 600px) { #view .mf:not(.over) .mf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } #view .mf:not(.over) { gap: 8px; } #view .mf-mix { display: none; } }
+  #view .mf-act { order: 9; } #view .mf-feed { order: 3; max-height: 88px; }
+  #view .mf-grid:is(.n10, .n11, .n12) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) {
+  #view .mf:not(.mf-coverpage, .over) { display: grid; height: 100cqh; min-height: 0; grid-template-columns: minmax(230px, 37%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+  #view .mf.private:not(.mf-coverpage, .over) { grid-template-rows: auto minmax(0, 1fr); }
+  #view .mf:not(.over) .mf-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; scrollbar-width: none; } #view .mf:not(.over) .mf-side > * { flex: none; } #view .mf:not(.over) .mf-feed { flex: 0 1 auto; min-height: 40px; }
+  #view .mf:not(.over) .mf-act { order: 9; margin-top: auto; }
+  #view .mf:not(.over) .mf-main { min-height: 0; height: 100%; } #view .mf:not(.over) .mf-grid { flex: 1; min-height: 0; max-height: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+  #view .mf:not(.over) .mf-p { min-height: 0; padding: 4px; }
+  @container (max-height: 420px) { #view .mf-p .avatar { --s: 34px; width: 34px; height: 34px; font-size: 15px; } }
+  #view .mf.over { grid-template-columns: minmax(230px, 37%) minmax(0, 1fr); align-items: start; } #view .mf.over .mf-side { display: flex; }
+}
+#view .mf-foot { position: sticky; bottom: 0; z-index: 3; flex-direction: row; max-width: 520px; background: var(--t-bg); padding: 6px 0; } #view .mf-foot .b { flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; }
+
+/* ---------- poker and blackjack with a full table ---------- */
+@media (orientation: landscape) and (max-height: 700px), (max-width: 480px) {
+  .table.poker.many .seat:not(.me) .pc.back { --w: 18px; } .table.poker.many .seat:not(.me) .hole:not(:has(.pc:not(.back))) { height: 20px; margin-bottom: -12px; }
+  .table.poker.many .seat:not(.me) .avatar { width: 30px; height: 30px; font-size: 13px; } .table.poker.many .seat:not(.me) .plate { min-width: 52px; padding: 1px 6px 2px; }
+}
+.table.poker .seat:not(.me) .plate { margin-top: -3px; }
+.table.bj.many .spot:not(.me) { width: 15.5%; } .table.bj.many .spot:not(.me) .pc.sm { --w: 24px; } .table.bj.many .spot:not(.me) .hands { gap: 0; } .table.bj.many .spot:not(.me) .hand { padding: 2px 0; gap: 1px; }
+.table.bj.many .spot:not(.me) .hand:nth-child(n+2) { margin-left: -14px; }
+.table.bj.many .spot:not(.me) .circle { width: auto; height: 15px; margin: 2px 0; border: 0; box-shadow: none; } .table.bj.many .spot:not(.me) .circle .stack { display: none; } .table.bj.many .spot:not(.me) .betamt { position: static; transform: none; font-size: 11px; padding: 0 6px; }
+.table.bj.many .spot:not(.me) .plate { flex-direction: column; gap: 0; padding: 2px 4px; border-radius: 10px; min-width: 0; width: 100%; line-height: 1.15; } .table.bj.many .spot:not(.me) .plate .avatar { display: none; }
+.table.bj.many .spot:not(.me) .plate b { max-width: 100%; font-size: 11px; } .table.bj.many .spot:not(.me) .plate span { font-size: 11px; } .table.bj.many .spot:not(.me) .total { font-size: 11px; padding: 1px 6px; }
+.table.bj.many .spot:not(.me) .result { font-size: 11px; padding: 1px 6px; } .table.bj.many .arc { display: none; }
+.table.bj.many .spot.me { transform: translate(-50%, -100%); padding-bottom: 5%; z-index: 3; } .table.bj.many .table-msg { top: 25%; }
+@media (max-height: 720px) {
+  .table.bj.many .dealer { flex-direction: row; justify-content: center; top: 3%; } .table.bj.many .dcards { min-height: 50px; } .table.bj.many .dcards .pc { --w: 36px; }
+  .table.bj.many .table-msg { top: 4%; left: 3%; right: auto; width: 31%; transform: none; text-align: left; align-items: flex-start; } .table.bj.many .table-msg span { white-space: normal; font-size: 12px; }
+  .table.bj.many .spot:not(.me) { top: 40% !important; } .table.bj.many .spot.me .pc { --w: 36px; } .table.bj.many .spot.me .hand { gap: 1px; padding: 3px; }
+}
+@media (max-height: 720px) { .table.bj .spot.me .circle { width: auto; height: 20px; margin: 2px 0 4px; border: 0; box-shadow: none; } .table.bj .spot.me .circle .stack { display: none; } .table.bj .spot.me .betamt { position: static; transform: none; } .table.bj.many .spot.me { padding-bottom: 10px; } }
+.table.bj .table-msg { top: 31%; }
+.side-btn small { white-space: normal; line-height: 1.1; } .step-btn { width: 44px !important; height: 44px !important; } .quick button { min-height: 44px; }
+.arc { opacity: .8; }
+
+/* ---------- setup pages ---------- */
+#view .ludo-setup > .b.big { position: sticky; bottom: 0; z-index: 6; flex: none; } #view .ludo-setup > .b.big { box-shadow: inset 0 2px 0 rgb(255 255 255 / .4), 0 4px 0 var(--yellow-edge), 0 -6px 0 6px var(--t-bg), 0 34px 0 6px var(--t-bg); }
+.stepper button, .mludo-setup .stepper button { width: 44px !important; height: 44px !important; min-height: 44px; }
+@media (max-height: 720px) and (orientation: portrait) { .ludo-setup .ludo-hero, .ludo-setup .tagline { display: none; } }
+@media (orientation: landscape) and (max-height: 720px) {
+  #view .ludo-setup { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; max-width: none; align-items: center; align-content: start; }
+  .ludo-setup > * { grid-column: 1 / -1; } .ludo-setup > :is(.ludo-hero, .tagline, .or) { display: none; }
+  .ludo-setup > h2.wordmark { grid-column: 1; margin: 0; text-align: left; font-size: 30px; } #view .ludo-setup > .online-cta { grid-column: 2; min-height: 0; padding: 8px 14px; } .ludo-setup > .online-cta small { display: none; }
+  .ludo-setup > .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; } .ludo-setup > .hint { margin: 0; }
+  .ludo-setup > .b { grid-column: 1; position: sticky; bottom: 0; z-index: 6; max-width: none; width: 100%; margin: 0; } .ludo-setup > .b + .b.big { grid-column: 2; } .ludo-setup > :not(.b) + .b.big { grid-column: 1 / -1; }
+  .ludo-setup > .b.b-ghost { background: var(--t-surface2); }
+}
+/* the arrow of a drop-down never sits on its text */
+.opts select, #view .opts select { padding-right: 34px; }
+
+/* ---------- play with friends + lobby ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  #view .mp-home { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; padding-top: 4px; align-items: start; }
+  #view .mp-home .hero, #view .mp-home .or { display: none; } #view .mp-home > * { grid-column: 1; margin: 0; } #view .mp-home > :is(.rejoin-slot, .invite-slot, .notice) { grid-column: 1 / -1; } #view .mp-home > :is(.rejoin-slot, .invite-slot):empty { display: none; }
+  #view .mp-home .join-box { grid-column: 2; grid-row: 4 / span 4; } #view .mp-home .field { grid-row: 4; } #view .mp-home #mp-nameerr { grid-row: 5; } #view .mp-home .btn[data-c="create"] { grid-row: 6; }
+}
+.chosen > div { flex: 1; min-width: 0; } .chosen .btn { flex: none; min-height: 44px; } .night-seg { margin-bottom: 12px; }
+@media (max-width: 760px) and (min-width: 700px), (orientation: landscape) and (max-width: 760px) { .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gt .gt-n { overflow-wrap: anywhere; }
+#view[data-kind="lobby"] .lb-bar { margin-inline: 0; padding-inline: 0; }
+.lobby > #lb-code { order: 0; } .lobby > #lb-games { order: 1; } .lobby > #lb-settings { order: 2; } .lobby > #lb-members { order: 3; }
+@media not all and (orientation: landscape) and (min-aspect-ratio: 4/3) { .lobby > #lb-games { order: 1; } .lobby > #lb-settings { order: 2; } .lobby > #lb-members { order: 3; } .lobby > #lb-voice { order: 4; } .lobby > #lb-wins { order: 5; } }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) { #view.mp .lobby { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); grid-template-areas: "code games" "code settings" "code members" "code voice" "code wins" "code leave"; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #lb-code.code-box { gap: 6px; padding: 10px; } .qr-btn .qr { width: 104px; height: 104px; } .qr-zoom, #lb-code .inv-t > small:last-of-type { display: none; } button.code { font-size: 26px; }
+  #view[data-kind="lobby"] .lb-bar { padding-block: 6px; margin-top: 8px; }
+}
+.night-plan .np-main { flex-wrap: wrap; column-gap: 9px; } .night-plan .np-main b { white-space: normal; flex: 1 1 60px; }
+/* light rooms: gold and pale blue were hard to read on cream */
+#view[data-kind="lobby"] .stepper b { color: var(--t-ink); font-size: 17px; } #view[data-kind="lobby"] .vc-card svg { color: var(--t-ink); }
+.pill.cpu { background: var(--t-well); color: var(--t-ink2); border-color: var(--t-line); } .members .x { color: var(--t-ink); min-width: 44px; min-height: 44px; }
+
+/* ---------- home, sideways: the games come first ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  #view.menu .launcher-welcome { display: none; } #view.menu .tiles { gap: 10px; }
+  #view.menu .arcade-game-card .tile, #view.menu .arcade-game-card .tile:is(.t-poker, :first-child) { min-height: 88px; padding: 10px 12px; } #view.menu .tile .txt b, #view.menu .arcade-game-card .tile .txt b { font-size: 1.1rem; } #view.menu .arcade-game-card .tile .txt small { display: none; } #view.menu .arcade-game-card .tile:not(#x) .art { min-height: 0; top: 6px; right: 8px; width: 40%; height: 52%; } #view.menu .arcade-game-card .tile:not(#x) .art { width: 34%; } #view.menu .arcade-game-card .tile:not(#x) .art .pc { --w: 30px; } #view.menu .tile .biz-art { font-size: 38px; }
+}
+#view.menu .arcade-game-card .tile .txt small { -webkit-line-clamp: 3; }
+
+/* ---------- results sheet: its buttons never leave the screen ---------- */
+.go-act { position: sticky; bottom: 0; z-index: 2; background: #1E1E21; padding-block: 8px max(14px, env(safe-area-inset-bottom)); } .go-card:has(.go-act) { padding-bottom: 0; }
+
+/* ---------- header in rooms: keep the code readable when it is tight ---------- */
+@media (orientation: landscape) and (max-width: 720px) { body:has(#room-tools:not([hidden])) :is(#sound) { display: none; } body:has(#room-tools:not([hidden])) #help span:not(:only-child) { display: none; } }
+@media (orientation: landscape) and (max-height: 700px) { .cs-sheet, #help-dlg { max-width: min(92vw, 640px); } }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-width: 760px) { #view.mp .lobby { grid-template-columns: 200px minmax(0, 1fr); } button.code { font-size: 22px; } }
+@media (max-height: 420px) { .table.bj.many .spot.me .pc, .table.bj.many .dcards .pc { --w: 31px; } .table.bj.many .spot:not(.me) { top: 38% !important; } .table.bj.many .spot:not(.me) .pc.sm { --w: 21px; } .table.bj.many .spot.me { padding-bottom: 4px; } .table.bj.many .dcards { min-height: 44px; } }
+.table.bj.many .spot:not(.me) .result { top: 22%; }
