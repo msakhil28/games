@@ -336,7 +336,7 @@ const MP = (() => {
     if (node && node._html !== html) { UI.setHTML(node, html); node._html = html; }
   }
   function layout(kind, html) {
-    if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.innerHTML = html + '<div id="mp-toasts" class="toasts"></div>'; renderToasts(true); }
+    if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.scrollTop = 0; el.innerHTML = html + '<div id="mp-toasts" class="toasts"></div>'; renderToasts(true); }
   }
 
   function render() {
@@ -345,7 +345,7 @@ const MP = (() => {
     if (fbView && !(status !== 'home' && view?.game?.kind === 'foosball')) { fbView.destroy(); fbView = fbNet = fbGame = null; }
     if (poolView && !(status !== 'home' && view?.game?.kind === 'pool')) { poolView.destroy(); poolView = null; }
     if (!(status === 'room' && view && view.phase !== 'lobby' && view.game && view.game.kind === 'catan')) CatanView.reset();   // drop a stale Settlers announcement outside Settlers
-    document.getElementById('title').textContent = status === 'room' && code ? `Room ${code}` : 'Play with friends';
+    if (!(status === 'room' && view && view.phase !== 'lobby' && view.game)) { setTitle(''); headTools(''); }
     if (status === 'home') return renderHome();
     if (status === 'connecting' || (status === 'room' && !view)) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
@@ -425,6 +425,7 @@ const MP = (() => {
       ${bad.length ? `<p class="bad"><b>A player couldn’t connect.</b> Their network or yours blocks it. Turn off any VPN, or join the same Wi-Fi, then ask them to try again.</p><p class="diag">Details: ${esc(bad[bad.length - 1].detail)}</p>` : ''}</div>`;
   }
 
+  let pickOpen = false;   // the host's list of all games is folded away once one is chosen
   function renderLobby() {
     layout('lobby', `<div id="mp-status"></div><div class="lobby">
       <div id="lb-games"></div>
@@ -443,14 +444,15 @@ const MP = (() => {
     patch('#lb-games', N?.started ? nightProgress(N, isHost) : `<h3>${N ? 'Game night' : 'Game'}</h3>
       ${isHost ? `<div class="seg night-seg" role="group" aria-label="One game or a game night"><button type="button" data-c="night" data-op="off" class="${N ? '' : 'on'}" aria-pressed="${!N}">One game</button><button type="button" data-c="night" data-op="on" class="${N ? 'on' : ''}" aria-pressed="${!!N}">Game night</button></div>
       ${N ? `<p class="hint small">Tap the games to play, in order. Points from each one add up to the winner of the night.</p>${N.last ? champCard(N.last) : ''}` : ''}
+      ${!N && !pickOpen ? `<div class="chosen"><span class="gt-i" aria-hidden="true">${GAME_UI[gm][0]}</span><div><b>${gname}</b><small>${fit.range} players · ${fit.ok ? `fits the ${n} in this room` : esc(fit.reason)}</small></div><button type="button" class="btn small" data-c="pickgame" aria-expanded="false">Change game</button></div>` : `
       <div class="game-grid" role="group" aria-label="${N ? 'Choose the games for the night' : 'Choose a game'}">${Object.keys(GAME_UI).map(id => {
         const f = gameFit(id, N ? people : n), [ic, nm] = GAME_UI[id], at = N ? N.games.indexOf(id) : -1, on = N ? at >= 0 : gm === id;
         const nb = N ? nightBots(id, people, N.bots) : 0, ok = N ? nb !== null : f.ok;
-        return `<button type="button" class="gt${on ? ' on' : ''}${ok ? '' : ' nofit'}" ${N ? `data-c="night" data-op="toggle" data-g="${id}"` : `data-set="game" data-v="${id}"`} aria-pressed="${on}">
+        return `<button type="button" class="gt${on ? ' on' : ''}${ok ? '' : ' nofit'}" aria-label="${nm}, ${f.range} players, ${!ok ? esc(f.need) : N && nb ? `with ${nb} computer${nb > 1 ? 's' : ''}` : `fits ${N ? people : n}`}" ${N ? `data-c="night" data-op="toggle" data-g="${id}"` : `data-set="game" data-v="${id}"`} aria-pressed="${on}">
           ${N && on ? `<span class="gt-no" aria-label="Game ${at + 1}">${at + 1}</span>` : ''}<span class="gt-i" aria-hidden="true">${ic}</span><span class="gt-n">${nm}</span>
           <span class="gt-r">${f.range} players</span>
           <span class="gt-f ${ok ? 'ok' : 'no'}">${!ok ? esc(f.need) : N ? (nb ? `✓ With ${nb} computer${nb > 1 ? 's' : ''}` : `✓ Fits ${people}`) : `✓ Fits ${n}`}</span></button>`;
-      }).join('')}</div>${N ? nightPlan(N, true) : ''}`
+      }).join('')}</div>`}${N ? nightPlan(N, true) : ''}`
       : N ? `<p class="hint small">${esc(hostName)} is planning a game night. Points from each game add up to the winner of the night.</p>${N.last ? champCard(N.last) : ''}${nightPlan(N, false)}`
       : `<div class="chosen"><span class="gt-i" aria-hidden="true">${GAME_UI[gm][0]}</span><div><b>${esc(hostName)} chose ${gname}</b>
           <small>${fit.range} players · ${fit.ok ? `fits the ${n} in this room` : esc(fit.reason)}</small></div></div>`}`);
@@ -560,6 +562,25 @@ const MP = (() => {
   };
   window.addEventListener('cr-update', () => { if (el && view && status === 'room') { render(); renderSheet(); } });
 
+  // The header carries what used to take a row of its own above every game: the game's name under the room code and, with the
+  // phone on its side, the reactions and voice buttons.
+  const setTitle = info => {
+    const t = document.getElementById('title'), h = status === 'room' && code ? `<span class="rm-w">Room </span>${esc(code)}${info ? `<small>${info}</small>` : ''}` : 'Play with friends';
+    if (t._mp !== h || t.textContent !== t._txt) { t.innerHTML = h; t._mp = h; t._txt = t.textContent; }   // (another screen may have changed it)
+  };
+  const sideways = matchMedia('(orientation: landscape)');
+  sideways.addEventListener?.('change', () => { if (el && view && status === 'room') render(); });
+  function headTools(html) {
+    const n = document.getElementById('room-tools'); if (!n) return;
+    n.hidden = !html; n.onclick = onClick;
+    if (n._html !== html) { n.innerHTML = html; n._html = html; }
+  }
+  const EMO_BTN = () => `<button class="btn small emo-btn" data-c="emotes" aria-label="Reactions" title="Reactions" aria-expanded="${emoOpen}"><span aria-hidden="true">😀</span></button>`;
+  let emoOpen = false, stripRO = null;
+  function openEmotes(on) {
+    emoOpen = on; el?.querySelector('.mp-game')?.classList.toggle('emo', on);
+    document.querySelectorAll('.emo-btn').forEach(b => b.setAttribute('aria-expanded', on));
+  }
   function renderGame() {
     const g = view.game;
     layout('game-' + (g.kind === 'megaludo' ? 'ludo' : g.kind),   // Mega Ludo shares Ludo's room layout
@@ -571,11 +592,18 @@ const MP = (() => {
       <div id="g-emotes" class="emote-bar"></div>
       <div id="g-over"></div>
     </div>`);
+    const box = el.querySelector('.mp-game');
+    if (!box._ro && typeof ResizeObserver !== 'undefined') {   // on a wide screen the turn strip sits above the side column: tell the games how tall it is
+      const st = box.querySelector('#mp-status'); stripRO?.disconnect();
+      box._ro = stripRO = new ResizeObserver(() => box.style.setProperty('--strip-h', `${st.offsetHeight ? st.offsetHeight + 8 : 0}px`)); stripRO.observe(st);
+      emoOpen = false;
+    }
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo}${view.night?.started ? `/${view.night.hands}` : ''} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack${view.night?.started ? ` · Round ${Math.max(1, g.round)}/${view.night.hands}` : ''} · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
-    patch('#g-top', `<span>${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
-      <span class="g-top-r">${vcTopButtons()}</span>`);
+    const info = `${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}`, tools = EMO_BTN() + vcTopButtons();
+    setTitle(info); headTools(sideways.matches ? tools : '');
+    patch('#g-top', `<span>${info}</span>${sideways.matches ? '' : `<span class="g-top-r">${tools}</span>`}`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
@@ -721,7 +749,7 @@ const MP = (() => {
     const main = el.querySelector('#g-main'), game = role === 'host' && host?.engine?.kind === 'airhockey' ? host.engine.game : null;
     if (!ahView || !main.querySelector('.ah-root')) {
       dropAirHockey(); main.innerHTML = '<div class="ah-root"></div>'; main._html = null;
-      ahView = AirHockeyView.mount(main.firstChild, { people: () => (view?.game?.me >= 0 ? [view.game.me] : []), below: () => (AirHockeyView.beside() ? 12 : (el?.querySelector('#g-emotes')?.offsetHeight || 40) + 22) });
+      ahView = AirHockeyView.mount(main.firstChild, { people: () => (view?.game?.me >= 0 ? [view.game.me] : []) });
     }
     if (game) { if (ahView.src?.game !== game) ahView.use(new AirHockeyLocal(game, g.me)); }
     else { if (!ahNet) ahNet = new AirHockeyNet(a => send({ t: 'act', a })); ahNet.set(g.st, g.me); ahView.use(ahNet); }
@@ -740,7 +768,6 @@ const MP = (() => {
         frame: now => { if (!fbNet) return fbFrame(now); const events = fbNet.ev; fbNet.ev = []; return { sim: fbNet.frame(now), phase: fbNet.ph, left: fbNet.left, paused: fbNet.paused, events }; },
         locals: () => (view?.game?.me >= 0 ? [view.game.me] : []),
         onInput: (pi, u, k) => fbNet ? fbNet.input(u, k, performance.now()) : fbGame?.input(pi, { u, k }),
-        reserve: () => (el?.querySelector('#g-emotes')?.offsetHeight || 0) + 44,
       });
     }
     fbView.set(g.st, g.me);
@@ -758,8 +785,7 @@ const MP = (() => {
     const main = el.querySelector('#g-main');
     if (!poolView || !main.querySelector('.pool-root')) {
       poolView?.destroy(); main.innerHTML = '<div class="pool-root"></div>'; main._html = null;
-      poolView = PoolView.mount(main.firstChild, { canShoot: () => !!view?.game?.you, onShoot: s => send({ t: 'act', a: { type: 'shoot', ...s } }), onAim: s => send({ t: 'act', a: { type: 'aim', ...s } }),
-        reserve: () => (matchMedia('(orientation: landscape) and (max-height: 560px)').matches ? 8 : (el?.querySelector('#g-emotes')?.offsetHeight || 40) + 24) });
+      poolView = PoolView.mount(main.firstChild, { canShoot: () => !!view?.game?.you, onShoot: s => send({ t: 'act', a: { type: 'shoot', ...s } }), onAim: s => send({ t: 'act', a: { type: 'aim', ...s } }) });
     }
     poolView.set(g.st, g.me);
     patch('#g-actions', '');
@@ -1054,7 +1080,7 @@ const MP = (() => {
       n.classList.toggle('vc-speaking', on);
       if (on) { n.style.setProperty('--vl', Math.min(1, l.level * 12).toFixed(2)); if (n.dataset.vid !== myId) any = true; }
     });
-    el?.querySelector('.vc-open')?.classList.toggle('vc-any', any);
+    document.querySelector('#room-tools .vc-open, #g-top .vc-open')?.classList.toggle('vc-any', any);
   }
 
   /* ---------- room menu sheet ---------- */
@@ -1192,9 +1218,12 @@ const MP = (() => {
   }
   /* ---------- input ---------- */
   function onClick(e) {
-    const b = e.target.closest('button') || e.target.closest('#g-main [data-v], #g-main [data-e], #g-main [data-h]');
+    const b = CatanView.near(e) || e.target.closest('button') || e.target.closest('#g-main [data-v], #g-main [data-e], #g-main [data-h]');
     if (!b || b.disabled) return;
     const c = b.dataset.c, g = view?.game;
+    if (c === 'pickgame') { pickOpen = true; render(); el.querySelector('#lb-games .gt.on')?.focus({ preventScroll: true }); el.querySelector('#lb-games')?.scrollIntoView({ block: 'nearest' }); return; }
+    if (c === 'emotes') return openEmotes(!emoOpen);
+    if (emoOpen) openEmotes(false);
     if (!c && boardClick(b)) return;
     if (c === 'lobby2') { send({ t: 'lobby' }); return; }
     if (c === 'rematch') { send({ t: 'rematch' }); return; }
@@ -1278,7 +1307,7 @@ const MP = (() => {
       case 'bjsit': return send({ t: 'act', a: { type: 'sitout' } });
       case 'bjbet': { const amt = bjBet; return send({ t: 'act', a: { type: 'bet', amount: amt } }); }
     }
-    if (b.dataset.set === 'game') send({ t: 'settings', patch: { game: b.dataset.v } });
+    if (b.dataset.set === 'game') { pickOpen = false; send({ t: 'settings', patch: { game: b.dataset.v } }); render(); }
   }
   function onChange(e) {
     const t = e.target;
@@ -1327,7 +1356,7 @@ const MP = (() => {
     carView?.destroy(); carView = null; dropAirHockey(); CatanView.reset();
     fbView?.destroy(); fbView = fbNet = fbGame = null;
     if (voice && voice.phase !== 'off') voice.leave();   // never keep the microphone open behind another screen
-    vcSheet?.close(); vcLoop();
+    vcSheet?.close(); vcLoop(); headTools('');
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
     el = null;
   }

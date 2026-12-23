@@ -426,9 +426,10 @@ const LastCardView = (() => {
     }
     function spread() {
       const n = els.size, full = hand.clientWidth; if (!n || !full) { hand.style.height = ''; return; }
-      const pad = 7, W = full - 2 * pad, flat = innerHeight < 560;
-      const cw = Math.min(flat ? 62 : innerWidth < 600 ? 72 : 92, Math.max(54, W / 4.6)), ch = cw * 1.5;
-      const need = Math.max(28, cw * .42), per = Math.max(3, Math.floor((W - cw) / need) + 1), rows = Math.ceil(n / per), drop = ch * (flat ? .5 : .56), lift = 14;
+      const pad = 7, W = full - 2 * pad, lift = 14, pane = root.closest('#g-main, #view'), side = matchMedia('(orientation: landscape)').matches;
+      const tall = Math.max(110, pane ? pane.clientHeight * (side ? 1 : .46) - 90 : 300);   // the height this hand may take
+      let cw = Math.min(104, Math.max(54, W / 4.3)), ch, per, rows, drop;
+      for (;; cw -= 3) { ch = cw * 1.5; per = Math.max(3, Math.floor((W - cw) / Math.max(30, cw * .42)) + 1); rows = Math.ceil(n / per); drop = ch * .54; if (cw <= 48 || lift + ch + (rows - 1) * drop <= tall) break; }
       hand.style.setProperty('--cw', cw + 'px');
       const each = Math.ceil(n / rows); let k = 0;
       for (const el of hand.children) {
@@ -482,7 +483,7 @@ const LastCardView = (() => {
     }
     const onKey = e => { if (e.key === 'Escape' && pick != null && pick >= 0) { e.stopPropagation(); root.querySelector('[data-lc=nopick]')?.click(); } };
     root.addEventListener('click', onClick); root.addEventListener('keydown', onKey);
-    const ro = new ResizeObserver(() => { const k = hand.clientWidth + 'x' + innerHeight; if (k !== size) { size = k; spread(); } }); ro.observe(hand);
+    const ro = new ResizeObserver(() => { const k = hand.clientWidth + 'x' + innerHeight + (root.closest('#g-main')?.clientHeight || ''); if (k !== size) { size = k; spread(); } }); ro.observe(hand);
     return { set, destroy() { ro.disconnect(); clearTimeout(tipT); root.removeEventListener('click', onClick); root.removeEventListener('keydown', onKey); root.innerHTML = ''; } };
   }
   // sounds and pop-ups, the same on one phone and online. mine: it happened to (or was done by) this player
@@ -550,6 +551,7 @@ const LastCard = (() => {
   }
   function quit() { game?.stop(); game = null; waiter = null; view?.destroy(); view = null; }
   function start(st) {
+    if (el) el.scrollTop = 0;
     quit();
     game = st ? LastCardGame.restore(st, io) : new LastCardGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))], to: setup.to, level: setup.level, stack: setup.stack, until: setup.until }, io);
     save(); draw(); el.scrollTop = 0; game.run();

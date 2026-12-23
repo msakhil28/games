@@ -276,7 +276,8 @@ const CarromView = (() => {
     const mine = st.players[me], myTeam = mine ? mine.team : -1;
     const row = (k, name) => {
       const n = 9 - st.coins.filter(c => !c.in && c.k === k).length;
-      return `<div class="car-team ${k === 'w' ? 'tw' : 'tb'}${myTeam === (k === 'w' ? 0 : 1) ? ' me' : ''}"><i></i><strong>${name}</strong><span>${'●'.repeat(n)}<em>${'●'.repeat(9 - n)}</em></span></div>`;
+      const who = st.players.filter(p => p.team === (k === 'w' ? 0 : 1)).map(p => esc(String(p.name).replace(/🤖/g, '').trim())).join(' & ');   // the dot shows the colour, the names say whose it is
+      return `<div class="car-team ${k === 'w' ? 'tw' : 'tb'}${myTeam === (k === 'w' ? 0 : 1) ? ' me' : ''}"><i></i><strong aria-label="${name}: ${who}">${who}</strong><span aria-label="${n} of 9 coins pocketed">${n}/9</span></div>`;
     };
     const q = st.queen.s, qtxt = q === 'board' ? 'Queen on the board' : q === 'pending' ? `Queen: ${esc(st.players[st.queen.by].name)} must cover!` : `Queen won by ${q === 'w' ? 'White' : 'Black'}`;
     const turnP = st.players[st.turn];
@@ -287,7 +288,7 @@ const CarromView = (() => {
 
   // o: { onShoot(shot), canShoot() }
   function mount(root, o) {
-    root.innerHTML = '<div class="car-info"></div><div class="car-board"><canvas></canvas></div><div class="car-ctl"><label>Striker position<input type="range" min="175" max="825" step="1" value="500"></label>'
+    root.innerHTML = '<div class="car-info"></div><div class="fit"><div class="car-board"><canvas></canvas></div></div><div class="car-ctl"><label>Striker position<input type="range" min="175" max="825" step="1" value="500"></label>'
       + '<label>Aim<input type="range" class="car-aim" min="-75" max="75" step="1" value="0" aria-valuetext="Straight ahead"></label>'
       + '<div class="car-pow"><label>Power<input type="range" class="car-power" min="10" max="100" step="1" value="60" aria-valuetext="60 percent"></label><button type="button" class="b b-raise car-shoot">Shoot</button></div>'
       + '<div class="car-meter" aria-hidden="true"><i></i></div><small class="car-hint"></small></div>';
@@ -532,6 +533,7 @@ const Carrom = (() => {
   }
   function foot() { el.querySelector('.car-foot').innerHTML = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : ''; }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null;
     const names = setup.mode === 2 ? [{ name: 'You', kind: 'human' }, { name: CPU[0] + ' 🤖', kind: 'cpu' }]
       : [{ name: 'You', kind: 'human' }, { name: CPU[0] + ' 🤖', kind: 'cpu' }, { name: CPU[1] + ' 🤖 (partner)', kind: 'cpu' }, { name: CPU[2] + ' 🤖', kind: 'cpu' }];

@@ -296,9 +296,9 @@ const MegaView = (() => {
     container.dataset.arms = st.arms; container.dataset.tokens = T; container._footer = footer;
     container.innerHTML = `<div class="ludo mludo">
       <div class="ludo-players" id="lp-top"></div>
-      <div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)}"><div class="mludo-grid">${svg(G, T)}</div><div class="ludo-tokens">${
+      <div class="fit"><div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)}"><div class="mludo-grid">${svg(G, T)}</div><div class="ludo-tokens">${
         st.players.map((p, pi) => Array.from({ length: T }, (_, ti) => `<button class="token t-${col(pi).id}" data-p="${pi}" data-t="${ti}" aria-label="${col(pi).name} token ${ti + 1}" disabled></button>`).join('')).join('')
-      }</div></div>
+      }</div></div></div>
       <div class="ludo-players" id="lp-bottom"></div>
       <div class="sr-only" id="ludo-live" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="dock ludo-dock">
@@ -460,6 +460,7 @@ const MegaLudo = (() => {
   }
   const resumable = () => { const s = load('game'); return s && s.players && s.arms && !s.over; };
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null;
     if (st) game = MegaLudoGame.restore(st, io);
     else {

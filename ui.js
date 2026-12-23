@@ -80,6 +80,12 @@ const UI = (() => {
       if (t) t.scrollTop = top;
     }
   }
+  // How tall a game may be, in its own pixels: the inside of the pane it is in, less the end-of-game buttons under it.
+  function space(root) {
+    const pane = root.closest('#g-main') || root.closest('#view') || document.documentElement, cs = getComputedStyle(pane), z = root.offsetWidth ? root.getBoundingClientRect().width / root.offsetWidth || 1 : 1;
+    const foot = root.nextElementSibling, f = foot && foot.offsetHeight ? foot.getBoundingClientRect().height + 8 : 0;
+    return (pane.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - f) / z;
+  }
   const nudgeCls = e => (typeof NUDGE_EMOTES !== 'undefined' && NUDGE_EMOTES.includes(e)) ? ' nudge' : '';
   function pokerTable(m) {
     const meIdx = Math.max(0, m.seats.findIndex(s => s.me));
@@ -92,7 +98,7 @@ const UI = (() => {
     order.forEach((s, i) => {
       const a = rad(i === 0 ? 90 : 90 + 360 * i / (k + 1));
       const x = 50 + 44 * sq(Math.cos(a)), y = 50 + 43 * sq(Math.sin(a));
-      const cls = ['seat', s.me && 'me', Math.sin(a) < -0.5 && 'upper', s.turn && 'turn', s.folded && 'folded', s.won && 'winner', s.offline && 'offline', !s.inHand && 'idle'].filter(Boolean).join(' ');
+      const cls = ['seat', s.me && 'me', Math.sin(a) < -0.5 && 'upper', Math.sin(a) < -0.98 && 'top', s.turn && 'turn', s.folded && 'folded', s.won && 'winner', s.offline && 'offline', !s.inHand && 'idle'].filter(Boolean).join(' ');
       const cards = s.cards.map((c, j) => card(c, `${m.hand}:${s.id}:${j}`, s.me ? 'lg' : 'sm')).join('');
       const tag = s.won ? `<div class="won">+${fmt(s.won)}</div>` : '';
       seatsHTML += `<div class="${cls}" data-vid="${esc(s.id)}" style="left:clamp(48px,${pct(x)},calc(100% - 48px));top:${pct(y)}">
@@ -120,7 +126,7 @@ const UI = (() => {
     const streetBets = m.seats.reduce((t, s) => t + (s.bet || 0), 0);
     const gathered = Math.max(0, m.pot - streetBets);
     const board = [0, 1, 2, 3, 4].map(i => m.board[i] ? card(m.board[i], `${m.hand}:board:${i}`, 'md') : emptyCard('md')).join('');
-    return `<div class="table poker">
+    return `<div class="table poker${m.seats.length > 5 ? ' many' : ''}">
       <div class="rail"><div class="felt">
         <div class="felt-mark">Card Room</div>
         <div class="pot-area">${m.pot ? `<div class="pot-label">${gathered ? chipStack(gathered, 'pot') : ''}Pot ${fmt(m.pot)}</div>` : ''}</div>
@@ -141,7 +147,12 @@ const UI = (() => {
     const n = order.length;
     const spots = order.map((s, i) => {
       const a = (n === 1 ? 90 : 150 - 120 * i / (n - 1)) * Math.PI / 180;
-      const x = 50 + 37 * Math.cos(a), y = 30 + 44 * Math.sin(a);
+      let x = 50 + 37 * Math.cos(a), y = 30 + 44 * Math.sin(a);
+      // a full table: everyone else sits in one gentle row, you sit alone below it, so no seat covers another
+      if (n > 4 && meIdx >= 0) {
+        if (s.me) { x = 50; y = 100; }
+        else { const mid = Math.floor((n - 1) / 2), j = i > mid ? i - 1 : i, u = n > 2 ? j / (n - 2) : .5; x = 9 + 82 * u; y = 46 + 4 * Math.sin(Math.PI * u); }
+      }
       const size = s.me ? (s.hands.length > 1 || (n >= 4 && window.innerWidth <= 520) ? 'md' : 'lg') : 'sm';
       const hands = s.hands.map((h, j) => {
         const cards = h.cards.map((c, k) => `<div class="casc" style="--k:${k}">${card(c, `${m.round}:${s.id}:${j}:${k}`, size)}</div>`).join('');
@@ -153,7 +164,7 @@ const UI = (() => {
         </div>`;
       }).join('');
       const circleBet = s.hands.length ? s.hands.reduce((t, h) => t + h.bet, 0) : s.bet;
-      return `<div class="spot${s.me ? ' me' : ''}${s.turn ? ' turn' : ''}${s.offline ? ' offline' : ''}" data-vid="${esc(s.id)}" style="left:clamp(48px,${pct(x)},calc(100% - 48px));top:${pct(y)}">
+      return `<div class="spot${s.me ? ' me' : ''}${s.turn ? ' turn' : ''}${s.offline ? ' offline' : ''}" data-vid="${esc(s.id)}" style="left:${n > 4 ? pct(x) : `clamp(48px,${pct(x)},calc(100% - 48px))`};top:${pct(y)}">
         ${s.emote ? `<span class="emote-bubble${nudgeCls(s.emote)}">${s.emote}</span>` : ''}
         <div class="hands">${hands}</div>
         <div class="circle">${circleBet ? chipStack(circleBet, 'sm') + `<span class="betamt">${fmt(circleBet)}</span>` : ''}</div>
@@ -163,15 +174,13 @@ const UI = (() => {
     }).join('');
     const d = m.dealer;
     const dealerCards = d.cards.map((c, k) => card(c, `${m.round}:dealer:${k}`, 'md')).join('');
-    return `<div class="table bj">
+    return `<div class="table bj${n > 4 ? ' many' : ''}">
       <div class="rail"><div class="felt">
         <svg class="arc" viewBox="0 0 300 120" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
           <defs><path id="arc1" d="M18 22 Q150 112 282 22"/><path id="arc2" d="M40 46 Q150 124 260 46"/></defs>
           <text><textPath href="#arc1" startOffset="50%" text-anchor="middle" class="t1">BLACKJACK PAYS 3 TO 2</textPath></text>
           <text><textPath href="#arc2" startOffset="50%" text-anchor="middle" class="t2">DEALER MUST DRAW TO 16 AND STAND ON ALL 17s</textPath></text>
         </svg>
-        ${m.sideRules ? `<div class="sidebets l"><b>Perfect Pairs</b><i>Your first two cards</i><span>Mixed pair <em>5:1</em></span><span>Coloured pair <em>12:1</em></span><span>Perfect pair <em>25:1</em></span></div>
-        <div class="sidebets r"><b>21+3</b><i>Your 2 cards + dealer’s up card</i><span>Flush <em>5:1</em></span><span>Straight <em>10:1</em></span><span>Three of a kind <em>30:1</em></span><span>Straight flush <em>40:1</em></span><span>Suited trips <em>100:1</em></span></div>` : ''}
         <div class="shoe"><i></i></div>
         <div class="dealer">
           <div class="dcards">${dealerCards || ''}</div>
@@ -311,5 +320,5 @@ const UI = (() => {
     </div>`;
   }
 
-  return { setHTML, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst, cardName, announce, turnStrip, scoreMini, gameOver, reduced };
+  return { setHTML, space, nudgeCls, ask, esc, fmt, card, emptyCard, chipStack, chipBtn, avatar, pokerTable, bjTable, pokerDock, bjPlayDock, betTray, burst, cardName, announce, turnStrip, scoreMini, gameOver, reduced };
 })();

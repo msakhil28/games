@@ -56,8 +56,6 @@
   .mf-p { transition: background-color .15s, border-color .15s; }
 }
 /* online: one column with the room bar on top, like the other board games */
-#view[data-kind="game-mafia"] .mp-game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "status" "main" "actions" "emotes"; }
-#view[data-kind="game-mafia"] .mp-game > #g-emotes { display: flex; } #view[data-kind="game-mafia"] .mp-game > #g-actions:empty { display: none; }
 .mf-dead-note.win { background: var(--yellow); border-color: var(--yellow); color: #1F1A17; font-size: 16px; }
 /* sideways, tablets and computers: what to do on the left, the players on the right */
 @media (min-width: 700px) {
@@ -69,7 +67,7 @@
 /* room to spare: everything grows, and the players fill the height instead of leaving it empty */
 @media (min-width: 700px) and (min-height: 561px) {
   .mf-view:has(.mf) { display: flex; flex-direction: column; } .mf-view > .mf-root { flex: 1; display: flex; flex-direction: column; }
-  .mf-root > .mf:not(.mf-coverpage), #view[data-kind="game-mafia"] #g-main > .mf:not(.mf-coverpage) { flex: 1; grid-template-rows: auto 1fr; } .mf:not(.mf-coverpage) { grid-template-rows: 1fr; }
+  .mf-root > .mf:not(.mf-coverpage) { flex: 1; grid-template-rows: auto 1fr; } .mf:not(.mf-coverpage) { grid-template-rows: 1fr; }
   .mf-root > .mf:not(.mf-coverpage, .private) { grid-template-rows: 1fr auto; }
   .mf { gap: 16px; } .mf-side { gap: 14px; } .mf-main { height: 100%; }
   .mf-grid { gap: 12px; } .mf:not(.over) .mf-grid { flex: 1; grid-auto-rows: minmax(96px, 1fr); } .mf:not(.over) .mf-grid { max-height: 620px; }

@@ -850,14 +850,6 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
   .lobby { display: grid; grid-template-columns: minmax(230px, 320px) 1fr; grid-template-areas: "code members" "code voice" "code settings" "code buttons"; align-items: start; gap: 14px; }
   #lb-code { grid-area: code; position: sticky; top: 0; } #lb-members { grid-area: members; } #lb-voice { grid-area: voice; } #lb-settings { grid-area: settings; } #lb-buttons { grid-area: buttons; }
   /* online game screen: table left, actions + reactions right */
-  .mp-game { display: grid; height: 100%; min-height: 0; grid-template-columns: 1fr clamp(250px, 30vw, 340px); grid-template-rows: auto auto 1fr auto;
-    grid-template-areas: "top top" "status status" "main actions" "main emotes"; column-gap: 14px; row-gap: 6px; }
-  .mp-game > #g-top { grid-area: top; } .mp-game > #mp-status { grid-area: status; }
-  .mp-game > #g-main { grid-area: main; min-height: 0; } .mp-game > #g-actions { grid-area: actions; align-self: center; }
-  .mp-game > #g-emotes { grid-area: emotes; display: grid; grid-template-columns: repeat(4, 1fr); }
-  #view[data-kind="game-ludo"] .mp-game, #view[data-kind="game-business"] .mp-game { grid-template-columns: 1fr; grid-template-areas: "top" "status" "main" "emotes"; }
-  #view[data-kind="game-ludo"] .mp-game > #g-emotes, #view[data-kind="game-business"] .mp-game > #g-emotes { display: flex; max-width: 560px; justify-self: end; width: 100%; }
-  #view[data-kind="game-ludo"] .mp-game > #g-actions, #view[data-kind="game-business"] .mp-game > #g-actions { display: none; }
   /* Ludo: board left, players + dice right */
   .ludo { display: grid; grid-template-columns: auto minmax(220px, 340px); grid-template-rows: auto auto 1fr; grid-template-areas: "board top" "board bottom" "board dock";
     justify-content: center; align-items: start; column-gap: 16px; row-gap: 8px; }
@@ -875,9 +867,6 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
     justify-content: center; align-items: start; column-gap: 16px; row-gap: 8px; }
   .cat-board { grid-area: board; width: min(calc((var(--app-h, 100dvh) - var(--chrome)) * 1.3), 62vw); min-width: 0; }
   .cat-players { grid-area: players; width: 100%; grid-template-columns: 1fr 1fr; } .cat-dock { grid-area: dock; width: 100%; } .cat > .b { grid-area: foot; }
-  #view[data-kind="game-catan"] .mp-game { grid-template-columns: 1fr; grid-template-areas: "top" "status" "main" "emotes"; }
-  #view[data-kind="game-catan"] .mp-game > #g-actions { display: none; }
-  #view[data-kind="game-catan"] .mp-game > #g-emotes { display: flex; max-width: 380px; justify-self: end; width: 100%; }
   /* setup screens and cashier get more room */
   .ludo-setup { max-width: 560px; }
   #settings { width: min(96vw, 860px); }

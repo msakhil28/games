@@ -397,9 +397,7 @@ const AirHockeyView = (() => {
     function resize() {
       if (dead) return;
       const w = box.clientWidth; if (!w) return;
-      const appH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-h')) || innerHeight;
-      const scroller = root.closest('#view'), z = box.getBoundingClientRect().width / w || 1;
-      const top = box.getBoundingClientRect().top + (scroller ? scroller.scrollTop : 0), h = Math.max(200, (appH - top - (o.below?.() ?? 0)) / z);
+      const z = box.getBoundingClientRect().width / w || 1, h = Math.max(140, UI.space(root) - (box.getBoundingClientRect().top - root.getBoundingClientRect().top) / z - 2);
       const up = Math.min(w / (W + 2 * M), h / (H + 2 * M)), across = Math.min(w / (H + 2 * M), h / (W + 2 * M));
       wide = across > up * 1.05; k = Math.max(up, across);
       dpr = Math.min(2.5, devicePixelRatio || 1);
@@ -408,7 +406,7 @@ const AirHockeyView = (() => {
         cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
       }
     }
-    const ro = new ResizeObserver(resize); ro.observe(box); addEventListener('resize', resize);
+    const ro = new ResizeObserver(resize); ro.observe(box); if (root.parentElement) ro.observe(root.parentElement); addEventListener('resize', resize);
 
     function paintTable(s) {
       bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
@@ -534,8 +532,7 @@ const AirHockeyView = (() => {
       destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', resize); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); },
     };
   }
-  const beside = () => matchMedia('(orientation: landscape) and (max-height: 560px)').matches;   // buttons sit next to the table (see newgames.css)
-  return { mount, hudHTML, beside };
+  return { mount, hudHTML };
 })();
 
 /* ======================================================================================= */
@@ -580,9 +577,10 @@ const AirHockey = (() => {
   function foot() {
     const h = game.st.over ? '<button class="b b-raise" data-k="again">Play again</button><button class="b b-ghost" data-k="menu">Change setup</button>'
       : '', f = el.querySelector('.ah-foot');
-    if (f._h !== h) { f.innerHTML = h; f._h = h; }
+    if (f._h !== h) { f.innerHTML = h; f._h = h; view?.render(); }
   }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); view?.destroy();
     const cpu = n => ({ name: n + ' 🤖', kind: 'cpu' }), you = { name: 'You', kind: 'human' };
     const players = +setup.mode === 2 ? [{ name: 'Red', kind: 'human' }, { name: 'Blue', kind: 'human' }] : +setup.mode === 4 ? [you, cpu('Raju'), cpu('Meena'), cpu('Arjun')] : [you, cpu('Raju')];
@@ -590,7 +588,7 @@ const AirHockey = (() => {
     game = st ? AirHockeyGame.restore(st, io) : new AirHockeyGame({ players, level: +setup.level, to: +setup.to }, io);
     el.innerHTML = '<div class="ah-root"></div><div class="ah-foot"></div>';
     foot();
-    view = AirHockeyView.mount(el.querySelector('.ah-root'), { people: () => (game ? (shared() ? [0, 1] : [0]) : []), below: () => (AirHockeyView.beside() ? 10 : (el?.querySelector('.ah-foot')?.offsetHeight || 0) + 26) });
+    view = AirHockeyView.mount(el.querySelector('.ah-root'), { people: () => (game ? (shared() ? [0, 1] : [0]) : []) });
     view.use(new AirHockeyLocal(game, shared() ? -1 : 0));
     game.run();
   }

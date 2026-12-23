@@ -18,3 +18,5 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium webkit
       - run: node tools/browser-smoke.cjs
+      - run: node tools/fit-check.cjs
+      - run: node tools/fit-check.cjs webkit

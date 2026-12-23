@@ -434,7 +434,7 @@ class CatanGame {
     const st = this.st;
     if (!st.over && CAT.R.vp(st, pi) >= 10) {
       st.over = true; st.winner = pi; st.phase = 'over';
-      this.log(`${this.name(pi)} wins with ${CAT.R.vp(st, pi)} points!`);
+      this.log(`${this.name(pi) === 'You' ? 'You win' : this.name(pi) + ' wins'} with ${CAT.R.vp(st, pi)} points!`);
       this.io.fx('winner', pi);
     }
   }
@@ -844,7 +844,7 @@ const CatanView = (() => {
       <g aria-hidden="true">${baseOf(G)}</g>${tiles}<g class="ports" aria-hidden="true">${ports}</g><g class="toks" aria-hidden="true">${toks}</g>${roads}${pieces.map(p => p.s).join('')}${vt}</svg>`;
   }
 
-  const costHTML = c => Object.entries(c).map(([r, n]) => `<i>${ICON[r].repeat(n)}</i>`).join('');
+  const costHTML = c => `<span class="cost">${Object.entries(c).map(([r, n]) => `<i>${ICON[r].repeat(n)}</i>`).join('')}</span>`;
   function handHTML(p) {
     if (!RES.some(r => p.res[r])) return '';
     return `<div class="cat-hand">${RES.map(r => `<span class="rc r-${r}${p.res[r] ? '' : ' zero'}"><b>${ICON[r]}</b><em>${p.res[r]}</em></span>`).join('')}</div>`;
@@ -855,7 +855,7 @@ const CatanView = (() => {
       return `<div class="cp${i === st.turn && !st.over ? ' active' : ''}${i === me ? ' me' : ''}" style="--pc:${p.color}">
         <span class="cp-dot"></span><b>${esc(p.name)}</b>
         <span class="cp-vp">${vp}<small>VP</small></span>
-        <span class="cp-meta">${cards} card${cards === 1 ? '' : 's'} · ${dev} dev · ⚔️${p.knights}${st.army === i ? ' <i title="Largest Army">🛡️</i>' : ''}${st.road === i ? ' <i title="Longest Road">🛣️</i>' : ''}</span></div>`;
+        <span class="cp-meta"><i title="Resource cards" aria-label="${cards} resource card${cards === 1 ? '' : 's'}">🎴${cards}</i> <i title="Development cards" aria-label="${dev} development card${dev === 1 ? '' : 's'}">📜${dev}</i> <i title="Knights played" aria-label="${p.knights} knight${p.knights === 1 ? '' : 's'}">⚔️${p.knights}</i>${st.army === i ? ' <i title="Largest Army">🛡️</i>' : ''}${st.road === i ? ' <i title="Longest Road">🛣️</i>' : ''}</span></div>`;
     }).join('');
   }
 
@@ -864,13 +864,19 @@ const CatanView = (() => {
     const me = opts.me, p = st.players[me], pr = opts.prompt, cur = st.players[st.turn];
     if (st.over) {
       const order = st.players.map((q, i) => ({ q, vp: R.vp(st, i) })).sort((a, b) => b.vp - a.vp);
-      return `<div class="dock cat-dock"><h3 class="cat-win">🏆 ${esc(st.players[st.winner].name)} wins!</h3>
+      return `<div class="dock cat-dock cat-over"><h3 class="cat-win">🏆 ${st.players[st.winner].name === 'You' ? 'You win' : esc(st.players[st.winner].name) + ' wins'}!</h3>
         ${order.map(o => `<div class="cp" style="--pc:${o.q.color}"><span class="cp-dot"></span><b>${esc(o.q.name)}</b><span class="cp-vp">${o.vp}<small>VP</small></span></div>`).join('')}
         ${opts.local ? '<div class="act-row"><button class="b b-ghost" data-k="menu">Setup</button><button class="b b-raise" data-k="again">Play again</button></div>' : ''}</div>`;
     }
     if (me < 0 || !p || !p.res) return `<div class="dock cat-dock"><div class="cat-msg">${esc(st.msg)}</div></div>`;
     const hand = handHTML(p);
-    const devs = p.dev.length ? `<div class="cat-devs">${p.dev.map(d => `<span class="dv${d.new ? ' new' : ''}">${{ knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', mono: '💰' }[d.t]} ${DEV[d.t]}</span>`).join('')}</div>` : '';
+    // one chip per kind of card; the ones that can be played right now are the buttons
+    const turnPh = pr && !opts.mode && !opts.trade && !opts.pickRes && !st.devPlayed ? pr.phase : '';
+    const canPlay = t => t !== 'vp' && p.dev.some(d => d.t === t && !d.new) && (turnPh === 'main' || (turnPh === 'pre' && t === 'knight'));
+    const devs = p.dev.length ? `<div class="cat-devs">${[...new Set(p.dev.map(d => d.t))].map(t => {
+      const n = p.dev.filter(d => d.t === t).length, ic = { knight: '⚔️', vp: '⭐', roads: '🛣️', plenty: '🎁', mono: '💰' }[t], x = n > 1 ? ` ×${n}` : '', name = `${DEV[t]}${n > 1 ? `, ${n} cards` : ''}`;
+      return canPlay(t) ? `<button class="dv play" data-k="play" data-card="${t}" aria-label="Play ${name}">${ic}<span class="dv-n"> Play ${DEV[t]}</span>${x}</button>` : `<span class="dv${p.dev.some(d => d.t === t && !d.new) ? '' : ' new'}" role="img" aria-label="${name}">${ic}<span class="dv-n"> ${DEV[t]}</span>${x}</span>`;
+    }).join('')}</div>` : '';
     const msg = `<div class="cat-msg">${esc(st.msg)}${opts.timer || ''}</div>`;
     if (!pr) return `<div class="dock cat-dock">${msg}${hand}${devs}<div class="cat-wait">${st.over ? '' : `${esc(cur.name)} is ${st.phase === 'special' ? 'special building' : 'playing'}…`}</div></div>`;
     const ph = pr.phase;
@@ -889,7 +895,7 @@ const CatanView = (() => {
       body = `<div class="cat-offer"><b>${esc(st.players[d.from].name)}</b> offers <span>${fmtc(d.give)}</span> for your <span>${fmtc(d.want)}</span></div>
         <div class="act-row"><button class="b b-ghost" data-k="respond" data-a="0">Decline</button><button class="b b-call" data-k="respond" data-a="1">Accept</button></div>`;
     } else if (ph === 'pick') body = `<div class="cat-ask">Accepted by:</div><div class="act-row">${pr.data.yes.map(v => `<button class="b b-call" data-k="pick" data-p="${v}">${pr.data.yes.length > 2 ? '' : 'Trade with '}${esc(st.players[v].name)}</button>`).join('')}<button class="b b-ghost" data-k="pick" data-p="-1">Cancel</button></div>`;
-    else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button>${p.dev.some(d => d.t === 'knight' && !d.new) && !st.devPlayed ? '<button class="b b-ghost" data-k="play" data-card="knight">⚔️ Knight</button>' : ''}</div>`;
+    else if (ph === 'pre') body = `<div class="act-row"><button class="b b-raise pulse big" data-k="roll">🎲 Roll dice</button></div>`;
     else if (ph === 'main' || ph === 'special') {
       const sp = ph === 'special';
       if (opts.mode) body = `<div class="cat-ask">Tap a glowing ${opts.mode === 'road' ? 'side' : 'spot'} to build your ${opts.mode}</div><button class="b b-ghost" data-k="cancel">Cancel</button>`;
@@ -898,18 +904,18 @@ const CatanView = (() => {
         <div class="cat-res">${RES.map(r => `<button data-k="pickres" data-r="${r}">${ICON[r]}<small>${NAME[r]}</small></button>`).join('')}</div><button class="b b-ghost" data-k="cancel">Cancel</button>`;
       else {
         const can = k => R.canPay(p, COST[k]);
-        const playable = [...new Set(p.dev.filter(d => !d.new && d.t !== 'vp').map(d => d.t))].filter(() => !st.devPlayed);
         body = `<div class="cat-build">
           <button data-k="mode" data-m="road" ${can('road') && R.roadSpots(st, me).length ? '' : 'disabled'}><b>Road</b>${costHTML(COST.road)}</button>
           <button data-k="mode" data-m="settlement" ${can('settlement') && R.settlementSpots(st, me).length ? '' : 'disabled'}><b>Settlement</b>${costHTML(COST.settlement)}</button>
           <button data-k="mode" data-m="city" ${can('city') && R.citySpots(st, me).length ? '' : 'disabled'}><b>City</b>${costHTML(COST.city)}</button>
           <button data-k="dev" ${can('dev') && (typeof st.deck === 'number' ? st.deck : st.deck.length) > 0 ? '' : 'disabled'}><b>Dev card</b>${costHTML(COST.dev)}</button></div>
-          ${playable.length && !sp ? `<div class="act-row">${playable.map(t => `<button class="b b-ghost" data-k="play" data-card="${t}">Play ${DEV[t]}</button>`).join('')}</div>` : ''}
           ${sp ? '<div class="cat-ask">Special building: build something, or Skip</div><div class="act-row"><button class="b b-raise" data-k="end">Skip</button></div>'
             : '<div class="act-row"><button class="b b-ghost" data-k="trade">⇄ Trade</button><button class="b b-raise" data-k="end">End turn</button></div>'}`;
       }
     }
-    return `<div class="dock cat-dock">${msg}${hand}${devs}${body}</div>`;
+    // trading and discarding need all five resources in a row: that panel opens over the board, with your cards still in it
+    const sheet = opts.trade && (ph === 'main' || ph === 'special') || ph === 'discard';
+    return `<div class="dock cat-dock${sheet ? ' cat-sheet' : ''}${sheet && ph !== 'discard' ? ' cat-trade' : ''}">${sheet ? '' : msg}${hand}${sheet ? '' : devs}${body}</div>`;
   }
   function tradeHTML(st, me, p, t) {
     const ratios = R.ratios(st, me);
@@ -969,17 +975,24 @@ const CatanView = (() => {
   function html(st, opts) {
     const tg = targets(st, opts);
     if (!st.over && opts.me >= 0) announce(`${st.msg || ''}${st.msg && /[.!?]$/.test(st.msg) ? '' : '.'}${hint(tg, opts.prompt)}`.trim());
-    else if (st.over) announce(`Game over. ${st.players[st.winner].name} wins.`);
+    else if (st.over) announce(`Game over. ${st.players[st.winner].name === 'You' ? 'You win' : st.players[st.winner].name + ' wins'}.`);
     const dice = opts.rollingFace && st.rolling ? opts.rollingFace : st.dice;
     return `<div class="cat">
       <div class="cat-players${st.players.length > 4 ? ' many' : ''}">${playersHTML(st, opts.me)}</div>
-      <div class="cat-board${CAT.geo(st).big ? ' big' : ''}" style="aspect-ratio:${CAT.geo(st).vb[2]} / ${CAT.geo(st).vb[3]}">${board(st, { targets: tg, mode: opts.mode, phase: opts.prompt && opts.prompt.phase })}
-        <div class="cat-dice${st.rolling ? ' rolling' : ''}">${dice.map(n => `<span class="ludo-die small" data-n="${n}">${'<i></i>'.repeat(n)}</span>`).join('')}</div></div>
+      <div class="fit"><div class="cat-board${CAT.geo(st).big ? ' big' : ''}" style="aspect-ratio:${CAT.geo(st).vb[2]} / ${CAT.geo(st).vb[3]};--ar:${(CAT.geo(st).vb[2] / CAT.geo(st).vb[3]).toFixed(4)}">${board(st, { targets: tg, mode: opts.mode, phase: opts.prompt && opts.prompt.phase })}
+        <div class="cat-dice${st.rolling ? ' rolling' : ''}">${dice.map(n => `<span class="ludo-die small" data-n="${n}">${'<i></i>'.repeat(n)}</span>`).join('')}</div></div></div>
       ${dock(st, opts)}
       ${opts.footer || ''}
     </div>`;
   }
-  return { html, reset, names };
+  // A finger is much bigger than a corner of the island: a tap picks the nearest glowing spot. Keyboard "clicks" have no position.
+  function near(e) {
+    const svg = e.target.closest && e.target.closest('.cat-svg'); if (!svg || !(e.clientX || e.clientY)) return null;
+    let best = null, d = 30;
+    svg.querySelectorAll('.vtarget, .edot').forEach(n => { const q = n.getBoundingClientRect(), k = Math.hypot(q.left + q.width / 2 - e.clientX, q.top + q.height / 2 - e.clientY); if (k < d) { d = k; best = n; } });
+    return best;
+  }
+  return { html, reset, names, near };
 })();
 
 /* ======================================================================================= */
@@ -1078,13 +1091,14 @@ const Catan = (() => {
     </div>`;
   }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null; ui = {};
     game = st ? CatanGame.restore(st, io) : new CatanGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))] }, io);
     save(); render(); game.run();
   }
   function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; CatanView.reset(); renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
-    const b = e.target.closest('button, [data-v], [data-e], [data-h]'); if (!b) return;
+    const b = CatanView.near(e) || e.target.closest('button, [data-v], [data-e], [data-h]'); if (!b) return;
     if (!game) {
       if (b.dataset.s) { setup.cpus = Math.min(5, Math.max(1, setup.cpus + +b.dataset.s)); save(); return renderSetup(); }
       if (b.dataset.k === 'start') return start();

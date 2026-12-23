@@ -233,7 +233,7 @@ class BizGame {
       .sort((a, b) => (b.p.out ? 0 : 1) - (a.p.out ? 0 : 1) || b.w - a.w || a.p.rank - b.p.rank);
     order.forEach((o, k) => { o.p.rank = k + 1; o.p.finalWorth = Math.max(0, o.w); });
     st.over = true; st.phase = 'over'; st.why = why;
-    this.log(`${order[0].p.name} wins! (${why})`);
+    this.log(`${order[0].p.name === 'You' ? 'You win' : order[0].p.name + ' wins'}! (${why})`);
     this.io.fx('winner', order[0].i);
     this.up();
   }
@@ -488,33 +488,41 @@ const BizView = (() => {
   </g></svg>`;
 
   // opts: { me: player index or -1, info, manage, local, rollingFace, timer, footer }
-  function centerHTML(st, opts) {
-    const p = st.players[st.turn], me = opts.me, mine = me === st.turn && !st.over, ph = st.phase;
+  // Trade, Build and a player's details need more room than the middle of the board: they open as a sheet over the game.
+  function sheetHTML(st, opts) {
+    const me = opts.me;
     if (st.offer && me >= 0 && !st.over && (st.offer.to === me || st.offer.from === me)) return offerHTML(st, me);
     if (opts.profile !== null && opts.profile !== undefined && st.players[opts.profile] && !st.over) return profileHTML(st, opts.profile, me);
     if (opts.trade && opts.trade.t && me >= 0) { if (canTradeNow(st, me)) return tradeHTML(st, me, opts.trade.t); opts.trade.t = null; }
     if (opts.manage && me >= 0) return manageHTML(st, me);
+    return '';
+  }
+  // The buttons of the turn, in their own panel within reach of the thumb.
+  function dockHTML(st, opts) {
+    const p = st.players[st.turn], me = opts.me, mine = me === st.turn && !st.over, ph = st.phase, row = b => `<div class="act-row">${b}</div>`;
+    if (st.over) return opts.local ? row('<button class="b b-ghost" data-b="menu">Setup</button><button class="b b-raise" data-b="again">Play again</button>') : '';
+    const tradeBtn = canTradeNow(st, me) ? '<button class="b b-ghost" data-b="trade">🤝 Trade</button>' : '';
+    if (mine && ph === 'roll') return row(`${tradeBtn}<button class="b b-raise pulse" data-b="roll">🎲 Roll dice</button>`);
+    if (mine && ph === 'buy') return row(`<button class="b b-ghost" data-b="skip">Skip</button><button class="b b-call" data-b="buy">Buy ${rs(SQ[p.pos].price)}</button>`);
+    if (mine && (ph === 'end' || ph === 'again')) return row(`<button class="b b-ghost" data-b="manage">🏠 Build</button>${tradeBtn}<button class="b b-raise" data-b="end">${ph === 'again' ? '🎲 Roll again' : 'End turn'}</button>`);
+    return `<div class="bwait">${p.kind === 'cpu' ? '🤖 ' : '⏳ '}${mine ? 'Your turn' : esc(p.name.replace(' 🤖', '')) + (p.kind === 'cpu' ? ' is playing…' : '’s turn')}</div>`;
+  }
+  function centerHTML(st, opts) {
+    const p = st.players[st.turn], me = opts.me, mine = me === st.turn && !st.over, ph = st.phase;
     if (opts.info !== null && opts.info !== undefined && !(mine && ph === 'buy')) return `<div class="bcenter-in">${infoHTML(st, opts.info)}<button class="b b-ghost" data-b="close">Close</button></div>`;
     if (st.over) {
       const order = [...st.players].sort((a, b) => a.rank - b.rank);
-      return `<div class="bcenter-in"><div class="trophy">🏆</div><h3 class="bwin">${esc(order[0].name)} wins!</h3><small class="muted">${esc(st.why || '')}</small>
-        <ol class="bres">${order.map(q => `<li><i class="pawn" style="--pc:${q.color}"></i>${esc(q.name)}<b>${q.out ? 'bankrupt' : rs(q.finalWorth || 0)}</b></li>`).join('')}</ol>
-        ${opts.local ? '<div class="act-row"><button class="b b-ghost" data-b="menu">Setup</button><button class="b b-raise" data-b="again">Play again</button></div>' : ''}</div>`;
+      return `<div class="bcenter-in"><div class="trophy">🏆</div><h3 class="bwin">${order[0].name === 'You' ? 'You win' : esc(order[0].name) + ' wins'}!</h3><small class="muted">${esc(st.why || '')}</small>
+        <ol class="bres">${order.map(q => `<li><i class="pawn" style="--pc:${q.color}"></i>${esc(q.name)}<b>${q.out ? 'bankrupt' : rs(q.finalWorth || 0)}</b></li>`).join('')}</ol></div>`;
     }
     const decks = '<div class="deck chance"><span>?</span><small>CHANCE</small></div><div class="deck chest"><span>🎁</span><small>COMMUNITY<br>CHEST</small></div>';
     if (st.card) return `${decks}<div class="bcenter-in"><div class="bcard ${st.card.kind}"><small>${st.card.kind === 'chance' ? 'CHANCE' : 'COMMUNITY CHEST'}</small><div class="bcard-ic">${st.card.kind === 'chance' ? '❓' : '🎁'}</div><p>${esc(st.card.text)}</p>${st.card.amt ? `<p class="bcard-amt ${st.card.dir || ''}">${esc(st.card.pi === me ? st.card.amt : st.card.them)}</p>` : ''}<small class="bcard-who">${esc(st.card.who || '')}</small></div></div>`;
     const dice = opts.rollingFace && st.rolling ? opts.rollingFace : st.dice;
-    let actions = '';
-    const tradeBtn = canTradeNow(st, me) ? '<button class="b b-ghost" data-b="trade">🤝 Trade</button>' : '';
-    if (mine && ph === 'roll') actions = `<div class="act-row">${tradeBtn}<button class="b b-raise pulse" data-b="roll">🎲 Roll dice</button></div>`;
-    else if (mine && ph === 'buy') actions = `<div class="act-row"><button class="b b-ghost" data-b="skip">Skip</button><button class="b b-call" data-b="buy">Buy ${rs(SQ[p.pos].price)}</button></div>`;
-    else if (mine && (ph === 'end' || ph === 'again')) actions = `<div class="act-row"><button class="b b-ghost" data-b="manage">🏠 Build</button>${tradeBtn}<button class="b b-raise" data-b="end">${ph === 'again' ? '🎲 Roll again' : 'End turn'}</button></div>`;
-    else actions = `<div class="bwait">${p.kind === 'cpu' ? '🤖 ' : '⏳ '}${esc(p.name.replace(' 🤖', ''))}${p.kind === 'cpu' ? ' is playing…' : '’s turn'}</div>`;
-    return `${decks}<div class="bcenter-in">
+    const buying = mine && ph === 'buy';
+    return `${decks}<div class="bcenter-in${buying ? ' buying' : ''}">
       <div class="blogo">BUSINESS<small>The Great Indian Property Game</small></div>
-      ${mine && ph === 'buy' ? infoHTML(st, p.pos) : `<div class="bdice${st.rolling ? ' rolling' : ''}">${dice.map(n => `<span class="ludo-die small" data-n="${n}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>`}
+      ${buying ? infoHTML(st, p.pos) : `<div class="bdice${st.rolling ? ' rolling' : ''}">${dice.map(n => `<span class="ludo-die small" data-n="${n}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>`}
       <div class="bmsg">${esc(st.msg)}</div>
-      ${opts.timer || ''}${actions}
       ${st.rounds ? `<small class="muted">Round ${Math.min(st.round, st.rounds)} of ${st.rounds}</small>` : ''}
     </div>`;
   }
@@ -652,13 +660,16 @@ const BizView = (() => {
   }
 
   function html(st, opts) {
+    const sheet = sheetHTML(st, opts);
     return `<div class="biz">
-      <div class="bboard">${SQ.map((_, i) => cellHTML(st, i)).join('')}
+      <div class="fit"><div class="bboard">${SQ.map((_, i) => cellHTML(st, i)).join('')}
         <div class="bcenter"><div class="mandala"></div>${SKYLINE}${centerHTML(st, opts)}</div>
-      </div>
-      <div class="bplayers">${playersHTML(st, opts.me)}</div>
+      </div></div>
+      <div class="bplayers n${st.players.length}">${playersHTML(st, opts.me)}</div>
       <section class="blog" aria-label="Game log"><h4>Game log</h4>
         <div class="blog-list" role="log">${st.log.slice(0, 40).map(t => `<div>${esc(t)}</div>`).join('') || '<div class="none">Nothing yet — roll the dice!</div>'}</div></section>
+      <div class="dock biz-dock">${dockHTML(st, opts)}</div>
+      ${sheet ? `<div class="biz-sheet">${sheet}</div>` : ''}
       ${opts.footer || ''}
     </div>`;
   }
@@ -723,6 +734,7 @@ const Business = (() => {
   function resumable() { const s = load('game'); return s && s.players && !s.over && s.players.filter(p => p.kind === 'human').length === 1; }
 
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop();
     waiter = null; info = null; manage = false; profile = null; tradeUi.t = null;
     game = st ? BizGame.restore(st, io) : new BizGame({

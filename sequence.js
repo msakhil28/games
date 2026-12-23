@@ -202,7 +202,7 @@ class SequenceGame {
     for (let k = 0; k < st.handSize; k++) for (const p of st.players) p.hand.push(d.pop());
     st.deck = d; st.discard = []; st.chips = Array(100).fill(-1); st.seqs = []; st.last = null;
     st.turn = Math.floor(Math.random() * st.players.length); st.exchanged = false; st.phase = 'play';
-    st.msg = `Cards dealt — ${this.P(st.turn).name} starts`; this.log(st.msg);
+    st.msg = `Cards dealt — ${this.P(st.turn).name === 'You' ? 'You start' : this.P(st.turn).name + ' starts'}`; this.log(st.msg);
     this.io.fx('deal', -1); this.up();
   }
 
@@ -276,7 +276,7 @@ class SequenceGame {
   finish(team, pi) {
     const st = this.st;
     st.over = true; st.phase = 'over'; st.winner = team;
-    st.msg = team < 0 ? 'No more moves — it’s a draw' : st.teams === st.players.length ? `${this.P(pi).name} wins!` : `${this.teamName(team)} team wins!`;
+    st.msg = team < 0 ? 'No more moves — it’s a draw' : st.teams === st.players.length ? `${this.P(pi).name === 'You' ? 'You win' : this.P(pi).name + ' wins'}!` : `${this.teamName(team)} team wins!`;
     this.log(st.msg);
     this.io.fx(team < 0 ? 'draw' : 'winner', team < 0 ? -1 : pi); this.up();
   }
@@ -342,7 +342,7 @@ const SeqView = (() => {
   function handCard(c, o) {
     const cls = ['sq-hc'];
     if (o.sel) cls.push('sel'); if (o.dead) cls.push('dead'); if (o.ok) cls.push('ok');
-    const tag = o.dead ? '<i class="sq-tag dead">Dead</i>' : SEQ.twoEyed(c) ? '<i class="sq-tag wild"><span>2 eyes</span><span>Wild</span></i>' : SEQ.oneEyed(c) ? '<i class="sq-tag rem"><span>1 eye</span><span>Remove</span></i>' : '';
+    const tag = o.dead ? '<i class="sq-tag dead">Dead</i>' : SEQ.twoEyed(c) ? '<i class="sq-tag wild">Wild</i>' : SEQ.oneEyed(c) ? '<i class="sq-tag rem">Remove</i>' : '';
     const what = o.dead ? ' (dead card)' : SEQ.twoEyed(c) ? ' (two-eyed Jack — wild, any empty space)' : SEQ.oneEyed(c) ? ' (one-eyed Jack — removes an opponent chip)' : '';
     return `<button class="${cls.join(' ')}" data-hc="${c.i}" aria-pressed="${!!o.sel}" aria-label="${esc(longName(c) + what)}">${UI.card({ r: c.r === 1 ? 14 : c.r, s: c.s }, null, 'md')}${tag}</button>`;
   }
@@ -388,10 +388,10 @@ const SeqView = (() => {
           <div class="sq-piles"><span class="sq-deck" aria-label="${st.deckN ?? 0} cards left in the deck"><i></i>${st.deckN ?? 0}</span>${top ? `<span class="sq-disc" aria-label="Last card played: ${esc(longName(top))}">${UI.card({ r: top.r === 1 ? 14 : top.r, s: top.s }, null, 'sm')}</span>` : ''}</div></div>
         <div class="sq-msg" role="status">${esc(clean(st.msg))}</div>
       </div>
-      <div class="sq-board-wrap"><div class="sq-board${selCard ? ' picking' : ''}">
+      <div class="fit"><div class="sq-board-wrap"><div class="sq-board${selCard ? ' picking' : ''}">
         ${SEQ.BOARD.map((_, i) => cell(i, st, ctx)).join('')}
         <svg class="sq-lines" viewBox="0 0 100 100" aria-hidden="true">${lines(st)}</svg>
-      </div></div>
+      </div></div></div>
       ${st.over ? resultHTML(st, o) : ''}
       ${me && !st.over ? `<div class="sq-dock">
         <div class="sq-hand" role="group" aria-label="Your hand">${hand.map(c => handCard(c, { sel: o.sel === c.i, dead: deadSet.has(c.i), ok: you && canPlay(c) })).join('')}</div>
@@ -460,8 +460,8 @@ const Sequence = (() => {
     const st = game.st, me = st.players[0];
     if (ui.sel != null && !me.hand.some(c => c.i === ui.sel)) ui.sel = null;
     const y = el.scrollTop;
-    el.innerHTML = SeqView.html(SequenceGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
-      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '' });
+    UI.setHTML(el, SeqView.html(SequenceGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
+      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '' }));
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -482,6 +482,7 @@ const Sequence = (() => {
     </div>`;
   }
   function start(st) {
+    if (el) el.scrollTop = 0;
     game?.stop(); waiter = null; ui = { sel: null };
     const m = MODES[setup.mode] || MODES[2];
     game = st ? SequenceGame.restore(st, io) : new SequenceGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, m[0] - 1).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))], six: m[1] }, io);
