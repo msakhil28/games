@@ -33,7 +33,7 @@
   --t-ok: #7BE0AA; --t-warn: #FFC87A;
 }
 /* game tables: always the warm dark set */
-body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, [data-kind^="game-"])) {
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, .pool-view, [data-kind^="game-"])) {
   color-scheme: dark;
   --t-bg: #16120E; --t-well: #1F1914; --t-surface: #262019; --t-surface2: #302820; --t-line: #3B3128;
   --t-ink: #F8EFDD; --t-ink2: #C4B8A6; --t-focus: #FFE9A8; --t-sh-a: rgb(0 0 0 / .35); --t-sh-b: rgb(0 0 0 / .55);
@@ -117,7 +117,7 @@ input:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
 ::placeholder { color: var(--t-ink2); opacity: .7; }
 .error { color: var(--t-red); } :root[data-theme="dark"] .error { color: #FF9AA8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .error { color: #FF9AA8; } }
-body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, [data-kind^="game-"])) .error { color: #FF9AA8; }
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, .pool-view, [data-kind^="game-"])) .error { color: #FF9AA8; }
 
 /* ---------------- cards / surfaces ---------------- */
 .tile, .code-box, .lobby > div, .wins, .members li, .board-list li, .opts label, .cs-card, .join-box, .blog {
@@ -280,7 +280,7 @@ body:has(#view.menu) .chips-l { color: var(--t-ink); }
 /* ============================================================
    IN-GAME CHROME (tables are always the warm dark room)
    ============================================================ */
-body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, [data-kind^="game-"])) { background: radial-gradient(120% 80% at 50% 0%, #2a2118, var(--t-bg) 70%); }
+body:has(#view:is(.poker, .blackjack, .ludo-view, .biz-view, .catan-view, .tam-view, .rum-view, .car-view, .seq-view, .ah-view, .fb-view, .lc-view, .pool-view, [data-kind^="game-"])) { background: radial-gradient(120% 80% at 50% 0%, #2a2118, var(--t-bg) 70%); }
 .turn-strip { border-radius: 16px; border: 0; background: var(--t-surface); box-shadow: 0 3px 0 var(--t-line); color: var(--t-ink); }
 .turn-strip .ts-txt b { color: inherit; }
 .turn-strip.mine { background: var(--yellow); color: #1F1A17; box-shadow: inset 0 2px 0 rgb(255 255 255 / .5), 0 4px 0 var(--yellow-edge); border: 0; }

@@ -243,7 +243,7 @@ const MP = (() => {
       else if (n === 'winner') { if (mine) UI.burst('You win!', 'big'); else Sfx.lose(); }
       else if (n === 'finish' && mine) UI.burst(e.extra === 1 ? 'You win!' : ['', '', '2nd place!', '3rd place!'][e.extra] || 'Finished!', e.extra === 1 ? 'big' : 'win');
     }
-    if (e.t === 'shot') carView?.play(e.info);
+    if (e.t === 'shot') (view?.game?.kind === 'pool' ? poolView : carView)?.play(e.info);
     if (e.t === 'emote') {
       emotes[e.from] = { e: e.e, until: Date.now() + 2600 };
       // Poker/Blackjack draw the emote on the player's seat; every other game has no seat to hang it on, so float it on screen.
@@ -339,6 +339,7 @@ const MP = (() => {
     if (!el) return;
     if (ahView && !(status !== 'home' && view?.game?.kind === 'airhockey')) dropAirHockey();
     if (fbView && !(status !== 'home' && view?.game?.kind === 'foosball')) { fbView.destroy(); fbView = fbNet = fbGame = null; }
+    if (poolView && !(status !== 'home' && view?.game?.kind === 'pool')) { poolView.destroy(); poolView = null; }
     if (!(status === 'room' && view && view.phase !== 'lobby' && view.game && view.game.kind === 'catan')) CatanView.reset();   // drop a stale Settlers announcement outside Settlers
     document.getElementById('title').textContent = status === 'room' && code ? `Room ${code}` : 'Play with friends';
     if (status === 'home') return renderHome();
@@ -391,7 +392,7 @@ const MP = (() => {
     el.querySelector('#mp-home').classList.toggle('has-rejoin', !!mem);
   }
 
-  const GAME_UI = { poker: ['♠', 'Poker'], blackjack: ['♥', 'Blackjack'], ludo: ['🎲', 'Ludo'], megaludo: ['🪐', 'Mega Ludo'], business: ['🏙️', 'Business'], catan: ['🏝️', 'Settlers'], tambola: ['🎱', 'Tambola'], rummy: ['🃏', 'Rummy'], carrom: ['🎯', 'Carrom'], sequence: ['🔵', 'Sequence'], airhockey: ['🏒', 'Air Hockey'], foosball: ['⚽', 'Foosball'], lastcard: ['🎴', 'Last Card'] };
+  const GAME_UI = { poker: ['♠', 'Poker'], blackjack: ['♥', 'Blackjack'], ludo: ['🎲', 'Ludo'], megaludo: ['🪐', 'Mega Ludo'], business: ['🏙️', 'Business'], catan: ['🏝️', 'Settlers'], tambola: ['🎱', 'Tambola'], rummy: ['🃏', 'Rummy'], carrom: ['🎯', 'Carrom'], sequence: ['🔵', 'Sequence'], airhockey: ['🏒', 'Air Hockey'], foosball: ['⚽', 'Foosball'], lastcard: ['🎴', 'Last Card'], pool: ['🎱', '8-Ball Pool'] };
   function copyCode() {
     const done = () => { copiedAt = Date.now(); const live = el?.querySelector('#lb-copied'); if (live) live.textContent = 'Room code copied'; render(); setTimeout(() => { if (Date.now() - copiedAt >= 1900) { const l = el?.querySelector('#lb-copied'); if (l) l.textContent = ''; render(); } }, 2000); };
     const fallback = () => { try { const t = document.createElement('textarea'); t.value = code; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); } catch { toast('Couldn’t copy. The code is ' + code); } };
@@ -447,7 +448,7 @@ const MP = (() => {
     patch('#lb-voice', vcCard());
     patch('#lb-wins', view.wins?.table?.length ? scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '') : view.wins?.log.length ? winsHTML() : '');
     const opt = (key, vals, cur, label = v => v) => `<select data-set="${key}" ${isHost ? '' : 'disabled'}>${vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
-    const poker = gm === 'poker', board = ['ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard'].includes(gm);
+    const poker = gm === 'poker', board = ['ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(gm);
     const bots = `<label>Computer players <span class="stepper">${isHost ? `<button data-c="bots" data-d="-1" aria-label="Fewer computer players">−</button>` : ''}<b>${s.bots}</b>${isHost ? `<button data-c="bots" data-d="1" aria-label="More computer players">+</button>` : ''}</span></label>`;
     patch('#lb-settings', `<h3>${gname} settings ${isHost ? '' : '<small>(set by the host)</small>'}</h3>
       <div class="opts">
@@ -469,11 +470,12 @@ const MP = (() => {
         ${gm === 'foosball' ? `${bots}<label>Computer skill ${opt('fbLevel', [0, 1, 2], s.fbLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label><label>Play to ${opt('fbTo', [3, 5, 7, 10], s.fbTo || 5, v => v + ' goals')}</label>` : ''}
         ${gm === 'lastcard' ? `${bots}<label>Computer skill ${opt('lcLevel', [0, 1, 2], s.lcLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label><label>Game length ${opt('lcTo', [0, 200, 500], s.lcTo || 0, v => v ? `First to ${v} points` : 'One round')}</label>
           ${[['lcStack', 'House rule: stack Draw cards'], ['lcUntil', 'House rule: draw until you can play']].map(([k, t]) => `<label class="check"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''} ${isHost ? '' : 'disabled'}> ${t}</label>`).join('')}` : ''}
+        ${gm === 'pool' ? `${bots}<label>Computer skill ${opt('poolLevel', [0, 1, 2], s.poolLevel ?? 1, v => ['Easy', 'Medium', 'Hard'][v])}</label>` : ''}
         ${gm === 'business' ? `<label>Starting money ${opt('bizCash', [10000, 15000, 20000, 30000], s.bizCash, v => '₹' + v.toLocaleString('en-IN'))}</label>
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
         ${gm === 'airhockey' || gm === 'foosball' ? '' : `<label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>`}
       </div>
-      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.', lastcard: 'The Uno-style card game: match the colour, number or symbol and get rid of your cards first. Tap “Last card!” when you are down to one. Your cards stay private on your phone.', foosball: 'Table football in real time. With 2 players it is one against one. With 4 it is two pairs: players 1 and 2 mind goal and defence, their partners 3 and 4 the midfield and attack.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : gm === 'foosball' ? 'If someone drops out, the computer plays for them.' : 'If someone’s time runs out, a move is made for them.'}</p>`
+      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.', lastcard: 'The Uno-style card game: match the colour, number or symbol and get rid of your cards first. Tap “Last card!” when you are down to one. Your cards stay private on your phone.', foosball: 'Table football in real time. With 2 players it is one against one. With 4 it is two pairs: players 1 and 2 mind goal and defence, their partners 3 and 4 the midfield and attack.', pool: 'With 2 players it is one against one. With 4 it is two pairs (players 1 and 3 against 2 and 4), taking turns to shoot.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : gm === 'foosball' ? 'If someone drops out, the computer plays for them.' : 'If someone’s time runs out, a move is made for them.'}</p>`
         : isHost && ['poker', 'blackjack'].includes(gm) ? '<p class="hint small">Changing starting chips resets everyone’s chips.</p>' : ''}`);
     const bar = isHost
       ? `<button class="btn primary big" data-c="start" ${fit.ok ? '' : 'disabled aria-describedby="lb-why"'}>Start ${gname}</button>
@@ -516,7 +518,7 @@ const MP = (() => {
     </div>`);
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
-        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
+        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
       <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
@@ -532,6 +534,7 @@ const MP = (() => {
     else if (g.kind === 'airhockey') renderAirHockey(g);
     else if (g.kind === 'foosball') renderFoosball(g);
     else if (g.kind === 'lastcard') renderLastCard(g);
+    else if (g.kind === 'pool') renderPool(g);
     else renderBusiness(g);
     patch('#g-emotes', EMOTES.map(e => `<button data-c="emote" data-e="${e}" aria-label="${EMOTE_LABELS[e] || 'Reaction'}"><span aria-hidden="true">${e}</span></button>`).join(''));
     renderOver();
@@ -684,6 +687,17 @@ const MP = (() => {
     lcView.set(g.st, g.me, g.prompt);
     patch('#g-actions', '');
   }
+  let poolView = null;
+  function renderPool(g) {
+    const main = el.querySelector('#g-main');
+    if (!poolView || !main.querySelector('.pool-root')) {
+      poolView?.destroy(); main.innerHTML = '<div class="pool-root"></div>'; main._html = null;
+      poolView = PoolView.mount(main.firstChild, { canShoot: () => !!view?.game?.you, onShoot: s => send({ t: 'act', a: { type: 'shoot', ...s } }), onAim: s => send({ t: 'act', a: { type: 'aim', ...s } }),
+        reserve: () => (matchMedia('(orientation: landscape) and (max-height: 560px)').matches ? 8 : (el?.querySelector('#g-emotes')?.offsetHeight || 40) + 24) });
+    }
+    poolView.set(g.st, g.me);
+    patch('#g-actions', '');
+  }
   let seqUi = { sel: null };
   function renderSequence(g) {
     const me = g.st.players[g.me];
@@ -707,7 +721,7 @@ const MP = (() => {
       if (handled) render();
       return handled;
     }
-    if (g.kind === 'carrom' || g.kind === 'airhockey' || g.kind === 'foosball' || g.kind === 'lastcard') return false;
+    if (g.kind === 'carrom' || g.kind === 'airhockey' || g.kind === 'foosball' || g.kind === 'lastcard' || g.kind === 'pool') return false;
     if (g.kind === 'sequence') {
       const handled = sequenceClick(b, g.st, g.me, g.prompt, seqUi, a => { send({ t: 'act', a }); return true; });
       if (handled) render();
@@ -977,7 +991,7 @@ const MP = (() => {
     sheet.showModal();
   }
   function closeSheet() { if (sheet?.open) sheet.close(); }
-  const GAME_ICON = { Poker: '♠', Blackjack: '♥', Ludo: '🎲', 'Mega Ludo': '🪐', Business: '🏙️', Settlers: '🏝️', Tambola: '🎱', Rummy: '🃏', Carrom: '🎯', Sequence: '🔵', 'Air Hockey': '🏒', Foosball: '⚽', 'Last Card': '🎴' };
+  const GAME_ICON = { Poker: '♠', Blackjack: '♥', Ludo: '🎲', 'Mega Ludo': '🪐', Business: '🏙️', Settlers: '🏝️', Tambola: '🎱', Rummy: '🃏', Carrom: '🎯', Sequence: '🔵', 'Air Hockey': '🏒', Foosball: '⚽', 'Last Card': '🎴', '8-Ball Pool': '🎱' };
   function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago'; }
   function winsHTML() {
     const w = view?.wins; if (!w || !w.log.length) return '<h3>Wins</h3><p class="hint small">No wins yet — the winner of each hand or game shows up here.</p>';

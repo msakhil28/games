@@ -2,7 +2,7 @@
 // VERSION is stamped with the commit SHA on every deploy (see .github/workflows/pages.yml).
 const VERSION = 'cardroom-v8';
 const FILES = ['./', 'index.html', 'styles.css', 'newgames.css', 'glass.css', 'tactile.css', 'store.js', 'poker.js', 'blackjack.js', 'app.js', 'sfx.js', 'ui.js', 'gamelog.js', 'scoreboard.js', 'fonts/cinzel-700.woff2', 'fonts/inter-var.woff2', 'fonts/nunito-var.woff2',
-  'vendor/peerjs.min.js', 'vendor/qrcode.js', 'vendor/jsqr.js', 'net.js', 'voice.js', 'mp-host.js', 'mp-poker.js', 'mp-blackjack.js', 'mp-games.js', 'mp.js', 'ludo.js', 'megaludo.js', 'business.js', 'catan.js', 'tambola.js', 'rummy.js', 'carrom.js', 'sequence.js', 'airhockey.js', 'foosball.js', 'foosball.css', 'lastcard.js', 'mp-lastcard.js', 'lastcard.css',
+  'vendor/peerjs.min.js', 'vendor/qrcode.js', 'vendor/jsqr.js', 'net.js', 'voice.js', 'mp-host.js', 'mp-poker.js', 'mp-blackjack.js', 'mp-games.js', 'mp.js', 'ludo.js', 'megaludo.js', 'business.js', 'catan.js', 'tambola.js', 'rummy.js', 'carrom.js', 'sequence.js', 'airhockey.js', 'foosball.js', 'foosball.css', 'lastcard.js', 'mp-lastcard.js', 'lastcard.css', 'pool.js', 'mp-pool.js', 'pool.css',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg', 'icons/favicon-32.png'];
 
 // cache: 'reload' bypasses the browser's HTTP cache, so a new version never precaches stale files.

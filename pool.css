@@ -1,0 +1,66 @@
+/* ================= 8-Ball Pool ================= */
+.t-pool { --acc: 165 58% 38%; --c: #1E6FA8; --on: #fff; }
+#view.menu .tile.t-pool { --c: #1E6FA8; --on: #fff; }
+.pool-art { position: relative; display: block; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 50% 44%, #fff 0 32%, transparent 33%), radial-gradient(circle at 34% 28%, #5b5f6b, #17181c 58%, #000); box-shadow: 0 4px 9px rgba(0, 0, 0, .45); }
+.pool-art::after { content: '8'; position: absolute; inset: 0 0 5px; display: grid; place-items: center; font: 900 18px/1 var(--sans, system-ui); color: #17181c; }
+.pool-hero i { position: relative; display: block; width: 74px; height: 74px; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle at 50% 44%, #fff 0 32%, transparent 33%), radial-gradient(circle at 34% 28%, #5b5f6b, #17181c 58%, #000); box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+.pool-hero i::after { content: '8'; position: absolute; inset: 0 0 9px; display: grid; place-items: center; font: 900 30px/1 var(--sans, system-ui); font-style: normal; color: #17181c; }
+.pool-view { padding-bottom: 8px; }
+.pool-root { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 6px 8px; width: 100%; min-width: 0; margin: 0 auto; }
+.pool-hud, .pool-msg, .pool-bar { grid-column: 1 / -1; min-width: 0; }
+.pool-hud { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pool-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 5px 10px 6px; min-width: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: #f6f1e8; }
+.pool-team.up { border-color: var(--gold); box-shadow: 0 0 12px rgba(227, 194, 122, .25); }
+.pool-team strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pool-g { font-size: 11.5px; line-height: 18px; color: #d6cdbf; white-space: nowrap; }
+.pool-dots { grid-column: 1 / -1; display: flex; gap: 3px; min-height: 13px; }
+.pool-dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--b); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); } .pool-dots i.st { background: linear-gradient(#fbf7ec 27%, var(--b) 27% 73%, #fbf7ec 73%); }
+.pool-dots i.in { opacity: .22; } .pool-dots i.e { margin-left: auto; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7); } .pool-dots i.wait { opacity: .45; }
+.pool-msg { margin: 0; min-height: 34px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 17px; font-weight: 600; color: #f1eadc; } .pool-msg.bad { color: #ff9d92; }
+.pool-table { position: relative; min-width: 0; display: flex; justify-content: center; }
+.pool-table canvas { display: block; flex: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; border-radius: 6.5% / 3.4%; }
+.pool-root.land canvas { border-radius: 3.4% / 6.5%; } .pool-root.off canvas { cursor: default; }
+.pool-table canvas:focus { outline: none; } .pool-table canvas:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+
+/* power: pull down and let go */
+.pool-pow { position: relative; height: var(--ph, 400px); min-width: 0; border-radius: 16px; overflow: hidden; background: #211c18; border: 2px solid rgba(255, 255, 255, .26); box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.pool-fill { position: absolute; inset: 0 0 auto; height: 0; background: linear-gradient(#3fae6a, #e8b93a 160px, #d8322a 320px); opacity: .85; }
+.pool-stick { position: absolute; left: 50%; top: 34px; width: 14px; height: 100%; margin-left: -7px; border-radius: 7px 7px 0 0; background: linear-gradient(#3f8fd0 0 7px, #f7f1e2 7px 22px, #dcb274 22px 58%, #5b2417 58%); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); transform: translateY(calc(var(--p, 0) * 45%)); }
+.pool-pow span { position: absolute; inset: 7px 0 auto; text-align: center; font-size: 12px; font-weight: 700; color: #fff; z-index: 1; } .pool-pow b { position: absolute; inset: auto 0 10px; text-align: center; font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.pool-pow:focus-visible, .pool-fine:focus-visible, .pool-big:focus-visible, .pool-bar button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* spin and fine aim */
+.pool-bar { display: grid; grid-template-columns: auto 44px minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
+.pool-bar button { min-height: 44px; border: 1.5px solid rgba(255, 255, 255, .22); border-radius: 12px; background: rgba(255, 255, 255, .09); color: #fff; font: 700 13px/1 var(--sans, system-ui); cursor: pointer; touch-action: manipulation; } .pool-bar .pool-n { font-size: 26px; padding: 0 0 4px; }
+.pool-sb { display: flex; align-items: center; gap: 7px; padding: 0 11px 0 7px; } .pool-sb i { position: relative; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #e9e2cf 70%, #bdb49c); }
+.pool-sb u, .pool-big i { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #d8322a; } .pool-sb.set { border-color: var(--gold) !important; }
+.pool-fine { position: relative; height: 44px; border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(255, 255, 255, .22); box-sizing: border-box; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .34) 0 2px, transparent 2px 12px) var(--o, 0) 100% / 100% 12px no-repeat, rgba(255, 255, 255, .06); background-repeat: repeat-x; background-size: 12px 12px, auto; touch-action: none; cursor: ew-resize; display: grid; place-items: center; user-select: none; -webkit-user-select: none; }
+.pool-fine span { font-size: 12.5px; font-weight: 600; color: #e6ddcf; margin-top: -10px; pointer-events: none; }
+.pool-root.off :is(.pool-pow, .pool-bar) { opacity: .45; } .pool-root.off :is(.pool-pow, .pool-fine) { cursor: default; }
+.pool-spin { position: absolute; z-index: 5; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(236px, 94%); max-height: calc(100% - 12px); overflow: auto; box-sizing: border-box; padding: 14px; border-radius: 18px; background: #26201b; border: 1.5px solid rgba(255, 255, 255, .25); box-shadow: 0 16px 40px rgba(0, 0, 0, .6); text-align: center; } .pool-spin[hidden] { display: none; }
+.pool-big { position: relative; width: 138px; height: 138px; margin: 0 auto; border-radius: 50%; touch-action: none; cursor: pointer; background: radial-gradient(circle at 50% 50%, transparent 0 49%, rgba(0, 0, 0, .14) 50% 51%, transparent 52%), radial-gradient(circle at 36% 30%, #fff, #efe8d6 66%, #b9b098); } .pool-big i { width: 20px; height: 20px; margin: -10px 0 0 -10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.pool-spin p { margin: 9px 0; font-size: 12.5px; color: #e6ddcf; } .pool-spin > div:last-child { display: flex; gap: 8px; } .pool-spin .b { flex: 1; min-height: 44px; padding: 0 8px; font-size: 14px; }
+.pool-foot { max-width: 420px; margin: 8px auto 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* the phone on its side, tablets on their side, computers: table in the middle, everything else beside it */
+.pool-root.land { grid-template-columns: clamp(142px, 17vw, 240px) minmax(0, 1fr) clamp(56px, 6vw, 84px); grid-template-rows: auto auto minmax(0, 1fr); gap: 6px 12px; }
+.land .pool-hud { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); gap: 6px; } .land .pool-msg { grid-column: 1; grid-row: 2; font-size: 12.5px; min-height: 51px; }
+.land .pool-table { grid-column: 2; grid-row: 1 / 4; } .land .pool-pow { grid-column: 3; grid-row: 1 / 4; } .land .pool-spin { bottom: 8px; }
+.land .pool-bar { grid-column: 1; grid-row: 3; align-self: start; grid-template-columns: 44px minmax(0, 1fr) 44px; } .land .pool-sb { grid-column: 1 / -1; justify-content: center; } .land .pool-fine span { font-size: 11px; white-space: nowrap; }
+.land + .pool-foot { position: absolute; left: max(var(--sp-edge, 12px), env(safe-area-inset-left)); bottom: 8px; width: clamp(142px, 17vw, 240px); margin: 0; } .land + .pool-foot .b { width: 100%; }
+.pool-view:has(.land) { position: relative; padding-bottom: 6px; }
+@media (max-height: 560px) {
+  .land .pool-team { padding: 3px 9px 4px; } .land .pool-team strong { font-size: 12px; } .land .pool-dots { gap: 2px; min-height: 11px; } .land .pool-dots i { width: 11px; height: 11px; }
+  .land .pool-msg { font-size: 11.5px; line-height: 14px; min-height: 44px; } .land .pool-hud { gap: 4px; }
+  .land .pool-spin { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; width: 300px; padding: 10px; text-align: left; } .land .pool-spin[hidden] { display: none; } .land .pool-big { grid-row: 1 / 3; } .land .pool-spin > div:last-child { flex-direction: column; } .land .pool-spin .b { flex: none; }
+  .pool-foot .b.big { min-height: 40px; }
+}
+
+/* online: full width with the room bar on top, like the other board games */
+#view[data-kind="game-pool"] .mp-game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "status" "main" "actions" "emotes"; }
+#view[data-kind="game-pool"] .mp-game > #g-emotes { display: flex; justify-self: end; width: 100%; max-width: 420px; } #view[data-kind="game-pool"] .mp-game > #g-actions:empty { display: none; }
+@media (orientation: portrait) { #view[data-kind="game-pool"] .mp-game > #g-emotes { max-width: none; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #view[data-kind="game-pool"] .mp-game { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "emotes top" "status status" "main main" "actions actions"; }
+  #view[data-kind="game-pool"] .mp-game > #g-emotes { justify-self: start; align-self: center; overflow-x: auto; }
+}

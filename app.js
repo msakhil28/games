@@ -71,7 +71,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ap
 applyTheme(getTheme());
 const view = $('#view'), title = $('#title'), back = $('#back'), dlg = $('#settings');
 let screen = null;
-const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey',foosball:'Foosball',lastcard:'Last Card'};
+const arcadeGames = {poker:'Poker',blackjack:'Blackjack',ludo:'Ludo',megaludo:'Mega Ludo',business:'Business',catan:'Settlers',tambola:'Tambola',rummy:'Indian Rummy',carrom:'Carrom',sequence:'Sequence',airhockey:'Air Hockey',foosball:'Foosball',lastcard:'Last Card',pool:'8-Ball Pool'};
 function arcadeDecorate() {
  for(const tile of view.querySelectorAll('.tiles a.tile')){
   const id=tile.getAttribute('href').slice(1);if(!Object.prototype.hasOwnProperty.call(arcadeGames,id))continue;
@@ -99,12 +99,13 @@ function route() {
   if (screen === 'airhockey') AirHockey.unmount();
   if (screen === 'foosball') Foosball.unmount();
   if (screen === 'lastcard') LastCard.unmount();
-  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard'].includes(name) ? name : 'menu';
+  if (screen === 'pool') Pool.unmount();
+  screen = ['poker', 'blackjack', 'mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(name) ? name : 'menu';
   view.onscroll = null;
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard'].includes(screen);
+  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(screen);
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
@@ -153,6 +154,9 @@ function route() {
         <a class="tile t-lastcard" href="#lastcard">
           <div class="art">${LastCardView.art}</div>
           <div class="txt"><b>Last Card</b><small>Uno-style · match colours, vs computer or online</small></div><span class="go">›</span></a>
+        <a class="tile t-pool" href="#pool">
+          <div class="art"><span class="pool-art"></span></div>
+          <div class="txt"><b>8-Ball Pool</b><small>Aim, spin and pot · one phone, vs computer or online</small></div><span class="go">›</span></a>
       </nav>
       <nav class="arcade-dock" aria-label="Arcade shortcuts"><button type="button" id="arcade-home" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Home</span></button><a href="#mp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/></svg><span>Friends</span></a><button type="button" id="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 3.1 1.9 1.1 3-1 2 3.5-2.4 2.1v2.4l2.4 2.1-2 3.5-3-1-1.9 1.1L14 22h-4l-.6-3.1-1.9-1.1-3 1-2-3.5 2.4-2.1v-2.4L2.5 8.7l2-3.5 3 1 1.9-1.1z"/></svg><span>Settings</span></button></nav>
       <p class="hint" id="install-hint"></p>`;
@@ -188,6 +192,10 @@ function route() {
     title.textContent = 'Last Card';
     view.className = 'lc-view';
     LastCard.mount(view);
+  } else if (screen === 'pool') {
+    title.textContent = '8-Ball Pool';
+    view.className = 'pool-view';
+    Pool.mount(view);
   } else if (screen === 'carrom') {
     title.textContent = 'Carrom';
     view.className = 'car-view';
@@ -526,6 +534,18 @@ const RULES = {
     'About to have one card left? Tap <b>Last card!</b> before or right after you play. If somebody taps <b>Catch</b> first, you draw two.',
     'First to run out of cards wins the round and scores what the others still hold: numbers at face value, Skip / Reverse / Draw Two 20 each, wilds 50 each.',
     'House rules the host can switch on: <b>stacking</b> (answer a Draw Two with a Draw Two, or a Draw Four with a Draw Four, and pass on the total) and <b>draw until you can play</b>.'])],
+  pool: ['8-Ball Pool', () => li([
+    'Pot all seven of your balls — <b>solids</b> (1–7) or <b>stripes</b> (9–15) — and then the <b>8</b>. Nobody has to call a pocket.',
+    '<b>Drag</b> on the table to turn the aim, or tap where you want to aim. <b>Fine aim</b> makes tiny changes. Then <b>pull the power bar down</b> and let go to shoot; push it back up to cancel.',
+    'The circle shows where the white ball will be when it hits. The yellow line is where that ball goes. A red cross means you may not hit that ball first.',
+    '<b>Spin:</b> hit the white ball high to make it follow on, low to pull it back, or to one side to change how it comes off a cushion.',
+    '<b>Break:</b> put the white ball anywhere behind the line. Balls potted on the break stay down, but the table is still open. If the 8 goes in on the break it is put back on its spot and that is no win or loss.',
+    '<b>Open table:</b> hit any ball first except the 8. The first ball potted without a foul decides who has solids and who has stripes.',
+    'Pot one of your own balls to <b>keep your turn</b>. Potting only the other side’s ball ends it.',
+    '<b>Fouls:</b> the white ball goes in, you miss everything, you hit a wrong ball first, or nothing is potted and no ball reaches a cushion after the hit. The other side then puts the white ball <b>anywhere</b> on the table.',
+    '<b>The 8:</b> pot it after your last ball to win. Pot it too early, in the same shot as your last ball, or on a foul, and you lose.',
+    'With four players it is two pairs. Everyone shoots in turn, and partners share the same balls.',
+    'On a computer: ← → aim, ↑ ↓ set the power, Enter shoots, and Shift with the arrows moves the white ball when you have it in hand.'])],
   sequence: ['Sequence', () => li([
     'Play a card from your hand and put your chip on a matching space on the board. Draw a new card.',
     'Make <b>five chips in a row</b> (across, down or diagonal) for a <b>sequence</b>. The four corners count as free chips for everyone.',
@@ -551,7 +571,7 @@ function showRules(k, first) {
   helpDlg.showModal();
 }
 // Game log: the header button opens a dropdown with the current game's history.
-const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey, foosball: Foosball, lastcard: LastCard };
+const BOARD_GAMES = { ludo: Ludo, megaludo: MegaLudo, business: Business, catan: Catan, tambola: Tambola, rummy: Rummy, carrom: Carrom, sequence: Sequence, airhockey: AirHockey, foosball: Foosball, lastcard: LastCard, pool: Pool };
 BuyIns.init($('#buyins'), () => screen === 'mp' ? MP.buyins() : null);
 GameLog.init($('#log'), () => {
   if (screen === 'poker') return Poker.log();

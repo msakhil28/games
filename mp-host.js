@@ -25,6 +25,7 @@ const GAME_LIMITS = {
   airhockey: { name: 'Air Hockey', min: 2, max: 4, counts: [2, 4] },
   foosball: { name: 'Foosball', min: 2, max: 4, counts: [2, 4] },
   lastcard: { name: 'Last Card', min: 2, max: 8 },
+  pool: { name: '8-Ball Pool', min: 2, max: 4, counts: [2, 4] },
 };
 // Does a game fit n players? -> { ok, range: '2–8', need: 'Needs 2 or 4 players', reason: 'Needs 2 or 4 players – you have 3' }
 function gameFit(game, n) {
@@ -45,7 +46,7 @@ class RoomHost {
     this.me = me;
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
-    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2, ahLevel: 1, ahGoals: 7, fbLevel: 1, fbTo: 5, lcLevel: 1, lcTo: 0, lcStack: false, lcUntil: false };
+    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2, ahLevel: 1, ahGoals: 7, fbLevel: 1, fbTo: 5, lcLevel: 1, lcTo: 0, lcStack: false, lcUntil: false, poolLevel: 1 };
     this.members = [{ id: me.id, name: me.name, chips: 1000, buyIn: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
@@ -220,7 +221,7 @@ class RoomHost {
       case 'settings': {
         if (this.phase !== 'lobby') return;
         const s = this.settings, p = msg.patch || {};
-        if (['poker', 'blackjack', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard'].includes(p.game)) s.game = p.game;
+        if (['poker', 'blackjack', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool'].includes(p.game)) s.game = p.game;
         if (s.game === 'blackjack' && this.members.some(x => x.bot)) { s.bots = 0; this.syncBots(); }   // Blackjack has no computer players
         if ([1, 2, 3].includes(p.tamTickets)) s.tamTickets = p.tamTickets;
         if (p.tamSpeed >= 2 && p.tamSpeed <= 12) s.tamSpeed = p.tamSpeed;
@@ -234,6 +235,7 @@ class RoomHost {
         if ([0, 1, 2].includes(p.lcLevel)) s.lcLevel = p.lcLevel;
         if ([0, 200, 500].includes(p.lcTo)) s.lcTo = p.lcTo;
         for (const k of ['lcStack', 'lcUntil']) if (typeof p[k] === 'boolean') s[k] = p[k];
+        if ([0, 1, 2].includes(p.poolLevel)) s.poolLevel = p.poolLevel;
         if (p.bizCash > 0) s.bizCash = Math.min(100000, Math.round(p.bizCash));
         if (p.bizRounds >= 0) s.bizRounds = Math.min(100, Math.round(p.bizRounds));
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
@@ -316,7 +318,7 @@ class RoomHost {
   startGame() {
     if (this.phase !== 'lobby') return;
     const n = this.members.length, g = this.settings.game;
-    const NAMES = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence', airhockey: 'Air Hockey', foosball: 'Foosball', lastcard: 'Last Card' };
+    const NAMES = { poker: 'Poker', blackjack: 'Blackjack', ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence', airhockey: 'Air Hockey', foosball: 'Foosball', lastcard: 'Last Card', pool: '8-Ball Pool' };
     const fit = gameFit(g, n);
     if (!fit.ok) {   // stays on screen a bit longer than a normal toast so it can be read
       const fix = n < GAME_LIMITS[g].min ? 'Invite a friend or add a computer player.' : 'Remove a player or a computer player.';
@@ -329,7 +331,7 @@ class RoomHost {
     this.toast(`${NAMES[g]} started — good luck!`);
   }
   makeEngine(g) {
-    return g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : g === 'airhockey' ? new AirHockeyRoomEngine(this) : g === 'foosball' ? new FoosballRoomEngine(this) : g === 'lastcard' ? new LastCardRoomEngine(this) : new BusinessRoomEngine(this);
+    return g === 'poker' ? new PokerEngine(this) : g === 'blackjack' ? new BlackjackEngine(this) : g === 'ludo' ? new LudoRoomEngine(this) : g === 'megaludo' ? new MegaLudoRoomEngine(this) : g === 'catan' ? new CatanRoomEngine(this) : g === 'tambola' ? new TambolaRoomEngine(this) : g === 'rummy' ? new RummyRoomEngine(this) : g === 'carrom' ? new CarromRoomEngine(this) : g === 'sequence' ? new SequenceRoomEngine(this) : g === 'airhockey' ? new AirHockeyRoomEngine(this) : g === 'foosball' ? new FoosballRoomEngine(this) : g === 'lastcard' ? new LastCardRoomEngine(this) : g === 'pool' ? new PoolRoomEngine(this) : new BusinessRoomEngine(this);
   }
   // "Play again": the same game, the same settings, everyone who is in the room now (watchers join in)
   rematch() {
@@ -369,7 +371,7 @@ class RoomHost {
     const r = e.result();
     if (!r) return;
     e.logged = true;
-    const NAMES = { ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence', airhockey: 'Air Hockey', foosball: 'Foosball', lastcard: 'Last Card' };
+    const NAMES = { ludo: 'Ludo', megaludo: 'Mega Ludo', business: 'Business', catan: 'Settlers', tambola: 'Tambola', rummy: 'Rummy', carrom: 'Carrom', sequence: 'Sequence', airhockey: 'Air Hockey', foosball: 'Foosball', lastcard: 'Last Card', pool: '8-Ball Pool' };
     const game = NAMES[e.kind] || e.kind;
     this.record(game, r.winners, r.detail);
     const ranking = (r.ranking || (r.winners || []).map(w => ({ id: w.id, name: w.name, place: 1 }))).map(x => ({ ...x, bot: !!(this.member(x.id)?.bot) || /🤖/.test(x.name) }));
