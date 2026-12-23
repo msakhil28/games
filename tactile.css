@@ -587,3 +587,25 @@ body:has(#view:not(.menu)) .bar { background: transparent; }
 .gm-list .b small { font-size: 12.5px; font-weight: 600; opacity: .8; }
 .gm-list .gm-sound { display: none; }
 @media (max-width: 479px) { .has-game-menu .bar #sound { display: none; } .has-game-menu .gm-list .gm-sound { display: flex; } }   /* phones: the header has room for one of the two */
+
+/* Poker / Blackjack played alone: room for the amount and the game's name on phones (sound is in the settings too) */
+@media (max-width: 560px) {
+  body > .bar:has(#money:not([hidden])) #sound, body > .bar .bank .chip, body > .bar:has(#money:not([hidden])) .help-t { display: none; }
+  body > .bar .bank { padding-inline: 10px 8px; }
+  body > .bar:has(#money:not([hidden])) .help-btn { width: 44px; padding: 0; justify-content: center; }
+}
+@media (max-width: 430px) {
+  body > .bar:has(#money:not([hidden])) { gap: 5px; padding-inline: 8px; }
+  body > .bar:has(#money:not([hidden])) h1 { font-size: 18px; }
+  body > .bar:has(#money:not([hidden])) .icon-btn { width: 38px; height: 38px; min-width: 0; }
+}
+.buyins-panel .bi-main { min-height: 0; display: flex; flex-direction: column; flex: 0 1 auto; overflow: hidden; }
+.bi-give { flex: none; display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--t-line); } .bi-give[hidden] { display: none; }
+.bi-give > b { font: 900 .95rem/1.2 var(--t-font); }
+.bi-give select, .bi-give input { min-width: 0; width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--t-line); background: var(--t-well); color: var(--t-ink); font: 700 16px var(--t-font); }
+.bi-quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .bi-own { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; }
+.bi-give .b { min-width: 0; min-height: 44px; padding: 0 6px; font-size: 14px; margin: 0; } .bi-own .b { padding: 0 14px; }
+.buyins-panel { max-height: min(86dvh, 640px); }
+@media (max-height: 480px) { .buyins-panel { overflow-y: auto; max-height: calc(100dvh - 70px); } .buyins-panel .bi-main { overflow: visible; flex: none; } }
+.bi-give select { appearance: none; -webkit-appearance: none; padding-right: 36px; background: var(--t-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a8c78' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; }
+@media (max-width: 360px) { .bi-wrap { padding-inline: 8px; } .bi-table { font-size: .8rem; } .bi-table th, .bi-table td { padding-inline: 4px; } .bi-table thead th { font-size: .66rem; } .bi-own input { padding-inline: 10px 4px; } }

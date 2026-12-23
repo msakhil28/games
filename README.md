@@ -32,7 +32,9 @@ Fonts are bundled in `fonts/` (Nunito, Inter and Cinzel, SIL OFL, plus the app's
 Everything sits in the header:
 - **Pause or ☰:** one button for the whole game menu. It is a pause sign in solo Air Hockey, Foosball, Mafia and Tambola and ☰ elsewhere.
   (Poker and Blackjack played alone don't need one.) Alone it leads back to the setup screen, where a saved game can be resumed; online it has the room, voice chat, pause (host) and leaving.
-- **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu. Poker and Blackjack rooms also have a **Buy-ins** button: who put in what, and where everyone stands.
+- **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu. 
+- **Your balance** (Poker and Blackjack played alone): tap the amount to add money, set or reset it. In Poker the same sheet sets how many computers play, their chips and what they re-buy with. The other games don't use this money, so they don't show it.
+- **$ Buy-ins** (Poker and Blackjack rooms): who put in what, and where everyone stands. The host can give or take chips there.
 
 ## Run locally
     python3 -m http.server 8000   # then open http://localhost:8000
@@ -181,7 +183,7 @@ QR code, open the shared invite link, or type the 5-letter room code.
 - **Lobby:** the host picks the game (any of the 15) and its options: number of computer players, turn timer, starting chips, blinds, Blackjack
   minimum bet, house rules, and an optional *tournament mode* for Poker where blinds double every 10 hands. A room holds 8 people, or more when the game takes more (Mafia, Tambola).
 - **In game:** turn timers (auto check/fold or stand), emoji reactions, live chip leaderboard (☰ in the header → Room and players). Late arrivals watch until the next game or hand.
-- **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
+- **Host powers:** give/take chips from anyone, friends or computer players (the **$** button in the header, or ☰ → Room and players), pause, remove players,
   return to the lobby and switch games — chips carry over between games in the same room.
 - **After a game:** friends tap Ready, and the host starts a rematch or picks another game.
 - **Dropped connection?** Phones reconnect automatically and keep their seat and chips. If you close the app, you can rejoin with one tap for 6 hours.
@@ -233,11 +235,9 @@ kept by name on the host's phone, so it carries over from room to room until the
 Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; the other games log each finished game (team wins credit every teammate). Open it from **☰ in the header → Room and players** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
-- **App:** Light / Dark / Auto, sound effects, the name you use online, and the app version with a **Check** / **Update** button.
-- **Money** (menu, Poker and Blackjack): add to your bankroll, set an exact amount, or reset it.
-- **Poker computers** (menu and Poker): how many sit at the table, their chips, and how much they re-buy when they bust.
+- Light / Dark / Auto, sound effects, the name you use online, and the app version with a **Check** / **Update** button.
 
-Everything is saved in the browser (localStorage).
+Money is not here: tap your balance at the top of Poker or Blackjack. Everything is saved in the browser (localStorage).
 
 ## Updates
 Each deploy stamps a new cache `VERSION` in `sw.js`, and the app reloads itself once when the new version is ready. In a room it never does that by itself;

@@ -1,3 +1,11 @@
+// Drop a (visible) header panel just under the header, lined up with its button, but never past either edge of the screen.
+function dropUnder(btn, panel) {
+  const r = (btn.closest('header') || btn).getBoundingClientRect(), b = btn.getBoundingClientRect(), gap = 8;
+  panel.style.top = Math.round(r.bottom + 6) + 'px';
+  const most = innerWidth - panel.offsetWidth - gap;   // further from the right than this and the left side is cut off
+  panel.style.setProperty('--log-right', Math.max(gap, Math.min(most, Math.round(innerWidth - b.right - gap))) + 'px');
+}
+
 // Game log: a running history of what happened in the current game, newest first.
 // Engines keep it in their own state (usually st.log), so it is saved with a game and is sent to every phone
 // in an online room. The header's log button reads it through the source function app.js passes to init().
@@ -49,16 +57,13 @@ const GameLog = (() => {
     panel.innerHTML = html; lastHTML = html;
     const nl = panel.querySelector('.log-list'); if (nl && top) nl.scrollTop = top;
   }
-  // drop down just under the header, lined up with the button on wide screens
   function place() {
-    const bar = btn.closest('header') || btn, r = bar.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    panel.style.top = Math.round(r.bottom + 6) + 'px';
-    panel.style.setProperty('--log-right', Math.max(8, Math.round(innerWidth - b.right - 8)) + 'px');
+    dropUnder(btn, panel);
   }
   function open() {
     if (btn.hidden) return;
     document.dispatchEvent(new CustomEvent('cr-panel', { detail: 'log' }));   // the buy-ins dropdown closes itself
-    place(); lastHTML = ''; render(); panel.hidden = false;
+    lastHTML = ''; render(); panel.hidden = false; place();
     btn.setAttribute('aria-expanded', 'true');
     seen = key(read()); btn.classList.remove('unread');
     panel.querySelector('.log-x')?.focus({ preventScroll: true });
@@ -85,9 +90,10 @@ const GameLog = (() => {
 })();
 
 // Buy-ins: a header button + dropdown beside the game log. For a Poker / Blackjack room it lists what everyone has put in this
-// session, what they hold now, and who is up or down. The source function gives { rows: [{ id, name, bought, chips, me, bot }] } or null.
+// session, what they hold now, and who is up or down. The source function gives { rows: [{ id, name, bought, chips, me, bot }], give } or null;
+// give(id, amount) is there for the host only and adds the controls to hand out or take back chips.
 const BuyIns = (() => {
-  let btn = null, panel = null, source = () => null, lastHTML = '';
+  let btn = null, panel = null, source = () => null, lastHTML = '', lastWho = '', pick = '';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = n => '$' + Math.round(n).toLocaleString('en-US');
   const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
@@ -104,19 +110,33 @@ const BuyIns = (() => {
       </tbody><tfoot><tr><th scope="row">Table</th><td>${money(tot.bought)}</td><td>${money(tot.chips)}</td><td class="${cls(tot.chips - tot.bought)}">${signed(tot.chips - tot.bought)}</td></tr></tfoot></table>
       <p class="bi-note">Buy-ins count the starting chips, host top-ups and computer re-buys in this room. “Chips now” includes chips in the pot or on a bet. “Up / down” is that minus what each player has put in.</p></div>`;
   }
+  // The host's chip controls. Built apart from the table, which redraws whenever chips move: what is being typed must survive that.
+  const shell = () => `<div class="bi-main"></div><form class="bi-give" hidden><b>Give or take chips</b>
+      <select aria-label="Player"></select>
+      <div class="bi-quick">${[-500, -100, 100, 500, 1000].map(n => `<button type="button" class="b b-ghost" data-bi-n="${n}" aria-label="${n < 0 ? 'Take' : 'Give'} ${money(Math.abs(n))}">${n < 0 ? '−' : '+'}${Math.abs(n) >= 1000 ? Math.abs(n) / 1000 + 'K' : Math.abs(n)}</button>`).join('')}</div>
+      <div class="bi-own"><input type="number" inputmode="numeric" min="1" max="1000000000" step="1" placeholder="Other amount" aria-label="Other amount"><button type="button" class="b b-ghost" data-bi-take>Take</button><button type="submit" class="b b-raise">Give</button></div></form>`;
+  function controls(d) {
+    const f = panel.querySelector('.bi-give'); f.hidden = !d.give; if (!d.give) return;
+    if (!d.rows.some(r => r.id === pick)) pick = (d.rows.find(r => r.me) || d.rows[0] || {}).id || '';
+    const who = d.rows.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.me ? ' (you)' : ''}</option>`).join(''), sel = f.querySelector('select');
+    if (who !== lastWho) { sel.innerHTML = who; lastWho = who; }
+    sel.value = pick;
+  }
+  function own(sign) { const i = panel.querySelector('.bi-own input'), n = Math.abs(+i.value); if (!n) return i.focus(); give(sign * n); i.value = ''; }
+  function give(n) { const d = read(); if (!d || !d.give || !pick || !Number.isFinite(n) || !n) return; d.give(pick, Math.max(-1e9, Math.min(1e9, Math.round(n)))); setTimeout(render, 60); setTimeout(render, 160); }   // the room answers a moment later
   function render() {
     const d = read(); if (!d) return;
+    if (!panel.firstChild) panel.innerHTML = shell();
+    controls(d);
     const h = html(d); if (h === lastHTML) return;
     const sc = panel.querySelector('.bi-wrap'), top = sc ? sc.scrollTop : 0;
-    panel.innerHTML = h; lastHTML = h;
+    panel.querySelector('.bi-main').innerHTML = h; lastHTML = h;
     const nw = panel.querySelector('.bi-wrap'); if (nw && top) nw.scrollTop = top;
   }
   function place() {
-    const bar = btn.closest('header') || btn, r = bar.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    panel.style.top = Math.round(r.bottom + 6) + 'px';
-    panel.style.setProperty('--log-right', Math.max(8, Math.round(innerWidth - b.right - 8)) + 'px');
+    dropUnder(btn, panel);
   }
-  function open() { if (btn.hidden) return; document.dispatchEvent(new CustomEvent('cr-panel', { detail: 'buyins' })); place(); lastHTML = ''; render(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); panel.querySelector('.log-x')?.focus({ preventScroll: true }); }
+  function open() { if (btn.hidden) return; document.dispatchEvent(new CustomEvent('cr-panel', { detail: 'buyins' })); lastHTML = ''; render(); panel.hidden = false; place(); btn.setAttribute('aria-expanded', 'true'); panel.querySelector('.log-x')?.focus({ preventScroll: true }); }
   function close(refocus) { if (!panel || panel.hidden) return; panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus({ preventScroll: true }); }
   function tick() {
     if (!btn) return;
@@ -132,7 +152,9 @@ const BuyIns = (() => {
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Buy-ins and standings');
     document.body.appendChild(panel);
     btn.addEventListener('click', e => { e.stopPropagation(); isOpen() ? close() : open(); });
-    panel.addEventListener('click', e => { if (e.target.closest('[data-bi-close]')) close(true); });
+    panel.addEventListener('click', e => { if (e.target.closest('[data-bi-close]')) return close(true); const q = e.target.closest('[data-bi-n]'); if (q) give(+q.dataset.biN); if (e.target.closest('[data-bi-take]')) own(-1); });
+    panel.addEventListener('change', e => { if (e.target.matches('select')) pick = e.target.value; });
+    panel.addEventListener('submit', e => { e.preventDefault(); own(1); });
     document.addEventListener('pointerdown', e => { if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) close(); }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) close(true); });
     addEventListener('resize', () => { if (isOpen()) place(); });

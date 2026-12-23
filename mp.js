@@ -1285,7 +1285,8 @@ const MP = (() => {
       if (status !== 'room' || !view || !['poker', 'blackjack'].includes(view.game ? view.game.kind : view.settings && view.settings.game)) return null;
       const g = view.game, live = g && (g.seats || g.players) || [];   // chips already pushed into the pot / onto a bet still belong to the player
       const staked = id => (live.find(x => x.id === id) || {}).staked || 0;
-      return { rows: view.members.map(m => ({ id: m.id, name: m.name, bought: m.buyIn ?? m.chips, chips: m.chips + staked(m.id), me: m.id === myId, bot: !!m.bot })) };
+      return { rows: view.members.map(m => ({ id: m.id, name: m.name, bought: m.buyIn ?? m.chips, chips: m.chips + staked(m.id), me: m.id === myId, bot: !!m.bot })),
+        give: view.hostId === myId ? (id, amount) => send({ t: 'chips', id, amount }) : null };   // the host hands out and takes back chips
     },
     gameKind: () => (view && (view.game ? view.game.kind : view.settings && view.settings.game)) || null };
 })();

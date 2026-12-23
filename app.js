@@ -106,7 +106,7 @@ function route() {
   view.scrollTop = 0;
   back.hidden = screen === 'menu';
   $('#help').hidden = screen === 'menu';
-  $('.bank').hidden = ['mp', 'ludo', 'megaludo', 'business', 'catan', 'tambola', 'rummy', 'carrom', 'sequence', 'airhockey', 'foosball', 'lastcard', 'pool', 'mafia'].includes(screen);
+  $('#money').hidden = !hasMoney();
   if (screen === 'menu') {
     title.textContent = 'Card Room';
     view.className = 'menu';
@@ -235,18 +235,15 @@ function route() {
 }
 
 /* ---------- settings ---------- */
+// One sheet, two uses: ⚙ opens the app settings; the amount in the header (Poker and Blackjack played alone, the only games
+// that use it) opens the money sheet. Rooms have their own chips, and the other games choose their options on their setup screens.
+const hasMoney = () => ['poker', 'blackjack'].includes(screen);
+let moneySheet = false;
 function settingsHTML() {
-  const s = Store.s, fmt = Store.fmt;
+  const s = Store.s, fmt = Store.fmt, hasBots = screen === 'poker';   // computer players with chips are Poker-only
   const group = (id, value, placeholder, btn, data, primary) => `<div class="cs-group">
       <span class="cs-cur">$</span><input id="${id}" type="number" inputmode="numeric" min="0" ${value !== '' ? `value="${value}"` : ''} placeholder="${placeholder}">
       <button type="button" class="cs-go${primary ? ' primary' : ''}" ${data}>${btn}</button></div>`;
-  const sec = (title, sub) => `<h3 class="cs-sec"><span>${title}</span><small>${sub}</small></h3>`;
-
-  // GAME section: only what the current screen really uses. Money is shared by single-player Poker and Blackjack;
-  // computer opponents are Poker-only. Other games (Ludo, Settlers, Rummy…) choose their options on their own setup
-  // screens, so they get no game section here.
-  const hasMoney = ['poker', 'blackjack', 'menu'].includes(screen), hasBots = ['poker', 'menu'].includes(screen);
-  const gameHead = { poker: ['Poker', 'This game'], blackjack: ['Blackjack', 'This game'], menu: ['Poker & Blackjack', 'Single player, vs computer'] }[screen];
   const money = `<section class="cs-card">
         <div class="cs-balance"><i class="chip c1000"></i><div><small>Your balance</small><b id="cs-bal">${fmt(s.bank)}</b></div></div>
         <div class="cs-quick">${[100, 500, 1000, 5000].map(n => `<button type="button" data-add="${n}"><i class="chip c${n === 5000 ? 1000 : n}"></i>+${n >= 1000 ? n / 1000 + 'K' : n}</button>`).join('')}</div>
@@ -254,7 +251,7 @@ function settingsHTML() {
         <label class="cs-field"><span>Set balance to</span>${group('set-bank', '', 'exact amount', 'Set', 'data-setbank')}</label>
       </section>`;
   const bots = `<section class="cs-card">
-        <div class="cs-title"><div><h3>Poker computer players</h3><small>Computer players at your table</small></div>
+        <div class="cs-title"><div><h3>Computer players</h3><small>How many sit at your table, and their chips</small></div>
           <span class="cs-step"><button type="button" data-botcount="-1" ${s.botCount <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button><b>${s.botCount}</b><button type="button" data-botcount="1" ${s.botCount >= 6 ? 'disabled' : ''} aria-label="More">+</button></span></div>
         <ul class="cs-bots">${Store.activeBots().map((b, i) => `<li>${UI.avatar(b.name, b.name + 's' + (i + 1), true)}<span class="cs-name">${b.name}<small>${fmt(b.stack)}</small></span>
           ${group('bot' + i, b.stack, '0', 'Set', `data-bot="${i}"`)}</li>`).join('')}</ul>
@@ -265,14 +262,11 @@ function settingsHTML() {
         <div><b>${hasBots ? 'Reset money &amp; computer players' : 'Reset money'}</b><small>${hasBots ? 'Balance and computer players back to defaults' : 'Balance back to the default'}</small></div>
         <button type="button" class="cs-reset" data-reset>Reset</button>
       </section>`;
-  const game = hasMoney ? `${sec(gameHead[0], gameHead[1])}${money}${hasBots ? bots : ''}${reset}` : '';
 
   // APP section: applies everywhere, whichever game is open.
-  const inGame = ['poker', 'blackjack'].includes(screen);   // that game's settings first; on the menu, app settings first
   const on = Sfx.enabled();
   const th = getTheme();
-  const app = `${sec('App', 'All games')}
-      <section class="cs-card">
+  const app = `<section class="cs-card">
         <div class="cs-title"><div><h3>Appearance</h3><small>Menus and lobby. Game tables stay dark.</small></div></div>
         <div class="seg" role="radiogroup" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${th === v}" data-theme-set="${v}">${l}</button>`).join('')}</div>
       </section>
@@ -293,11 +287,11 @@ function settingsHTML() {
 
   return `<div class="cashier">
     <header class="cs-head">
-      <div><small>${inGame ? gameHead[0] : screen === 'menu' ? 'Card Room' : title.textContent}</small><h2>Settings</h2></div>
+      <div><small>${moneySheet ? title.textContent : 'Card Room'}</small><h2>${moneySheet ? 'Your money' : 'Settings'}</h2></div>
       <button type="button" class="cs-close" data-close aria-label="Close">✕</button>
     </header>
     <div class="cs-body">
-      ${inGame ? game + app : app + game}
+      ${moneySheet ? money + (hasBots ? bots : '') + reset : app}
     </div>
     <footer class="cs-foot"><button type="button" class="b b-raise big" data-close>Done</button></footer>
   </div>`;
@@ -306,7 +300,7 @@ function settingsHTML() {
 const nameStore = () => (typeof Ident !== 'undefined' ? Ident.store : localStorage);
 const getName = () => (nameStore().getItem('cardroom.name') || '').trim();
 let nameMsg = '';
-function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) { dlg.showModal(); const current = view.querySelector('.arcade-dock [aria-current]'); const settings = $('#open-settings'); if (settings) { current?.removeAttribute('aria-current'); settings.setAttribute('aria-current','true'); dlg.addEventListener('close', () => { settings.removeAttribute('aria-current'); if (current?.isConnected) current.setAttribute('aria-current','true'); }, {once:true}); } } }
+function openSettings(money = false) { moneySheet = money === true; dlg.setAttribute('aria-label', moneySheet ? 'Your money' : 'Settings'); dlg.classList.toggle('money', moneySheet); nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) { dlg.showModal(); const current = view.querySelector('.arcade-dock [aria-current]'); const settings = $('#open-settings'); if (settings) { current?.removeAttribute('aria-current'); settings.setAttribute('aria-current','true'); dlg.addEventListener('close', () => { settings.removeAttribute('aria-current'); if (current?.isConnected) current.setAttribute('aria-current','true'); }, {once:true}); } } }
 const num = id => { const v = +document.getElementById(id).value; return Number.isFinite(v) ? Math.min(Store.MAX, Math.max(0, Math.round(v))) : 0; };   // capped: a huge number must never reach the bank
 dlg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -326,7 +320,7 @@ dlg.addEventListener('click', e => {
     if (!v) nameMsg = 'Enter a name first.';
     else { nameStore().setItem('cardroom.name', v); nameMsg = 'Saved ✓ — it applies the next time you join or create a room.'; }
   }
-  else if ('reset' in d) { UI.ask('Reset your money and all computer players to defaults?', 'Reset', true).then(ok => { if (ok) { Store.reset(); if (dlg.open) dlg.innerHTML = settingsHTML(); } }); return; }
+  else if ('reset' in d) { UI.ask(screen === 'poker' ? 'Reset your money and all computer players to defaults?' : 'Reset your money to the default?', 'Reset', true).then(ok => { if (ok) { Store.reset(); if (dlg.open) dlg.innerHTML = settingsHTML(); } }); return; }
   else return;
   if (dlg.open) { const y = dlg.querySelector('.cs-body')?.scrollTop || 0; dlg.innerHTML = settingsHTML(); dlg.querySelector('.cs-body').scrollTop = y; if (bump) dlg.querySelector('#cs-bal').classList.add('bump'); bump = false; }
 });
@@ -456,6 +450,7 @@ const showBank = () => { const n = +Store.s.bank || 0; $('#bank').textContent = 
 Store.onBank(showBank);
 showBank();
 $('#gear').onclick = openSettings;
+$('#money').onclick = () => openSettings(true);
 back.onclick = () => { location.hash = ''; };
 window.addEventListener('hashchange', route);
 

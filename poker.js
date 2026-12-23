@@ -282,7 +282,7 @@ const Poker = (() => {
     const g = curGen = gen;
     try {
       if (Store.s.bank <= 0) {
-        msg = 'You are out of chips — tap ⚙ and add money to keep playing.';
+        msg = 'You are out of chips — tap your balance at the top to add money.';
         phase = 'idle'; render(); return;
       }
       if (players.length - 1 !== Store.s.botCount) makePlayers();

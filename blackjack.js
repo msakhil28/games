@@ -76,7 +76,7 @@ const Blackjack = (() => {
     const bank = Store.s.bank, free = bank - sideSum(side);
     const rebet = lastBet >= MIN_BET && lastBet <= free + bet && bet === 0;
     const hint = bet >= MIN_BET ? `Minimum bet ${Store.fmt(MIN_BET)}`
-      : free < MIN_BET ? `Minimum bet is ${Store.fmt(MIN_BET)} — you only have ${Store.fmt(Math.max(0, free))} available. Tap ⚙ to add money.`
+      : free < MIN_BET ? `Minimum bet is ${Store.fmt(MIN_BET)} — you only have ${Store.fmt(Math.max(0, free))} available. Tap your balance at the top to add money.`
       : `Minimum bet is ${Store.fmt(MIN_BET)} — add ${Store.fmt(MIN_BET - bet)} more to deal.`;
     const sideBtn = k => `<button class="b b-ghost side-btn${side[k] ? ' on' : ''}" data-a="side-${k}" aria-label="${SIDE_NAMES[k]} side bet"><small>${SIDE_NAMES[k]}</small><b>${side[k] ? Store.fmt(side[k]) : 'Off'}</b></button>`;
     return UI.betTray(bet, free, `
@@ -219,7 +219,7 @@ const Blackjack = (() => {
     if (net > 0) UI.burst(hands.some(h => h.result === 'Blackjack!') ? 'Blackjack!' : `+${Store.fmt(net)}`, hands.some(h => h.result === 'Blackjack!') ? 'big' : 'win');
     else if (net < 0) Sfx.lose();
     log(`Dealer ${d > 21 ? 'busts with' : 'has'} ${d} (${GameLog.cards(dealer)}) — ${hands.map(h => h.result).join(' / ')}. ${net > 0 ? `You won ${Store.fmt(net)}` : net < 0 ? `You lost ${Store.fmt(-net)}` : 'Push'}`);
-    if (Store.s.bank < MIN_BET) msg += ' Out of money? Tap ⚙ to add some.';
+    if (Store.s.bank < MIN_BET) msg += ' Out of money? Tap your balance at the top to add some.';
     bet = 0;
     phase = 'bet';
     render();

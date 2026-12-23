@@ -38,6 +38,8 @@ button { font-family: inherit; }
 .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: #ead9a6; display: grid; place-items: center; cursor: pointer; flex: none; }
 .icon-btn svg { width: 22px; height: 22px; }
 .icon-btn:active { background: rgba(255, 255, 255, .08); }
+.bank { font: inherit; cursor: pointer; min-height: 38px; }
+.bank .bank-add { font-size: 1.15em; line-height: 1; opacity: .7; margin-left: 2px; } .bank:active { transform: translateY(2px); }
 .bank { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 99px; font-weight: 700; color: var(--gold);
   background: linear-gradient(180deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, .35)); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 #view { flex: 1; overflow-y: auto; width: 100%; max-width: 620px; margin: 0 auto; padding: 10px 10px 12px; }
