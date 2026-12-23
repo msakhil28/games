@@ -1,11 +1,40 @@
 # Card Room
 
-An installable (PWA) game app: **Texas Hold'em Poker** vs 1–6 computer players, **Blackjack**, 4-player **Ludo**, **Business**, **Settlers**, **Tambola**, **Indian Rummy**, **Carrom**, **Sequence**, **Air Hockey**, **Foosball**, **Last Card**, **8-Ball Pool** and **Mafia**.
-Plain HTML/CSS/JS — no build step, works offline once loaded.
+An installable (PWA) app with 15 games to play alone against the computer or online with friends, each on their own phone.
+Plain HTML/CSS/JS — no build step. Works offline once loaded (online rooms need a connection).
+**Play it:** https://msakhil28.github.io/games/
 
-Casino-style look: oval felt table with a padded rail, realistic cards with deal/flip animations,
-casino chips, win celebrations and synthesized sound effects (toggle with the speaker icon).
-Animations respect the system "reduce motion" setting. Fonts (Cinzel, Inter — SIL OFL) are bundled in `fonts/`.
+| Game | Players online | On your own |
+|---|---|---|
+| Poker (Texas Hold'em) | 2–8 | 1–6 computers |
+| Blackjack | 1–8 | against the dealer |
+| Ludo | 2–4 | 1–3 computers |
+| Mega Ludo | 2–8 | 1–7 computers |
+| Business | 2–6 | 1–5 computers |
+| Settlers | 2–6 | 1–5 computers |
+| Tambola | 2–20 | 1–19 computers |
+| Indian Rummy | 2–6 | 1–5 computers |
+| Carrom | 2 or 4 | 1 or 3 computers |
+| Sequence | 2, 3, 4 or 6 | 1, 2, 3 or 5 computers |
+| Air Hockey | 2 or 4 | computer, or two on one screen |
+| Foosball | 2 or 4 | computer, or two on one phone |
+| Last Card | 2–8 | 1–7 computers |
+| 8-Ball Pool | 2 or 4 | computer, or two on one phone |
+| Mafia | 5–12 | 4–11 computers, or pass one phone round |
+
+Online, computer players can fill empty seats in every game except Blackjack. The limits live in `GAME_LIMITS` in `mp-host.js`.
+
+The look is warm and tactile: a cream or dark menu (Light / Dark / Auto), chunky buttons and a colour per game; the tables
+themselves are always dark. Sounds are synthesized, and animations respect the system "reduce motion" setting.
+Fonts are bundled in `fonts/` (Nunito, Inter and Cinzel, SIL OFL, plus the app's own computer-player icon).
+
+## During a game
+Everything sits in the header:
+- **Pause or ☰:** one button for the whole game menu. It is a pause sign in solo Air Hockey, Foosball, Mafia and Tambola and ☰ elsewhere.
+  (Poker and Blackjack played alone don't need one.) Alone it leads back to the setup screen, where a saved game can be resumed; online it has the room, voice chat, pause (host) and leaving.
+- **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu. 
+- **Your balance** (Poker and Blackjack played alone): tap the amount to add money, set or reset it. In Poker the same sheet sets how many computers play, their chips and what they re-buy with. The other games don't use this money, so they don't show it.
+- **$ Buy-ins** (Poker and Blackjack rooms): who put in what, and where everyone stands. The host can give or take chips there.
 
 ## Run locally
     python3 -m http.server 8000   # then open http://localhost:8000
@@ -15,12 +44,24 @@ The site deploys to GitHub Pages automatically on every push to `main` (`.github
 One-time setup: repo **Settings → Pages → Source: GitHub Actions**. The app is then at
 `https://<user>.github.io/<repo>/` — open it on your phone and use **Install app** / **Add to Home Screen**.
 
+## Poker
+Texas Hold'em. Alone you play 1–6 computers with $10 / $20 blinds and a bankroll that is kept between visits. In a room the host sets
+the starting chips, the blinds and the pause between hands.
+
+## Blackjack
+Six-deck shoe, the dealer stands on all 17s and blackjack pays 3:2. Double, or split up to four hands.
+Playing alone there are two side bets: **Perfect Pairs** and **21+3**.
+
 ## Ludo
 Play online with friends (each on their own phone, via Play with friends → pick Ludo) or against computers.
 Seats can be left empty for 2–3 player games (with 2 players you sit diagonally opposite, red vs yellow). Ludo King-style rules: a 6 brings a token
 out; 6, a capture or reaching home rolls again; three 6s in a row lose the turn; start and ★ squares are safe;
 exact roll to finish; and (toggle) you must
 capture at least once before your tokens may enter the home column. Games are saved and can be resumed.
+
+## Mega Ludo
+Ludo for 2–8 players on a star-shaped board with one arm per player (four arms for up to four players). The rules are the same as Ludo's,
+including the optional "capture before you go home". Choose 2, 3 or 4 tokens each: fewer makes a quicker game with a full table.
 
 ## Business
 The Indian property-trading game for 2–6 players — online with friends (each on their own phone, via Play with
@@ -63,7 +104,7 @@ Tickets of 3 rows × 9 columns with 15 numbers; the numbers 1–90 are called on
 Tap a number when it is called, or switch on auto-mark. Claim **Early Five**, the **Top / Middle / Bottom line** and the
 **Full House** the moment your ticket qualifies — a wrong claim knocks you out of that prize, and claims made before the next
 number is called share the prize. 1–3 tickets each, calling speed adjustable. Online (the host calls the numbers, each phone
-holds its own tickets) or against 1–5 computers.
+holds its own tickets) with up to 20 players, or against 1–19 computers.
 
 ## Indian Rummy
 13-card points rummy for 2–6 players with two decks and printed jokers plus a wild-joker rank cut at the start of each deal.
@@ -139,12 +180,15 @@ alone with 4–11 computer players. Night, discussion and voting run on timers; 
 Tap **Play with friends** → **Create a room**. Friends open the same site on their phones and either scan the
 QR code, open the shared invite link, or type the 5-letter room code.
 
-- **Lobby:** the host picks the game (Poker, Blackjack, Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball, Last Card, 8-Ball Pool or Mafia), starting chips, blinds, number of computer players,
-  turn timer, Blackjack minimum bet, and an optional *tournament mode* where blinds double every 10 hands.
-- **In game:** turn timers (auto check/fold or stand), emoji reactions, live leaderboard (☰ in the header → Room and players).
-- **Host powers:** give/take chips from anyone (friends or computer players), pause, remove players,
+- **Lobby:** the host picks the game (any of the 15) and its options: number of computer players, turn timer, starting chips, blinds, Blackjack
+  minimum bet, house rules, and an optional *tournament mode* for Poker where blinds double every 10 hands. A room holds 8 people, or more when the game takes more (Mafia, Tambola).
+- **In game:** turn timers (auto check/fold or stand), emoji reactions, live chip leaderboard (☰ in the header → Room and players). Late arrivals watch until the next game or hand.
+- **Host powers:** give/take chips from anyone, friends or computer players (the **$** button in the header, or ☰ → Room and players), pause, remove players,
   return to the lobby and switch games — chips carry over between games in the same room.
-- **Dropped connection?** Phones reconnect automatically and keep their seat and chips.
+- **After a game:** friends tap Ready, and the host starts a rematch or picks another game.
+- **Dropped connection?** Phones reconnect automatically and keep their seat and chips. If you close the app, you can rejoin with one tap for 6 hours.
+- **Host reloads or updates?** The room comes back with the game in progress. It waits up to 30 seconds for everyone to reconnect, then carries on.
+  Only a Poker or Blackjack hand is cancelled, with its bets returned.
 
 How it works: peer-to-peer WebRTC via [PeerJS](https://peerjs.com) (vendored in `vendor/`). The host's phone runs
 the game; the free public PeerJS server is only used to introduce the phones to each other. No backend needed.
@@ -183,10 +227,38 @@ existing room connections (guests are only connected to the host); the player wi
 so two phones never call each other at once. Audio uses the same STUN/TURN list as the rooms. **Limitation:** on some strict mobile/corporate networks a direct connection can't be made; voice
 then shows "Can't connect" for that person (the same networks also block the game connection itself).
 
-### Win history
-Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; Ludo, Business, Settlers, Tambola, Rummy, Carrom, Sequence, Air Hockey, Foosball, Last Card, 8-Ball Pool and Mafia log each finished game (team wins credit every teammate). Open it from **☰ in the header → Room and players** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
+### Scoreboard and win history
+The **scoreboard** gives placement points for every finished game: 3 for first, 2 for second, 1 for third (3 and 1 with two sides). A Poker or Blackjack
+session counts once, by chips, when the host ends it. It is
+kept by name on the host's phone, so it carries over from room to room until the host resets it. Computers are never listed.
+
+Every room keeps a **Wins** list — a per-player tally plus the latest results (who won, which game, e.g. "won $240 with Two pair"). Poker and Blackjack log each hand/round; the other games log each finished game (team wins credit every teammate). Open it from **☰ in the header → Room and players** during a game, or in the lobby. The host keeps it, so it survives reloads and reconnects, and it resets when the room closes.
 
 ## Settings (⚙, available anywhere)
-- Add money to your bankroll any time (quick buttons, custom amount, or set an exact amount).
-- Set each computer player's poker chips, set all at once, and choose their re-buy amount when they bust.
-- Everything is saved in the browser (localStorage). Each deploy stamps a new cache `VERSION` in `sw.js` automatically.
+- Light / Dark / Auto, sound effects, the name you use online, and the app version with a **Check** / **Update** button.
+
+Money is not here: tap your balance at the top of Poker or Blackjack. Everything is saved in the browser (localStorage).
+
+## Updates
+Each deploy stamps a new cache `VERSION` in `sw.js`, and the app reloads itself once when the new version is ready. In a room it never does that by itself;
+it shows an **Update** button instead.
+
+## Development
+    node --test tests/*.test.js     # rules, physics, rooms, recovery and voice
+    node tools/check-site.js .      # every file the app needs is there and in the offline cache
+    npm install --no-save playwright && npx playwright install chromium webkit
+    node tools/browser-smoke.cjs    # opens the app in Chromium and WebKit at several screen sizes
+
+GitHub runs all three on every pull request and on `main`.
+
+| Files | What they hold |
+|---|---|
+| `app.js`, `ui.js`, `store.js`, `sfx.js`, `gamelog.js` | screens and header, shared UI, saved data, sounds, game log |
+| `poker.js`, `ludo.js`, `catan.js` (Settlers) and so on | one file per game: rules, drawing and the solo screen |
+| `mp.js`, `mp-host.js`, `net.js` | online rooms: screens, the host's side, connections |
+| `mp-games.js`, `mp-poker.js` and the other `mp-*.js` | how each game runs in a room |
+| `voice.js`, `scoreboard.js` | voice chat, points |
+| `tactile.css` | the current look, on top of `styles.css`, `newgames.css` and `glass.css`; some games have their own file |
+
+Animate tokens, dice and pawns through the `--pc-*` properties in `styles.css`, not `transform`, `opacity` or `filter` directly: on iPhone
+and iPad directly animated pieces could disappear. `tests/pieces-css.test.js` checks this.
