@@ -519,7 +519,9 @@ const RULES = {
     'Cards: 2–10 face value · J, Q, K = 10 · Ace = 1 or 11.',
     '<b>Hit</b> takes a card, <b>Stand</b> stops, <b>Double</b> doubles your bet for exactly one more card.',
     'A two-card 21 is <b>Blackjack</b> and pays <b>3 to 2</b>. A win pays 1 to 1; a tie returns your bet.',
-    'The dealer must draw to 16 and stands on 17.'])],
+    'The dealer must draw to 16 and stands on 17.',
+    'Side bet <b>Perfect Pairs</b>, on your first two cards: any pair pays <b>5 to 1</b>, a pair of the same colour <b>12 to 1</b>, two identical cards <b>25 to 1</b>.',
+    'Side bet <b>21+3</b>, on your two cards and the dealer’s open card: flush <b>5 to 1</b>, straight <b>10 to 1</b>, three of a kind <b>30 to 1</b>, straight flush <b>40 to 1</b>, three of a kind in one suit <b>100 to 1</b>.'])],
   ludo: ['Ludo', () => li([
     'Roll a <b>6</b> to bring a token out of your yard onto the start square.',
     'Move a token by the number rolled. A <b>6</b> gives you another roll.',

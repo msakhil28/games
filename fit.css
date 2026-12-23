@@ -360,3 +360,18 @@
 #view .ludo-setup { width: 100%; min-width: 0; box-sizing: border-box; } .ludo-setup > *, .opts label { min-width: 0; } #view .opts select { flex: 0 1 auto; }
 #view .car-team strong { white-space: normal; line-height: 1.15; font-size: 13.5px; overflow-wrap: anywhere; min-width: 0; }
 #view .car-ctl .car-pow { grid-column: 1 / -1; }
+/* Last Card, choosing a colour: Cancel sits beside the question, so it takes no row of its own from the cards */
+#view .lc-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; max-width: 460px; margin-inline: auto; }
+#view .lc-pick p { margin: 0; width: auto; text-align: left; } #view .lc-pick p:only-of-type:not(:has(~ .b)) { grid-column: 1 / -1; text-align: center; }
+#view .lc-pick > div { grid-area: 2 / 1 / auto / -1; width: 100%; max-width: none; margin: 0; } #view .lc-pick > .b { grid-area: 1 / 2; min-height: 44px; margin: 0; padding-inline: 16px; }
+/* Buy-ins on a phone on its side: the table on the left, the host's chip buttons beside it instead of below, out of sight */
+.log-panel .log-x { width: 44px; height: 44px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .buyins-panel { width: min(700px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(100dvh - 62px - env(safe-area-inset-bottom)); overflow: hidden; right: max(8px, env(safe-area-inset-right)); flex-direction: row; }
+  .buyins-panel .bi-main { flex: 1 1 0; min-width: 0; overflow: hidden; } .buyins-panel .log-head { padding-block: 4px; }
+  .buyins-panel :is(.bi-table th, .bi-table td) { padding-block: 3.5px; } .buyins-panel .bi-wrap { padding-bottom: 8px; min-height: 0; }
+  .buyins-panel .bi-table thead th { position: sticky; top: -4px; background: var(--t-surface); }
+  .buyins-panel .bi-give { flex: 0 0 min(248px, 42%); align-content: start; overflow-y: auto; border-top: 0; border-left: 1px solid var(--t-line); padding: 16px 14px 12px; }
+  .buyins-panel .bi-quick { grid-template-columns: repeat(3, 1fr); } .buyins-panel .bi-own { grid-template-columns: 1fr 1fr; } .buyins-panel .bi-own input { grid-column: 1 / -1; }
+  .buyins-panel:has(.bi-give[hidden]) { width: min(460px, calc(100vw - 16px)); }
+}

@@ -26,3 +26,12 @@ test('rummy: a run is shown in order, with the joker standing in the gap', () =>
   assert.equal(show(ctx.RUM.ordered([c(7, '♠'), c(0, 'J'), c(5, '♠')], 9)), '5 * 7');
   assert.equal(show(ctx.RUM.ordered([c(6, '♥'), c(4, '♥'), c(5, '♥')], 9)), '4 5 6');
 });
+
+test('the Blackjack side-bet payouts are in the rules, now that the table no longer lists them', () => {
+  const rules = read('app.js').split("blackjack: ['Blackjack'")[1].split("ludo: ['Ludo'")[0];
+  for (const n of [5, 12, 25, 10, 30, 40, 100]) assert.match(rules, new RegExp(`<b>${n} to 1</b>`));
+});
+
+test('sideways, the host’s chip buttons sit beside the buy-ins table, not below it out of sight', () => {
+  assert.match(css, /max-height: 600px\) \{\s*\.buyins-panel \{[^}]*flex-direction: row/);
+});
