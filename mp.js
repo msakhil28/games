@@ -537,7 +537,7 @@ const MP = (() => {
       : g.kind === 'blackjack' ? `♥ Blackjack · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     patch('#g-top', `<span>${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}</span>
-      <span class="g-top-r">${vcTopButtons()}<button class="btn small${updAvail() ? ' has-update' : ''}" data-c="sheet">☰ Room</button></span>`);
+      <span class="g-top-r">${vcTopButtons()}</span>`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
@@ -649,7 +649,7 @@ const MP = (() => {
   function renderTambola(g) {
     TamView.announce(g.st, tamVoice);
     const fresh = g.st.last !== tamPrev; tamPrev = g.st.last;
-    patch('#g-main', TamView.html(g.st, { me: g.me, voice: tamVoice, fresh, canPause: view.hostId === myId && !g.st.over, footer: backBtn(g) }));
+    patch('#g-main', TamView.html(g.st, { me: g.me, voice: tamVoice, fresh, footer: backBtn(g) }));
     patch('#g-actions', '');
   }
   function renderRummy(g) {
@@ -823,7 +823,7 @@ const MP = (() => {
       const s = g.seats.find(x => x.id === myId), me = member(myId);
       const turnSeat = g.seats.find(x => x.turn);
       const txt = g.phase === 'play' && s?.inHand && !s.folded ? (turnSeat ? `Waiting for ${esc(member(turnSeat.id)?.name)} to act.` : 'Waiting for the next player to act.')
-        : me && me.chips <= 0 ? 'You’re out of chips — ask the host for a top-up (☰ Room).'
+        : me && me.chips <= 0 ? 'You’re out of chips — ask the host for a top-up.'
           : g.phase === 'play' ? 'You’ll be dealt in next hand.' : g.phase === 'over' ? 'Next hand coming up…' : esc(g.msg);
       act = `<div class="dock quiet"><span>${txt}</span></div>`;
     }
@@ -867,7 +867,7 @@ const MP = (() => {
         <button class="b b-raise" data-c="bjbet" ${bjBet >= g.minBet ? '' : 'disabled'}>Bet ${fmt(bjBet)}</button>`,
         `<div class="your-turn">Place your bet ${secsLeft(betD)}</div>`);
     } else {
-      const txt = g.phase === 'betting' && me.chips < g.minBet ? 'You’re out of chips — ask the host for a top-up (☰ Room).'
+      const txt = g.phase === 'betting' && me.chips < g.minBet ? 'You’re out of chips — ask the host for a top-up.'
         : g.phase === 'betting' ? 'Waiting for everyone to bet…'
           : g.turn && g.phase === 'play' ? `${esc(member(g.turn.id)?.name)} is playing…`
             : g.phase === 'dealer' ? 'Dealer’s turn…' : g.phase === 'over' ? 'Next round coming up…' : esc(g.msg);
@@ -1013,6 +1013,17 @@ const MP = (() => {
   /* ---------- room menu sheet ---------- */
   let sheet = null;
   const sheetOpen = () => sheet && sheet.open;
+  // What the header's menu button offers during a game (app.js draws it): [action, label, small text, style]
+  function menu() {
+    const g = view?.game; if (!g || !el) return null;
+    const isHost = view.hostId === myId;
+    return [
+      isHost && PAUSE_LABEL[g.kind] && !g.st?.over && ['pause', g.paused ? 'Resume the game' : PAUSE_LABEL[g.kind], g.paused ? '' : 'For everyone'],
+      ['sheet', 'Room and players', 'Invite, voice chat, scoreboard' + (updAvail() ? ' · app update ready' : '')],
+      isHost && ['lobby', 'Back to lobby', 'Ends this game, pick another'],
+      ['leave', isHost ? 'Close room' : 'Leave room', '', 'danger'],
+    ].filter(Boolean);
+  }
   function openSheet() {
     if (!sheet) {
       sheet = document.createElement('dialog');
@@ -1058,11 +1069,7 @@ const MP = (() => {
       ${isHost && chipGame ? '<p class="hint small">As host you can give or take chips — from friends and computer players.</p>' : ''}
       ${scoreCard(isHost ? '<button class="btn small" data-c="resetboard">Reset scoreboard</button>' : '')}
       ${winsHTML()}
-      ${isHost && g ? `<div class="row wrap">
-        ${PAUSE_LABEL[g.kind] ? `<button class="btn" data-c="pause">${g.paused ? '▶ Resume' : '⏸ ' + PAUSE_LABEL[g.kind]}</button>` : ''}
-        <button class="btn" data-c="lobby">Back to lobby / switch game</button></div>` : ''}
       <div class="row wrap end">
-        <button class="btn danger" data-c="leave">${isHost ? 'Close room' : 'Leave room'}</button>
         <button class="btn primary" data-c="closesheet">Done</button>
       </div></div>`;
     if (sheet._html !== html) { sheet.innerHTML = html; sheet._html = html; }
@@ -1272,7 +1279,7 @@ const MP = (() => {
   const updateNote = () => role === 'host' ? 'You’re hosting: updating reloads the app. The game is paused for a moment and carries on once friends rejoin automatically (a Poker or Blackjack hand in progress is cancelled and chips returned). Update now?'
     : 'Updating reloads the app. You’ll rejoin this room automatically in a few seconds. Update now?';
   async function prepareUpdate() { if (role === 'host' && host) { host.toast('Host is updating the app — hang tight, you’ll reconnect automatically'); await new Promise(r => setTimeout(r, 500)); } }
-  return { updateNote, prepareUpdate, mount, unmount, inRoom: () => !!role && status !== 'home', code: () => code,
+  return { updateNote, prepareUpdate, mount, unmount, menu, click: e => onClick(e), over: () => !!view?.game?.st?.over, inRoom: () => !!role && status !== 'home', code: () => code,
     gameLog: () => (status === 'room' && view && view.phase !== 'lobby' && view.game) ? (view.game.log || (view.game.st && view.game.st.log) || []) : null,
     buyins: () => {   // who has put in what, for Poker / Blackjack rooms
       if (status !== 'room' || !view || !['poker', 'blackjack'].includes(view.game ? view.game.kind : view.settings && view.settings.game)) return null;

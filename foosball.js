@@ -351,7 +351,7 @@ const FoosballView = (() => {
       const z = box.getBoundingClientRect().width / w || 1, scr = root.closest('#view') || document.documentElement, sr = scr.getBoundingClientRect();
       // joystick on a wide screen that is not short: the controls go beside the table or in one row under it, whichever leaves the bigger table
       const own = root.nextElementSibling?.matches('.fb-foot'), acts = own ? 0 : document.getElementById('g-actions')?.offsetHeight || 0, full = root.clientWidth, under = sr.height / z - (root.getBoundingClientRect().top - sr.top + scr.scrollTop) / z - hud.offsetHeight - (own ? 152 : 168) - (acts && acts + 10);
-      const beside = Math.min((full - 272) / TH, (under + 152 - 72) / TW), low = padOn() && !st?.over && matchMedia('(orientation: landscape) and (min-height: 561px)').matches && Math.min(full / TH, under / TW) > beside;
+      const beside = Math.min((full - 272) / TH, (under + 152 - (own ? 48 : 72)) / TW), low = padOn() && !st?.over && matchMedia('(orientation: landscape) and (min-height: 561px)').matches && Math.min(full / TH, under / TW) > beside;
       if (root.classList.contains('low') !== low) { root.classList.toggle('low', low); travel = 0; return resize(); }
       const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches; let room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
       if (low) room = Math.max(190, under);
@@ -608,7 +608,7 @@ const Foosball = (() => {
       <button class="b b-raise big" data-k="start">Start game</button>
     </div>`;
   }
-  function foot() { const f = el.querySelector('.fb-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>'; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
+  function foot() { const f = el.querySelector('.fb-foot'), h = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : ''; if (f._h !== h) { f.innerHTML = h; f._h = h; view?.resize(); } }
   function start(st) {
     game?.stop(); view?.destroy();
     const players = +setup.mode === 2 ? [{ name: 'Red', kind: 'human' }, { name: 'Blue', kind: 'human' }] : [{ name: 'You', kind: 'human' }, { name: 'Leo 🤖', kind: 'cpu' }];
@@ -620,17 +620,18 @@ const Foosball = (() => {
     });
     foot(); view.set(game.st, 0); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); view?.destroy(); view = null; game = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.k;
     if (!game) { if (k === 'start') return start(); if (k === 'resume') return start(load('game')); return; }
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); view?.destroy(); view = null; game = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && game && go()); else go(); }
+    if (k === 'menu') return leave();
   }
   function onChange(e) {
     if ('ctl' in e.target.dataset) { FoosballView.setControls(+e.target.value); renderSetup(); el.querySelector('[data-ctl]').focus(); return; }
     const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); if (!game) renderSetup(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); view?.destroy(); view = null; game = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

@@ -357,6 +357,47 @@ function paintSound() {
   soundBtn.setAttribute('aria-label', 'Sound effects');
   soundBtn.title = Sfx.enabled() ? 'Sound on' : 'Sound off';
 }
+/* ---------- game menu: one header button for pause, setup / quit and, online, the room ---------- */
+const gameBtn = $('#game-menu'), gameDlg = document.createElement('dialog');
+gameDlg.id = 'game-menu-dlg'; gameDlg.className = 'ask'; gameDlg.setAttribute('closedby', 'any'); document.body.appendChild(gameDlg); lightDismiss(gameDlg);
+// These wait while any dialog is open (their hold()), Tambola through pause(): opening the menu is the pause button.
+const PAUSES = ['airhockey', 'foosball', 'mafia', 'tambola'];
+const soloGame = () => (typeof BOARD_GAMES === 'undefined' ? null : BOARD_GAMES[screen]);
+function menuItems() {
+  if (screen === 'mp') return MP.menu();
+  const G = soloGame(); if (!G?.game) return null;
+  return [['quit', G.game.st.over ? 'Change setup' : 'Setup / quit', G.game.st.over ? '' : 'Your game is saved']];
+}
+function drawGameMenu() {
+  const items = menuItems(); if (!items) return false;
+  const paused = canPause(), on = Sfx.enabled(), b = (attr, label, small, cls = 'b-ghost') => `<button type="button" class="b ${cls}" ${attr}>${label}${small ? `<small>${small}</small>` : ''}</button>`;
+  gameDlg.setAttribute('aria-label', paused ? 'Game paused' : 'Game menu');
+  gameDlg.innerHTML = `<div class="set"><h2>${paused ? 'Paused' : 'Menu'}</h2><div class="gm-list">${b('data-gm="close"', paused ? 'Resume' : (screen === 'mp' ? MP.over() : soloGame().game.st.over) ? 'Close' : 'Keep playing', '', 'b-raise')}
+    ${items.map(([c, l, s, k]) => b(`data-gm="act" data-c="${c}"`, l, s, k === 'danger' ? 'b-fold' : undefined)).join('')}
+    ${b('data-gm="sound"', on ? 'Sound: on' : 'Sound: off', '', 'b-ghost gm-sound')}</div></div>`;
+  return true;
+}
+const canPause = () => PAUSES.includes(screen) && !!soloGame()?.game && !soloGame().game.st.over;
+gameBtn.onclick = () => { if (!drawGameMenu()) return; soloGame()?.pause?.(true); gameDlg.showModal(); };
+gameDlg.addEventListener('close', () => soloGame()?.pause?.(false));
+gameDlg.addEventListener('click', e => {
+  const b = e.target.closest('[data-gm]'); if (!b) return;
+  const k = b.dataset.gm;
+  if (k === 'sound') { Sfx.toggle(); paintSound(); drawGameMenu(); gameDlg.querySelector('.gm-sound')?.focus(); return; }
+  gameDlg.close();
+  if (k === 'act') { if (screen === 'mp') MP.click(e); else soloGame()?.leave(); }
+});
+let gmDue = false, gmIcon = '';
+function syncGameMenu() {
+  gmDue = false;
+  const show = !!menuItems(), icon = canPause() ? 'pause' : 'menu';
+  if (gameBtn.hidden === show) { gameBtn.hidden = !show; document.body.classList.toggle('has-game-menu', show); }
+  if (!show && gameDlg.open) gameDlg.close();
+  if (icon === gmIcon) return; gmIcon = icon;
+  gameBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon === 'pause' ? 'M8.5 6v12M15.5 6v12' : 'M5 7h14M5 12h14M5 17h14'}" fill="none" stroke="currentColor" stroke-width="${icon === 'pause' ? 3.4 : 2.4}" stroke-linecap="round"/></svg>`;
+  gameBtn.title = icon === 'pause' ? 'Pause' : 'Menu'; gameBtn.setAttribute('aria-label', icon === 'pause' ? 'Pause, setup and quit' : 'Game menu');
+}
+new MutationObserver(() => { if (!gmDue) { gmDue = true; setTimeout(syncGameMenu, 0); } }).observe(view, { childList: true, subtree: true });
 soundBtn.onclick = () => { Sfx.toggle(); paintSound(); };
 paintSound();
 

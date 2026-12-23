@@ -415,7 +415,7 @@ const Rummy = (() => {
     const ids = new Set([...me.groups.flat(), ...me.loose].map(c => c.i)); [...ui.sel].forEach(i => { if (!ids.has(i)) ui.sel.delete(i); });
     const y = el.scrollTop;
     el.innerHTML = RumView.html(RummyGame.viewFor(st, 0), { me: 0, prompt: waiter && { phase: waiter.phase, data: waiter.data }, sel: ui.sel,
-      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>' });
+      footer: st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' });
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -446,6 +446,7 @@ const Rummy = (() => {
     if (a.type === 'next') { game.nextDeal(); return true; }
     const w = waiter; if (w) { waiter = null; w.r(a); } return true;
   };
+  function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!game) {
@@ -456,12 +457,12 @@ const Rummy = (() => {
     }
     const k = b.dataset.k;
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); game = null; waiter = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); return; }
+    if (k === 'menu') return leave();
     const handled = rummyClick(b, game.st, 0, waiter && { phase: waiter.phase, data: waiter.data }, ui, act);
     if (handled) draw();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; waiter = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

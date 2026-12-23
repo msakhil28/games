@@ -195,7 +195,6 @@ const TamView = (() => {
       <div class="tam-tools">
         ${me ? `<button class="b b-ghost small-b2" data-k="auto">${me.auto ? '✓ Auto-mark' : 'Auto-mark'}</button>` : ''}
         <button class="b b-ghost small-b2" data-k="voice">${o.voice ? '🔊 Announce' : '🔈 Announce'}</button>
-        ${o.canPause ? `<button class="b b-ghost small-b2" data-k="pause">${st.paused ? '▶ Resume' : '⏸ Pause'}</button>` : ''}
       </div>
       ${st.over ? `<div class="tam-over"><h3>Game over</h3>${TAM.PRIZES.map((info, k) => {
         const w = st.prizes[k].winners; return `<p><span>${info.name}</span><b>${w.length ? esc(w.map(i => st.players[i].name).join(' & ')) : '—'}</b></p>`;
@@ -280,7 +279,7 @@ const Tambola = (() => {
     TamView.announce(game.st, voice);
     const y = el.querySelector('.tam') ? el.scrollTop : 0;
     const fresh = game.st.last !== prevLast; prevLast = game.st.last;
-    el.innerHTML = TamView.html(game.st, { me: 0, voice, fresh, canPause: !game.st.over, footer: game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>' });
+    el.innerHTML = TamView.html(game.st, { me: 0, voice, fresh, footer: game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '' });
     el.scrollTop = y;
   }
   function renderSetup() {
@@ -302,11 +301,13 @@ const Tambola = (() => {
       <button class="b b-raise big" data-k="start">Start game</button>
     </div>`;
   }
+  const pause = on => { if (game && !game.st.over && !!game.st.paused !== on) { game.st.paused = on; game.up(); } };   // while the header menu is open
   function start(st) {
-    game?.stop(); TamView.reset();
+    game?.stop(); TamView.reset(); if (st) st.paused = false;
     game = st ? TambolaGame.restore(st, io) : new TambolaGame({ players: [{ name: 'You', kind: 'human' }, ...CPU.slice(0, setup.cpus).map(n => ({ name: n + ' 🤖', kind: 'cpu' }))], tickets: +setup.tickets, speed: +setup.speed }, io);
     save(); draw(); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); game = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!game) {
@@ -320,13 +321,12 @@ const Tambola = (() => {
     if (b.dataset.claim) { const r = game.claim(0, b.dataset.claim); if (r === 'late') toastMsg('Too late — that prize is taken.'); return; }
     if (k === 'auto') return game.setAuto(0, !game.st.players[0].auto);
     if (k === 'voice') { voice = !voice; if (voice && !TamView.enable(game.st)) { voice = false; toastMsg('Your browser can’t read numbers aloud.'); } draw(); return; }
-    if (k === 'pause') { game.st.paused = !game.st.paused; return game.up(); }
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); game = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); }
+    if (k === 'menu') return leave();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); } }
   function toastMsg(t) { if (game) { game.st.msg = t; game.up(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, pause, get game() { return game; } };
 })();

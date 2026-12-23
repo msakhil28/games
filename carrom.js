@@ -530,7 +530,7 @@ const Carrom = (() => {
     });
     foot();
   }
-  function foot() { el.querySelector('.car-foot').innerHTML = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>'; }
+  function foot() { el.querySelector('.car-foot').innerHTML = game.st.over ? '<button class="b b-raise big" data-k="again">Play again</button>' : ''; }
   function start(st) {
     game?.stop(); waiter = null;
     const names = setup.mode === 2 ? [{ name: 'You', kind: 'human' }, { name: CPU[0] + ' 🤖', kind: 'cpu' }]
@@ -539,15 +539,16 @@ const Carrom = (() => {
     game = st ? CarromGame.restore(st, io) : new CarromGame({ players: names, level: +setup.level }, io);
     save(); board(); view.set(game.st, 0); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); view?.destroy(); view = null; game = null; waiter = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.k;
     if (!game) { if (k === 'start') return start(); if (k === 'resume') return start(load('game')); return; }
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); save(); view?.destroy(); view = null; game = null; waiter = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && go()); else go(); }
+    if (k === 'menu') return leave();
   }
   function onChange(e) { const o = e.target.dataset.o; if (o) { setup[o] = +e.target.value; save(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); view?.destroy(); view = null; game = null; waiter = null; if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

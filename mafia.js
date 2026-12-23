@@ -506,7 +506,7 @@ const Mafia = (() => {
     ui.until = game.timed() && !st.over ? Date.now() + st.left : null;
     // stable text while only the clock moves: round the target so repeated draws match
     if (ui.until && ui.at && Math.abs(ui.until - ui.at) < 600) ui.until = ui.at; ui.at = ui.until;
-    ui.footer = `<div class="mf-foot">${st.over ? '<button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button>' : '<button class="b b-ghost wide small-b2" data-k="menu">Setup / quit</button>'}</div>`;
+    ui.footer = st.over ? `<div class="mf-foot"><button class="b b-raise big" data-k="again">Play again</button><button class="b b-ghost wide small-b2" data-k="menu">Change setup</button></div>` : '';
     let box = el.querySelector('.mf-root'); if (!box) { el.innerHTML = '<div class="mf-root"></div>'; box = el.firstChild; }
     const v = pass && who >= 0 && !ui.open ? MafiaGame.viewFor(st, -1) : MafiaGame.viewFor(st, pass ? who : 0);
     MafiaView.paint(box, v, ui);
@@ -520,6 +520,7 @@ const Mafia = (() => {
     el.innerHTML = ''; clearInterval(clock); clock = setInterval(resync, 500); save(); game.run();
   }
   function resync() { const n = el?.querySelector('.mf-clock .secs'); if (!n || !game) return; const t = Date.now() + game.st.left; if (Math.abs(t - n.dataset.until) > 700) n.dataset.until = ui.at = t; }   // the clock stands still while a dialog is open
+  function leave() { if (!game) return; game.stop(); clearInterval(clock); save(); game = null; renderSetup(); }   // saved: "Resume last game" is on the setup screen
   function onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.k;
@@ -528,7 +529,7 @@ const Mafia = (() => {
       if (k === 'start') return start(); if (k === 'resume') return start(load('game')); return;
     }
     if (k === 'again') return start();
-    if (k === 'menu') { const go = () => { game.stop(); clearInterval(clock); save(); game = null; renderSetup(); }; if (!game.st.over) UI.ask('Leave this game? It is saved — you can resume it later.', 'Leave').then(ok => ok && game && go()); else go(); return; }
+    if (k === 'menu') return leave();
     const m = b.dataset.mf; if (m === undefined || m === 'peek') return;
     if (m === 'open') { ui.open = true; el.scrollTop = 0; return draw(); }
     if (m === 'hands') { const t = ui.sel; ui.sel = null; return void game.handsVote(t); }
@@ -546,5 +547,5 @@ const Mafia = (() => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && game && ui) { el?.querySelector('.mf-root')?._mfHide?.(); if (game.st.opts.pass && ui.open) { ui.open = false; draw(); } } });
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; el.oninput = onInput; game = null; renderSetup(); }
   function unmount() { game?.stop(); clearInterval(clock); if (game && !game.st.over) save(); game = null; if (el) el.onclick = el.onchange = el.oninput = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();

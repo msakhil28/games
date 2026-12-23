@@ -435,7 +435,7 @@ const MegaLudo = (() => {
   }
   function draw() {
     if (!el || !game) return;
-    MegaView.ensure(el, game.st, '<button class="b b-ghost small-b" data-l="menu">Menu</button>');
+    MegaView.ensure(el, game.st);
     MegaView.update(el, game.st, { me: 0, face, results: MegaView.resultsHTML(game.st, '<div class="act-row"><button class="b b-ghost" data-l="menu">Setup</button><button class="b b-raise" data-l="again">Play again</button></div>') });
   }
   function renderSetup() {
@@ -472,6 +472,7 @@ const MegaLudo = (() => {
     el.innerHTML = '';
     save(); render(); game.run();
   }
+  function leave() { if (!game) return; game.stop(); save(); game = null; waiter = null; clearInterval(rollTimer); renderSetup(); }
   function onClick(e) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.s) { setup.players = Math.min(MEGA.MAX, Math.max(2, setup.players + +b.dataset.s)); save(); return renderSetup(); }
@@ -479,7 +480,7 @@ const MegaLudo = (() => {
     const l = b.dataset.l;
     if (l === 'start' || l === 'again') { setup.killRule = el.querySelector('#kill-rule')?.checked ?? setup.killRule; return start(); }
     if (l === 'resume' && resumable()) return start(load('game'));
-    if (l === 'menu') { game?.stop(); save(); game = null; waiter = null; clearInterval(rollTimer); return renderSetup(); }
+    if (l === 'menu') return leave();
     if (!game || !waiter) return;
     if (b.classList.contains('ludo-die') && waiter.phase === 'roll') { const w = waiter; waiter = null; w.r('roll'); return; }
     if (b.classList.contains('token') && waiter.phase === 'pick') {
@@ -490,5 +491,5 @@ const MegaLudo = (() => {
   function onChange(e) { if (e.target.id === 'kill-rule') { setup.killRule = e.target.checked; save(); } }
   function mount(container) { el = container; el.onclick = onClick; el.onchange = onChange; game = null; renderSetup(); }
   function unmount() { game?.stop(); if (game && !game.st.over) save(); game = null; clearInterval(rollTimer); if (el) el.onclick = el.onchange = null; el = null; }
-  return { mount, unmount, get game() { return game; } };
+  return { mount, unmount, leave, get game() { return game; } };
 })();
