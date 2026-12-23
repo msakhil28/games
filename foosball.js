@@ -349,7 +349,12 @@ const FoosballView = (() => {
       if (dead) return;
       const w = box.clientWidth; if (!w) return;
       const z = box.getBoundingClientRect().width / w || 1, scr = root.closest('#view') || document.documentElement, sr = scr.getBoundingClientRect();
-      const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches, room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
+      // joystick on a wide screen that is not short: the controls go beside the table or in one row under it, whichever leaves the bigger table
+      const own = root.nextElementSibling?.matches('.fb-foot'), acts = own ? 0 : document.getElementById('g-actions')?.offsetHeight || 0, full = root.clientWidth, under = sr.height / z - (root.getBoundingClientRect().top - sr.top + scr.scrollTop) / z - hud.offsetHeight - (own ? 152 : 168) - (acts && acts + 10);
+      const beside = Math.min((full - 272) / TH, (under + 152 - 72) / TW), low = padOn() && !st?.over && matchMedia('(orientation: landscape) and (min-height: 561px)').matches && Math.min(full / TH, under / TW) > beside;
+      if (root.classList.contains('low') !== low) { root.classList.toggle('low', low); travel = 0; return resize(); }
+      const top = (box.getBoundingClientRect().top - sr.top + scr.scrollTop) / z, side = matchMedia('(orientation: landscape) and (max-height: 560px)').matches; let room = Math.max(190, sr.height / z - top - (side ? 10 : (o.reserve?.() || 0) / z + Math.max(0, bar.offsetHeight - 17)));   // the reserve already counts one line of hint
+      if (low) room = Math.max(190, under);
       const p = Math.min(w / TW, room / TH), l = Math.min(w / TH, room / TW), nl = l > p * 1.05, nk = Math.min(nl ? l : p, 1.05);
       const key = [nl, nk.toFixed(4), devicePixelRatio].join(); if (key === sizeKey) return; sizeKey = key;
       land = nl; root.classList.toggle('land', land); letGo(); travel = 0; k = nk; dpr = Math.min(2.5, devicePixelRatio || 1); bg = null; trail = [];

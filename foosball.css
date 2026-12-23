@@ -78,3 +78,17 @@
   #view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad:not(.over)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "emotes top" "status status" "main main"; }
   #view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad:not(.over)) > #g-emotes { display: flex; justify-self: start; align-self: center; overflow-x: auto; }
 }
+/* wide but not short (foldables, tablets, computers): joystick, buttons and Kick in one row under a full-width table */
+.fb-root.pad.low:not(.over) { display: flex; flex-direction: column; gap: 8px; }
+.fb-root.pad.low:not(.over) .fb-hud { max-width: 900px; }
+.fb-root.pad.low:not(.over) .fb-bar { display: flex; align-items: center; max-width: none; height: 122px; padding: 0 clamp(4px, 2vw, 40px); }
+.fb-root.pad.low:not(.over) .fb-stick { width: 128px; height: 122px; align-self: center; } .fb-root.pad.low:not(.over) .fb-track { width: 68px; height: 122px; }
+.fb-root.pad.low:not(.over) .fb-kick { width: 108px; height: 108px; margin: 0 10px 6px; align-self: center; }
+.fb-root.pad.low:not(.over) .fb-mode { width: 200px; min-height: 48px; align-self: center; font-size: 15px; }
+.fb-view:has(.fb-root.pad.low:not(.over)) { position: relative; }
+.fb-view .fb-root.pad.low:not(.over):has(+ .fb-foot) .fb-mode { align-self: flex-start; margin-top: 6px; }
+.fb-view .fb-root.pad.low:not(.over) + .fb-foot { width: 200px; margin: -62px auto 0; position: relative; } .fb-root.pad.low:not(.over) + .fb-foot .b { width: 100%; min-height: 48px; }
+/* online: the reactions sit between the joystick and Kick, under the switch */
+.mp-game .fb-root.pad.low:not(.over) .fb-mode { align-self: flex-start; margin-top: 6px; }
+#view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad.low:not(.over)) > #g-emotes { justify-self: center; align-self: center; width: calc(100% - 320px); max-width: 420px; margin-top: -62px; z-index: 1; overflow-x: auto; }
+#view[data-kind="game-foosball"] .mp-game:has(.fb-root.pad.low:not(.over)) { grid-template-rows: auto auto auto auto auto; align-content: start; } .mp-game:has(.fb-root.pad.low:not(.over)) > #g-main { flex: none; }
