@@ -198,3 +198,14 @@ test('the ball rolls like a ball: slow ones stop, corners let it out gently, and
   const out = (d, v = 0) => { const q = FOOS.RODS[3], s = table(q.men[2], q.y + q.dir * d, 0, -q.dir * v); FOOS.kick(s, 3); let best = 0; run(s, 12, t => { best = Math.max(best, t.ball.vy * q.dir); }); return best; };
   assert.ok(out(22) > out(-40) + 200); assert.ok(out(22) > out(60) + 150); assert.ok(out(42, 600) > out(22) + 30, "met at the same spot, a ball coming at the foot comes off harder");
 });
+
+test('sliding into the ball only nudges it, and a ball pinned on the side wall never builds up speed', () => {
+  const q = FOOS.RODS[1], fast = s => Math.hypot(s.ball.vx, s.ball.vy);
+  let s = table(q.men[0] + 36, q.y), top = 0; FOOS.setTarget(s, 1, q.max); run(s, 60, t => { top = Math.max(top, fast(t)); });
+  assert.ok(top > 200 && top < 700, `a slide sends it at ${top}`);
+  for (const speed of [100, 300, 600, 1700]) {
+    s = table(20, q.y + 2); s.rods[1].s = s.rods[1].t = -150; top = 0; let t = -150;
+    for (let i = 0; i < 90; i++) { t = Math.max(-q.max, t - speed / 120); FOOS.setTarget(s, 1, t); run(s, 1, z => { top = Math.max(top, fast(z)); }); }
+    assert.ok(top < 700, `pressed at ${speed}: ${top}`);
+  }
+});

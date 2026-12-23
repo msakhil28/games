@@ -8,7 +8,7 @@
 // Table coordinates are shared by everyone: side 0 defends the bottom (y = H), side 1 the top. Phones on side 1 draw it turned round.
 const AH = (() => {
   const W = 600, H = 1000, RP = 26, RM = 42, GOAL = 220, RC = 120, HZ = 120, DT = 1000 / HZ;
-  const PMAX = 1900, MMAX = 3000, REACH = 0.35, E_W = 0.92, E_M = 0.85, DRAG = Math.exp(-0.22 / HZ);
+  const PMAX = 1900, MMAX = 3000, REACH = 0.35, SMOOTH = 0.2, E_W = 0.92, E_M = 0.85, DRAG = Math.exp(-0.22 / HZ);
   const GL = (W - GOAL) / 2, GR = (W + GOAL) / 2;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -57,6 +57,14 @@ const AH = (() => {
     }
   }
 
+  // before the serve nobody may stand on the puck: it would jump out from under the mallet when play starts
+  function apart(m, p) {
+    let nx = m.x - p.x, ny = m.y - p.y, d = Math.hypot(nx, ny); if (d >= RP + RM) return;
+    if (d < 0.001) { nx = 0; ny = m.side === 0 ? 1 : -1; d = 1; }
+    [m.x, m.y] = confine(m, p.x + nx / d * (RP + RM), p.y + ny / d * (RP + RM));
+    m.tx = m.x; m.ty = m.y;   // and it doesn't spring at the puck either: it waits there until the finger moves again
+  }
+
   // One 1/120 s step. s = { p: puck, m: [mallets] }. Mallets chase their target; the puck only moves when the game is live.
   function step(s, live, ev) {
     for (const m of s.m) {
@@ -65,7 +73,10 @@ const AH = (() => {
       const d = Math.hypot(dx, dy), cap = MMAX / HZ;
       if (d > cap) { dx *= cap / d; dy *= cap / d; }
       [m.x, m.y] = confine(m, m.x + dx, m.y + dy);
-      m.vx = (m.x - ox) * HZ; m.vy = (m.y - oy) * HZ;
+      if (!live) apart(m, s.p);
+      // A finger's position arrives in bursts, so the mallet moves in little spurts. Its hits use the evened-out speed, or
+      // the same swipe would send the puck off slowly one time and at full speed the next.
+      m.vx += ((m.x - ox) * HZ - m.vx) * SMOOTH; m.vy += ((m.y - oy) * HZ - m.vy) * SMOOTH;
     }
     if (!live) return;
     const p = s.p, R = RP + RM;
@@ -88,7 +99,11 @@ const AH = (() => {
     walls(p, ev);
     for (const m of s.m) {   // squeezed between a mallet and the wall: the mallet gives way, never the puck
       const nx = p.x - m.x, ny = p.y - m.y, d = Math.hypot(nx, ny);
-      if (d < R - 0.01 && d > 0.001) [m.x, m.y] = confine(m, p.x - nx / d * R, p.y - ny / d * R);
+      if (d >= R - 0.01 || d <= 0.001) continue;
+      const ox = m.x, oy = m.y, ux = nx / d, uy = ny / d, vn = p.vx * ux + p.vy * uy;
+      [m.x, m.y] = confine(m, p.x - ux * R, p.y - uy * R);
+      m.vx += (m.x - ox) * HZ * SMOOTH; m.vy += (m.y - oy) * HZ * SMOOTH;   // held up by the puck, so not really moving
+      if (vn < 0) { p.vx -= vn * ux; p.vy -= vn * uy; }   // and the puck may not rattle between the two, faster every time
     }
     if (ev && p.y < -RP) ev.push({ t: 'goal', side: 0 });
     else if (ev && p.y > H + RP) ev.push({ t: 'goal', side: 1 });
@@ -135,7 +150,7 @@ class AirHockeyGame {
     if (!this.timer || st.over || st.paused) return;
     if (this.io.hold?.()) { this.held = true; return; }
     if (this.held) { this.held = false; if (st.phase === 'play') { this.countdown(); this.up(); } }
-    this.acc += Math.min(100, Math.max(0, dt));   // a sleeping tab doesn't fast-forward
+    this.acc += Math.min(60, Math.max(0, dt));   // after a hiccup or a sleep the game carries on, it doesn't fast-forward (the puck would seem to shoot off)
     while (this.acc >= AH.DT && !st.over) { this.acc -= AH.DT; this.tick(); }
   }
   setPaused(on) {
@@ -262,7 +277,7 @@ Object.assign(AirHockeyGame, { WAIT: 25 * AH.HZ, COUNT: 3 * AH.HZ, GOAL: 1.9 * A
 // says which of our inputs the host had already used; we start from there and replay the ones it hasn't seen yet. What is on
 // screen is therefore the table as it will be when our finger's position reaches the host, and our own hits are instant.
 class AirHockeyNet {
-  constructor(send) { this.send = send; this.st = null; this.me = -1; this.s = null; this.hist = []; this.want = null; this.sentAt = 0; this.cur = this.clock(); this.heard = []; this.phase = 'wait'; this.freeze = 0; this.keep = 0; this.off = null; this.seen = 0; this.drawn = AH.now(); }
+  constructor(send) { this.send = send; this.st = null; this.me = -1; this.s = null; this.hist = []; this.used = -1; this.want = null; this.sentAt = 0; this.cur = this.clock(); this.heard = []; this.phase = 'wait'; this.freeze = 0; this.keep = 0; this.off = null; this.seen = 0; this.drawn = AH.now(); }
   clock() { return Math.floor(AH.now() / AH.DT); }
   set(st, me) {
     this.st = st; this.me = me;
@@ -273,7 +288,7 @@ class AirHockeyNet {
   stepTo(tick, from, ev) {
     const mine = this.s.m[this.me];
     for (let t = from; t < tick; t++) {
-      if (mine) for (let i = this.hist.length - 1; i >= 0; i--) if (this.hist[i].s <= t) { mine.tx = this.hist[i].x; mine.ty = this.hist[i].y; break; }
+      if (mine) for (let i = this.hist.length - 1; i >= 0; i--) if (this.hist[i].s <= t) { if (this.hist[i].s > this.used) { this.used = this.hist[i].s; mine.tx = this.hist[i].x; mine.ty = this.hist[i].y; } break; }
       AH.step(this.s, this.live(), ev);
     }
   }
@@ -283,7 +298,7 @@ class AirHockeyNet {
     this.seen = AH.now(); this.phase = e.ph; this.freeze = e.f; this.keep = e.c;
     [this.s.p.x, this.s.p.y, this.s.p.vx, this.s.p.vy] = e.p;
     e.m.forEach((a, i) => { const m = this.s.m[i]; [m.x, m.y, m.vx, m.vy, m.tx, m.ty] = a; });
-    const k = e.k[this.me];
+    const k = e.k[this.me]; this.used = k ? k[0] : -1;   // our moves up to here are already in the host's table
     if (k && e.ph !== 'paused') {
       const from = Math.max(k[0] + k[1], this.cur - AirHockeyNet.AHEAD);
       while (this.hist.length > 1 && this.hist[1].s <= from) this.hist.shift();
@@ -292,7 +307,7 @@ class AirHockeyNet {
     for (const [i, v] of e.e) if (i >= 0 && i !== this.me) this.heard.push({ t: 'hit', i, v });
     // slide from what was on screen to the corrected position instead of jumping
     const d = (a, b, max) => { const x = a.x - b.x, y = a.y - b.y; return Math.hypot(x, y) > max ? [0, 0] : [x, y]; };
-    this.off = { p: phase !== e.ph ? [0, 0] : d(was.p, this.s.p, 260), m: this.s.m.map((m, i) => d(was.m[i], m, 260)) };
+    this.off = { p: phase !== e.ph ? [0, 0] : d(was.p, this.s.p, 400), m: this.s.m.map((m, i) => d(was.m[i], m, 260)) };
   }
   shown() {
     const o = this.off, at = (q, f) => ({ ...q, x: q.x + (f ? f[0] : 0), y: q.y + (f ? f[1] : 0) });
@@ -315,7 +330,9 @@ class AirHockeyNet {
     this.cur = tick;
     for (const e of ev) if (e.t === 'wall' || (e.t === 'hit' && e.i === this.me)) this.heard.push(e);
     if (this.heard.length > 24) this.heard.splice(0, this.heard.length - 24);
-    if (this.off) { const k = Math.exp(-dt / 55); for (const o of [this.off.p, ...this.off.m]) { o[0] *= k; o[1] *= k; } }
+    if (this.off) { const k = Math.exp(-dt / 55); for (const o of this.off.m) { o[0] *= k; o[1] *= k; }
+      // the puck more gently, and never in a rush that looks like a hit
+      const o = this.off.p, d = Math.hypot(o[0], o[1]), q = d > 0 ? Math.max(Math.exp(-dt / 130), 1 - 0.7 * dt / d) : 0; o[0] *= q; o[1] *= q; }
     return { ...this.shown(), phase: this.phase, freeze: this.freeze, keep: this.keep };
   }
 }
