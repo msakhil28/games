@@ -134,9 +134,9 @@ dialog::backdrop { background: rgba(5, 8, 16, .45); backdrop-filter: blur(6px); 
 /* player pieces: bigger, ringed and lifted so they never blend into the board */
 .bsq .pawns { z-index: 3; }
 .pawn { width: clamp(12px, 3.9cqw, 22px); border: 2px solid #fff; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .9) 0 14%, transparent 16%), var(--pc);
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .75), 0 5px 8px rgba(0, 0, 0, .55), 0 0 10px color-mix(in srgb, var(--pc) 70%, transparent); animation: pawnbob 1.6s ease-in-out infinite; }
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .75), 0 5px 8px rgba(0, 0, 0, .55), 0 0 10px color-mix(in srgb, var(--pc) 70%, transparent); transform: translateY(calc(var(--pc-y, 0) * -1px)); animation: pawnbob 1.6s ease-in-out infinite; }
 .pawn:nth-child(2n) { animation-delay: -.5s; } .pawn:nth-child(3n) { animation-delay: -1s; }
-@keyframes pawnbob { 50% { transform: translateY(-2px); } }
+@keyframes pawnbob { 50% { --pc-y: 2; } }
 @media (prefers-reduced-motion: reduce) { .pawn { animation: none; } }
 
 /* ================= Business: game log block ================= */

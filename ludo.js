@@ -288,6 +288,7 @@ const LudoView = (() => {
       const where = tk.h === 5 ? 'finished' : tk.h >= 0 ? 'in the home column' : tk.t < 0 ? 'in the yard' : LUDO.SAFE.has(trackCell(o.pi, tk.t)) ? 'on a safe square' : 'on the track';
       node.setAttribute('aria-label', `${COLORS[o.pi].name} token ${o.ti + 1}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
     }));
+    const put = (sel, html) => { const n = container.querySelector(sel); if (n._html !== html) { n.innerHTML = html; n._html = html; } };   // the dice redraws 14 times a second: leave what didn't change alone
     const badge = pi => {
       const p = st.players[pi];
       if (p.kind === 'none') return `<div class="lp c-${COLORS[pi].id} empty"><span class="sw"></span><b>Empty</b></div>`;
@@ -296,14 +297,14 @@ const LudoView = (() => {
         <span class="sw"></span><b>${esc(p.name)}${pi === opts.me && p.name !== 'You' ? ' (you)' : ''}</b>
         <small>${p.rank ? ['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank] : `<span aria-hidden="true">${home}/4</span><span class="sr-only">${home} of 4 home</span>${st.killRule && !p.kills ? ' 🔒' : ''}`}</small></div>`;
     };
-    container.querySelector('#lp-top').innerHTML = badge(1) + badge(2);
-    container.querySelector('#lp-bottom').innerHTML = badge(0) + badge(3);
+    put('#lp-top', badge(1) + badge(2));
+    put('#lp-bottom', badge(0) + badge(3));
     const dock = container.querySelector('.ludo-dock');
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;
     const cur = st.players[st.turn];
-    container.querySelector('.ludo-msg').innerHTML = `${esc(myTurn && st.phase === 'roll' ? 'Your turn — tap the dice' : myTurn && st.phase === 'pick' ? 'Tap a glowing token to move' : st.msg)}${opts.timer || ''}`;
-    container.querySelector('.turn-chip').innerHTML = `<span class="sw c-${COLORS[st.turn].id}"></span>${esc(cur.name)}`;
+    put('.ludo-msg', `${esc(myTurn && st.phase === 'roll' ? 'Your turn — tap the dice' : myTurn && st.phase === 'pick' ? 'Tap a glowing token to move' : st.msg)}${opts.timer || ''}`);
+    put('.turn-chip', `<span class="sw c-${COLORS[st.turn].id}"></span>${esc(cur.name)}`);
     const die = container.querySelector('.ludo-die');
     die.className = `ludo-die c-${COLORS[st.turn].id}${st.rolling ? ' rolling' : ''}${myTurn && st.phase === 'roll' && !st.rolling ? ' ready' : ''}`;
     setDie(die, st.rolling ? (opts.face || 1) : st.dice || 6);
