@@ -302,8 +302,8 @@ function settingsHTML() {
     <footer class="cs-foot"><button type="button" class="b b-raise big" data-close>Done</button></footer>
   </div>`;
 }
-// Player name lives where multiplayer reads it (test mode keeps it per tab, like mp.js does).
-const nameStore = () => (typeof Net !== 'undefined' && Net.local) ? sessionStorage : localStorage;
+// Player name lives where multiplayer reads it (a second tab keeps its own, see Ident in net.js).
+const nameStore = () => (typeof Ident !== 'undefined' ? Ident.store : localStorage);
 const getName = () => (nameStore().getItem('cardroom.name') || '').trim();
 let nameMsg = '';
 function openSettings() { nameMsg = ''; dlg.innerHTML = settingsHTML(); if (!dlg.open) { dlg.showModal(); const current = view.querySelector('.arcade-dock [aria-current]'); const settings = $('#open-settings'); if (settings) { current?.removeAttribute('aria-current'); settings.setAttribute('aria-current','true'); dlg.addEventListener('close', () => { settings.removeAttribute('aria-current'); if (current?.isConnected) current.setAttribute('aria-current','true'); }, {once:true}); } } }

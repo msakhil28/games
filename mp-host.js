@@ -6,6 +6,7 @@ const EMOTES = ['👍', '😂', '😱', '🔥', '💸', '🤔', '🙈', '🎉', 
 const EMOTE_LABELS = { '👍': 'Thumbs up', '😂': 'Laughing', '😱': 'Shocked', '🔥': 'On fire', '💸': 'Money', '🤔': 'Thinking', '🙈': 'Oops', '🎉': 'Celebrate', '👉': 'Poke', '⏰': 'Hurry up', '👀': 'Watching', '😴': 'Waiting' };   // accessible names for the emote buttons
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;   // the usual room size; a game with a bigger limit in GAME_LIMITS (Tambola) lets the room grow to that — see RoomHost.capacity()
+const ROOM_PROTO = 1;   // raise this when phones with an older copy of the app can no longer play together with this one
 const RECOVERY_MS = 30000;   // how long a restored game waits for its players to come back
 
 // How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
@@ -56,6 +57,7 @@ class RoomHost {
     this.board = Scoreboard.load(this.store);   // the family scoreboard (placement points), kept on this device between rooms
     this.result = null;                         // the finished board game currently on show (standings for the game-over sheet)
     this.resultSeq = 0;
+    this.joining = [];                          // friends whose phones are still connecting, see attempt()
     this.ready = new Set();                     // guests who tapped "ready for another round"
     this.sessionHands = 0;                      // Poker / Blackjack hands finished in this session
     this.code = null;
@@ -117,13 +119,25 @@ class RoomHost {
   }
 
   async open() {
-    const r = await Net.host(conn => this.accept(conn), this.wantCode);
+    const r = await Net.host(conn => this.accept(conn), this.wantCode, a => this.attempt(a));
     this.code = r.code;
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
     this.armRecovery();
     this.update();
     return this.code;
+  }
+
+  // someone with the code is on the way in (or couldn't get through): shown in the host's lobby only
+  attempt(a) {
+    if (a.state === 'connecting') { this.joining = this.joining.filter(x => x.state !== 'failed'); this.joining.push({ id: a.id, state: a.state, detail: '' }); }
+    else if (a.state === 'open') this.joining = this.joining.filter(x => x.id !== a.id);
+    else {
+      const x = this.joining.find(y => y.id === a.id); if (!x) return;
+      x.state = 'failed'; x.detail = a.detail || '';
+      setTimeout(() => { this.joining = this.joining.filter(y => y !== x); if (!this.closed) this.update(); }, 45000);
+    }
+    this.update();
   }
 
   /* ---------- connections ---------- */
@@ -143,7 +157,12 @@ class RoomHost {
   hello(conn, msg) {
     const id = String(msg.id || '').slice(0, 40);
     const name = String(msg.name || 'Player').trim().slice(0, 16) || 'Player';
-    if (!id || id === this.me.id) { conn.send({ t: 'error', code: 'invalid', msg: 'We couldn’t tell who you are, so you weren’t let in. Close the app, open it again and join with the room code.' }); conn.close(); return null; }
+    const theirs = +msg.proto || 1;
+    if (theirs !== ROOM_PROTO) {
+      conn.send({ t: 'error', code: 'version', msg: theirs < ROOM_PROTO ? 'Your Card Room is an older version than the host’s. Open Settings, tap Update, then join again.' : 'The host’s Card Room is an older version than yours. Ask them to open Settings and tap Update, then join again.' });
+      this.toast(`${name} couldn’t join: ${theirs < ROOM_PROTO ? 'their' : 'your'} app needs an update`); setTimeout(() => conn.close(), 200); return null;
+    }
+    if (!id || id === this.me.id) { conn.send({ t: 'error', code: 'invalid', msg: id ? 'This browser is already the host of that room. To play as someone else, use another device or a private window.' : 'We couldn’t tell who you are, so you weren’t let in. Close the app, open it again and join with the room code.' }); setTimeout(() => conn.close(), 200); return null; }
     if (this.kicked?.has(id)) { conn.send({ t: 'kicked' }); setTimeout(() => conn.close(), 200); return null; }
     let m = this.member(id);
     // Seats belong to whoever holds the secret their phone made up when it first joined: knowing a member's id (everyone is sent
@@ -168,7 +187,7 @@ class RoomHost {
     }
     if (!m.secret) m.secret = secret;   // a seat restored after the host reloaded (or from before secrets existed) adopts the first phone to claim it
     Object.assign(m, { name: this.uniqueName(name, id), conn, online: true, lastSeen: Date.now() });
-    conn.send({ t: 'welcome', id, code: this.code });
+    conn.send({ t: 'welcome', id, code: this.code, proto: ROOM_PROTO });
     this.engine?.presence(id);
     if (this.recovering && this.humansBack()) setTimeout(() => this.finishRecovery(), 600);   // a moment, so the rejoining phone gets its first view
     this.update();
