@@ -87,23 +87,36 @@ class LudoRoomEngine extends BoardRoomEngine {
 class MegaLudoRoomEngine extends BoardRoomEngine {
   constructor(room) {
     super(room, 'megaludo');
-    const ms = room.members.slice(0, MEGA.MAX), L = MEGA.layout(ms.length), s = room.settings;
-    const seats = Array.from({ length: L.arms }, (_, i) => { const m = ms[L.seats.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
-    this.game = new MegaLudoGame({ seats, killRule: s.megaKill === true, tokens: s.megaTokens || 4 }, this.io());
+    const ms = room.members.slice(0, MEGA.MAX), L = MEGA.layout(ms.length), s = room.settings, teams = s.megaTeams === true && MEGA.canTeam(ms.length);   // with an odd number of players the setting is left alone
+    const seats = Array.from({ length: L.arms }, (_, i) => { const m = teams && ms.length === 2 ? ms[i % 2] : ms[L.seats.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
+    this.game = new MegaLudoGame({ seats, killRule: s.megaKill === true, tokens: s.megaTokens || 4, teams }, this.io());
   }
-  auto(p) { return p.phase === 'pick' ? this.game.aiPick(p.pi, p.moves).ti : 'roll'; }
+  io() {
+    const base = super.io();
+    return { ...base, fx: (name, pi, extra) => { const st = this.game.st;   // a team wins together
+      if (name === 'finish' && st.teams) this.room.event({ t: 'fx', name, who: [st.players[pi].id, st.players[MEGA.mate(st, pi)].id], extra }); else base.fx(name, pi, extra); } };
+  }
+  auto(p) { return p.phase === 'pick' ? this.game.aiPick(MEGA.mover(this.game.st, p.pi), p.moves).ti : 'roll'; }
+  view(id) { const v = super.view(id); return v.you ? { ...v, me: this.pending.pi } : v; }   // with two colours: the one whose turn it is
   result() {
     const st = this.game.st; if (!st.over) return null;
+    const caps = n => (n ? `${n} capture${n > 1 ? 's' : ''}` : '');
+    if (st.teams) {
+      const duo = MEGA.duo(st), all = 2 * st.tokens, people = s => (duo ? [st.players[s[0]]] : s.map(i => st.players[i])), sides = MEGA.sides(st);
+      const c = caps(MEGA.kills(st, sides[0][0]));
+      return { winners: people(sides[0]).map(p => ({ id: p.id, name: p.name })), detail: `all ${all} tokens home${c ? ` · ${c}` : ''}`,
+        ranking: sides.flatMap((s, k) => people(s).map(p => ({ id: p.id, name: p.name, place: p.rank, ...(duo ? {} : { team: s[0] }), detail: k ? `${MEGA.sideHome(st, s[0])} of ${all} tokens home` : c }))) };
+    }
     const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank), w = order[0];
     if (!w || w.rank !== 1) return null;
-    return { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}`,
-      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: p.kills ? `${p.kills} capture${p.kills > 1 ? 's' : ''}` : '' })) };
+    return { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${caps(w.kills)}` : ''}`,
+      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: caps(p.kills) })) };
   }
   act(id, a) {
-    const p = this.pending, pi = this.seatOf(id);
-    if (!p || p.pi !== pi) return;
+    const p = this.pending;
+    if (!this.asked(id)) return;
     if (p.phase === 'roll' && a.type === 'roll') this.resolve('roll');
-    else if (p.phase === 'pick' && a.type === 'pick' && p.moves.some(m => m.ti === +a.ti)) this.resolve(+a.ti);
+    else if (p.phase === 'pick' && a.type === 'pick' && (a.p === undefined || a.p === MEGA.mover(this.game.st, p.pi)) && p.moves.some(m => m.ti === +a.ti)) this.resolve(+a.ti);   // a.p: the colour that was tapped
   }
 }
 

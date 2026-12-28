@@ -3,6 +3,7 @@
 //  • a 6 brings a token out        • 6, a capture or reaching home earns another roll
 //  • three 6s in a row lose the turn • start squares and stars are safe
 //  • exact roll to reach home       • optional: capture at least once before entering the home column
+//  • optional Teams for an even number of players: partners sit opposite each other; two players run two colours each
 //   MEGA         : board geometry for any number of arms (4 to 8) — pure maths, no DOM
 //   MegaLudoGame : rules engine (no DOM) — runs on this phone, or on the room host for online play
 //   MegaView     : draws the board for any player
@@ -100,10 +101,22 @@ const MEGA = (() => {
   }
   // n players → how many arms, and which arms they sit on (two players face each other; up to four use the classic four arms)
   const layout = n => n <= 4 ? { arms: 4, seats: n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3] } : { arms: n, seats: Array.from({ length: n }, (_, i) => i) };
+  // Teams (st.teams): the seats facing each other are a side. With two players one person has both seats (same id, name and kind), otherwise two people do.
+  const canTeam = n => n >= 2 && n <= MAX && n % 2 === 0;
+  const mate = (st, pi) => (pi + st.arms / 2) % st.arms;
+  const sameSide = (st, a, b) => a === b || (!!st.teams && a >= 0 && b >= 0 && mate(st, a) === b);   // -1 = nobody (someone watching)
+  const duo = st => !!st.teams && st.players[0].id === st.players[st.arms / 2].id;
+  const allHome = p => p.tokens.every(tk => tk.h === 5);
+  const mover = (st, pi) => (st.teams && allHome(st.players[pi]) ? mate(st, pi) : pi);   // whose tokens move on this seat's turn: the partner's, once its own are all home
+  const kills = (st, pi) => st.players[pi].kills + (st.teams ? st.players[mate(st, pi)].kills : 0);
+  const label = (st, pi) => (duo(st) ? `${st.players[pi].name} (${COLORS[pi].name})` : st.players[pi].name);   // one player, two colours: say which one
+  const sideHome = (st, pi) => [pi, ...(st.teams ? [mate(st, pi)] : [])].reduce((n, i) => n + st.players[i].tokens.filter(t => t.h === 5).length, 0);
+  // the sides of a team game, best first: [[seat, partner seat], …]
+  const sides = st => Array.from({ length: st.arms / 2 }, (_, i) => [i, i + st.arms / 2]).sort((a, b) => st.players[a[0]].rank - st.players[b[0]].rank);
   const cell = (G, pi, t) => (G.starts[pi] + t) % G.M;
   const ord = n => ['', '1st', '2nd', '3rd'][n] || n + 'th';
   const medal = n => ['', '🥇 1st', '🥈 2nd', '🥉 3rd'][n] || ord(n);
-  return { COLORS, MAX, board, layout, spot, endSpot, inset, upgrade, cell, ord, medal };
+  return { COLORS, MAX, board, layout, spot, endSpot, inset, upgrade, cell, ord, medal, canTeam, mate, sameSide, duo, allHome, mover, kills, label, sideHome, sides };
 })();
 
 /* ======================================================================================= */
@@ -112,7 +125,8 @@ const MEGA = (() => {
 // io: { update(), decide(pi, 'roll' | 'pick', moves) → Promise<'roll' | tokenIndex>, fx(name, pi, extra) }
 class MegaLudoGame {
   // seats: one entry per arm — { kind: 'human' | 'cpu' | 'none', name, id? }
-  constructor({ seats, killRule, tokens }, io) {
+  // teams: seats facing each other play together (an even number of seats, none empty)
+  constructor({ seats, killRule, tokens, teams }, io) {
     this.io = io; this.gen = 0;
     const T = [1, 2, 3, 4].includes(tokens) ? tokens : 4;
     this.st = {
@@ -120,6 +134,7 @@ class MegaLudoGame {
       players: seats.map((s, i) => ({ id: s.id || 'p' + i, color: i, kind: s.kind, name: s.name, tokens: Array.from({ length: T }, () => ({ t: -1, h: -1 })), kills: 0, rank: 0 })),
       turn: 0, dice: 6, sixes: 0, killRule: !!killRule, ranks: 0, over: false, msg: '', log: [], phase: 'roll', movable: [], rolling: false, seq: 0,
     };
+    if (teams && MEGA.canTeam(seats.length)) this.st.teams = true;
     this.G = MEGA.board(this.st.arms);
     this.st.turn = Math.max(0, this.st.players.findIndex(p => p.kind !== 'none'));
   }
@@ -133,7 +148,7 @@ class MegaLudoGame {
   cell(pi, t) { return MEGA.cell(this.G, pi, t); }
 
   /* rules */
-  canEnterHome(p) { return !this.st.killRule || p.kills > 0; }
+  canEnterHome(pi) { return !this.st.killRule || MEGA.kills(this.st, pi) > 0; }
   occupancy() {
     const m = new Map();
     this.st.players.forEach((p, pi) => p.kind !== 'none' && p.tokens.forEach((tk, ti) => {
@@ -149,7 +164,7 @@ class MegaLudoGame {
     let t = tk.t, h = tk.h;
     for (let k = 1; k <= d; k++) {
       if (h >= 0) { h++; if (h > 5) return null; }
-      else if (t % M === M - 2 && this.canEnterHome(p)) h = 0;
+      else if (t % M === M - 2 && this.canEnterHome(pi)) h = 0;
       else t++;
       out.push({ t, h });
     }
@@ -163,7 +178,7 @@ class MegaLudoGame {
   danger(pi, cell) {
     if (this.G.safe.has(cell)) return false;
     const M = this.G.M;
-    return this.st.players.some((q, qi) => qi !== pi && q.kind !== 'none' && q.tokens.some(tk => {
+    return this.st.players.some((q, qi) => !MEGA.sameSide(this.st, qi, pi) && q.kind !== 'none' && q.tokens.some(tk => {
       if (tk.t < 0 || tk.h >= 0) return false;
       const back = (cell - this.cell(qi, tk.t) + M) % M; return back >= 1 && back <= 6;
     }));
@@ -178,7 +193,7 @@ class MegaLudoGame {
       if (tk.t < 0) s += 55;
       if (end.h < 0) {
         const cell = this.cell(pi, end.t), here = occ.get(cell) || [];
-        const foes = here.filter(o => o.pi !== pi);
+        const foes = here.filter(o => !MEGA.sameSide(st, o.pi, pi));
         if (!safe.has(cell) && foes.length) s += 90 + Math.max(...foes.map(o => st.players[o.pi].tokens[o.ti].t)) * 0.5;
         if (safe.has(cell)) s += 18;
         if (this.danger(pi, cell)) s -= 45;
@@ -199,40 +214,44 @@ class MegaLudoGame {
     while (!st.over) {
       const pi = st.turn, p = st.players[pi];
       if (p.kind === 'none' || p.rank) { this.next(); continue; }
+      if (this.teamWon(pi)) return;   // reloaded in the moment between the last hop and the result
+      const mi = MEGA.mover(st, pi), m = st.players[mi];   // the colour that moves; always pi itself without teams
+      const nm = mi !== pi && !MEGA.duo(st) ? `${p.name} (for ${m.name})` : MEGA.label(st, mi);
       const resume = this.resume; this.resume = null;
       let d = st.dice;
       if (!resume) {
         st.phase = 'roll'; st.movable = [];
-        st.msg = p.kind === 'cpu' ? `${p.name} is rolling…` : `${p.name}: tap the dice`;
+        st.msg = p.kind === 'cpu' ? `${nm} is rolling…` : `${nm}: tap the dice`;
         if (p.kind === 'cpu') { this.up(); await this.sleep(650); } else await this.ask(pi, 'roll');
         d = await this.roll();
         if (d === 6) st.sixes++; else st.sixes = 0;
         st.rollNo = (st.rollNo || 0) + 1; st.phase = 'rolled';
-        this.log(`${p.name} rolled ${d}`);
-        if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${p.name} loses the turn!`; this.log(st.msg); this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
+        this.log(`${nm} rolled ${d}`);
+        if (st.sixes === 3) { st.lastRoll = { no: st.rollNo, pi, mi, n: d, moves: 0, lost: true }; st.msg = `Three 6s in a row — ${nm} loses the turn!`; this.log(st.msg); this.io.fx('lose', pi); st.sixes = 0; this.up(); await this.sleep(1300); this.next(); continue; }
       }
-      const moves = this.legalMoves(pi, d);
-      const same = moves.every(m => JSON.stringify(p.tokens[m.ti]) === JSON.stringify(p.tokens[moves[0].ti]));
-      st.lastRoll = { no: st.rollNo, pi, n: d, moves: moves.length, pick: p.kind !== 'cpu' && moves.length > 1 && !same };
+      const moves = this.legalMoves(mi, d);
+      const same = moves.every(o => JSON.stringify(m.tokens[o.ti]) === JSON.stringify(m.tokens[moves[0].ti]));
+      st.lastRoll = { no: st.rollNo, pi, mi, n: d, moves: moves.length, pick: p.kind !== 'cpu' && moves.length > 1 && !same };
       if (!moves.length) {
-        st.msg = d === 6 ? 'No move — but a 6 rolls again' : `${p.name} has no move`;
-        this.log(d === 6 ? `${p.name} has no move — a 6 rolls again` : st.msg);
+        st.msg = d === 6 ? 'No move — but a 6 rolls again' : `${nm} has no move`;
+        this.log(d === 6 ? `${nm} has no move — a 6 rolls again` : st.msg);
         this.up(); await this.sleep(950);
         if (d !== 6) this.next();
         continue;
       }
       let mv;
-      if (p.kind === 'cpu') { await this.sleep(450); mv = this.aiPick(pi, moves); }
+      if (p.kind === 'cpu') { await this.sleep(450); mv = this.aiPick(mi, moves); }
       else if (moves.length === 1 || same) { await this.sleep(250); mv = moves[0]; }
       else {
-        st.movable = moves.map(m => m.ti); st.msg = `${p.name}: tap a token to move`;
+        st.movable = moves.map(o => o.ti); st.msg = `${nm}: tap a token to move`;
         const ti = await this.ask(pi, 'pick', moves);
-        mv = moves.find(m => m.ti === ti) || this.aiPick(pi, moves);
+        mv = moves.find(o => o.ti === ti) || this.aiPick(mi, moves);
       }
       st.movable = []; st.phase = 'move';
-      const res = await this.move(pi, mv);
-      const done = p.tokens.every(tk => tk.h === 5);
-      if (done && !p.rank) {
+      const res = await this.move(mi, mv);
+      const done = MEGA.allHome(m);
+      if (this.teamWon(pi)) return;
+      if (done && !st.teams && !p.rank) {
         p.rank = ++st.ranks;
         st.msg = `${p.name} finishes ${MEGA.ord(p.rank)}!`; this.log(st.msg);
         this.io.fx('finish', pi, p.rank);
@@ -243,16 +262,30 @@ class MegaLudoGame {
         }
       }
       const extra = !p.rank && (d === 6 || res.captured || res.home);
-      if (res.captured) this.log(`${p.name} captured ${res.captured}`);
-      else if (res.home) this.log(`${p.name} got a token home`);
-      else if (mv.path[0].t === 0 && p.tokens[mv.ti].t === 0 && mv.path.length === 1) this.log(`${p.name} brought a token out`);
-      if (res.captured) st.msg = `${p.name} captured ${res.captured}! Roll again`;
-      else if (res.home && !done) st.msg = `${p.name} got a token home! Roll again`;
-      else if (d === 6 && extra) st.msg = `${p.name} rolled a six! Roll again`;
+      if (res.captured) this.log(`${nm} captured ${res.captured}`);
+      else if (res.home) this.log(`${nm} got a token home`);
+      else if (mv.path[0].t === 0 && m.tokens[mv.ti].t === 0 && mv.path.length === 1) this.log(`${nm} brought a token out`);
+      if (done && st.teams) { st.msg = `${MEGA.COLORS[mi].name} is all home! ${MEGA.duo(st) ? 'It now' : p.name + ' now'} plays for ${MEGA.COLORS[MEGA.mate(st, mi)].name}`; this.log(st.msg); }
+      else if (res.captured) st.msg = `${nm} captured ${res.captured}! Roll again`;
+      else if (res.home && !done) st.msg = `${nm} got a token home! Roll again`;
+      else if (d === 6 && extra) st.msg = `${nm} rolled a six! Roll again`;
       if (!extra) this.next();
       this.up();
       if (extra) await this.sleep(500);
     }
+  }
+  // Teams: the first side with all its tokens home wins and the game ends there. The others are placed by how many tokens they have home.
+  teamWon(pi) {
+    const st = this.st;
+    if (!st.teams || !MEGA.allHome(st.players[pi]) || !MEGA.allHome(st.players[MEGA.mate(st, pi)])) return false;
+    const home = st.players.map((_, i) => MEGA.sideHome(st, i)), half = home.slice(0, st.arms / 2);
+    st.players.forEach((q, i) => { q.rank = 1 + half.filter(h => h > home[i]).length; });
+    st.ranks = half.length;
+    const names = [...new Set([pi, MEGA.mate(st, pi)].map(i => st.players[i].name))].join(' & ');
+    st.msg = `${names}: all ${home[pi]} tokens home — 1st!`; this.log(st.msg); this.log('Game over');
+    this.io.fx('finish', pi, 1);
+    st.over = true; st.phase = 'over'; st.movable = []; this.up();
+    return true;
   }
   async ask(pi, phase, moves) {
     this.st.phase = phase; this.up();
@@ -282,16 +315,20 @@ class MegaLudoGame {
       const cell = this.cell(pi, tk.t);
       if (!this.G.safe.has(cell)) {
         const victims = [];
-        st.players.forEach((q, qi) => { if (qi !== pi && q.kind !== 'none') q.tokens.forEach(o => { if (o.t >= 0 && o.h < 0 && this.cell(qi, o.t) === cell) { o.t = -1; o.h = -1; victims.push(q.name); } }); });
+        st.players.forEach((q, qi) => { if (!MEGA.sameSide(st, qi, pi) && q.kind !== 'none') q.tokens.forEach(o => { if (o.t >= 0 && o.h < 0 && this.cell(qi, o.t) === cell) { o.t = -1; o.h = -1; victims.push(MEGA.label(st, qi)); } }); });
         if (victims.length) { p.kills++; res.captured = [...new Set(victims)].join(' & '); this.io.fx('capture', pi); this.up(); await this.sleep(350); }
       }
     }
     if (res.home) this.io.fx('home', pi);
     return res;
   }
-  forfeit(pi) {   // a player left the room: a computer takes over their colour
+  forfeit(pi) {   // a player left the room: a computer takes over their colour (both, when they play two)
     const p = this.st.players[pi];
-    if (p && p.kind === 'human') { this.log(`${p.name} left — a computer takes over`); p.kind = 'cpu'; p.name = p.name + ' 🤖'; this.up(); }
+    if (!p || p.kind !== 'human') return;
+    this.log(`${p.name} left — a computer takes over`);
+    const both = MEGA.duo(this.st);
+    this.st.players.forEach((q, qi) => { if (qi === pi || (both && MEGA.sameSide(this.st, qi, pi))) { q.kind = 'cpu'; q.name += ' 🤖'; } });
+    this.up();
   }
 }
 MegaLudoGame.ABORT = Symbol('abort');
@@ -359,7 +396,7 @@ const MegaView = (() => {
     return G.ring[MEGA.cell(G, pi, tk.t)];
   }
   function setDie(node, n) { if (node.dataset.n !== String(n)) { node.dataset.n = n; node.innerHTML = '<i></i>'.repeat(n); } }
-  // opts: { me: seat this phone controls (-1 = watching), face: dice face while rolling, timer: html, results: html }
+  // opts: { me: seat this phone controls (-1 = watching; the opposite seat is yours too when two play Teams), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.mludo-board')) return;
     const dk = container.querySelector('.ludo-dock');
@@ -370,7 +407,9 @@ const MegaView = (() => {
       const [x, y] = place(G, st, pi, ti), k = x.toFixed(2) + ',' + y.toFixed(2);
       (groups.get(k) || groups.set(k, []).get(k)).push({ pi, ti, x, y });
     }));
-    const myTurn = opts.me === st.turn && !st.over;
+    const duo = MEGA.duo(st), mine = pi => pi === opts.me || (duo && MEGA.sameSide(st, opts.me, pi)), partner = pi => !mine(pi) && MEGA.sameSide(st, opts.me, pi);
+    const mv = MEGA.mover(st, st.turn), helping = mv !== st.turn;   // mv: the colour that moves this turn, the partner's when helping
+    const myTurn = mine(st.turn) && !st.over;
     const movable = new Set(myTurn && st.phase === 'pick' ? st.movable : []);
     groups.forEach(list => list.forEach((o, i) => {
       const node = container.querySelector(`.token[data-p="${o.pi}"][data-t="${o.ti}"]`); if (!node) return;
@@ -383,14 +422,14 @@ const MegaView = (() => {
       node.style.left = (pct(o.x) + off[0] * unit) + '%';
       node.style.top = (pct(o.y) + off[1] * unit) + '%';
       node.classList.toggle('small', n > 1 && !inYard);
-      const canMove = o.pi === st.turn && movable.has(o.ti);
+      const canMove = o.pi === mv && movable.has(o.ti);
       node.classList.toggle('movable', canMove);
       node.classList.toggle('done', tk.h === 5);
       node.classList.toggle('on-safe', tk.t >= 0 && tk.h < 0 && G.safe.has(MEGA.cell(G, o.pi, tk.t)));
       node.hidden = st.players[o.pi].kind === 'none';
       node.disabled = !canMove;
       const where = tk.h === 5 ? 'finished' : tk.h >= 0 ? 'in the home column' : tk.t < 0 ? 'in the yard' : G.safe.has(MEGA.cell(G, o.pi, tk.t)) ? 'on a safe square' : 'on the track';
-      node.setAttribute('aria-label', `${col(o.pi).name} token ${o.ti + 1}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
+      node.setAttribute('aria-label', `${col(o.pi).name} token ${o.ti + 1}${!st.teams ? '' : mine(o.pi) ? ' (yours)' : partner(o.pi) ? ' (your partner’s)' : ''}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
     }));
     const T = st.tokens || 4;
     const put = (sel, html) => { const n = container.querySelector(sel); if (n._html !== html) { n.innerHTML = html; n._html = html; } };   // the dice redraws 14 times a second: leave what didn't change alone
@@ -398,9 +437,9 @@ const MegaView = (() => {
       const p = st.players[pi];
       if (p.kind === 'none') return '';
       const home = p.tokens.filter(t => t.h === 5).length;
-      return `<div class="lp c-${col(pi).id}${st.turn === pi && !st.over ? ' active' : ''}${pi === opts.me ? ' me' : ''}">
-        <span class="sw"></span><b>${esc(p.name)}${pi === opts.me && p.name !== 'You' ? ' (you)' : ''}</b>
-        <small>${p.rank ? MEGA.medal(p.rank) : `<span aria-hidden="true">${home}/${T}</span><span class="sr-only">${home} of ${T} home</span>${st.killRule && !p.kills ? ' 🔒' : ''}`}</small></div>`;
+      return `<div class="lp c-${col(pi).id}${(duo ? mv : st.turn) === pi && !st.over ? ' active' : ''}${mine(pi) ? ' me' : ''}">
+        <span class="sw"></span><b>${duo ? `<span class="sr-only">${col(pi).name}: </span>` : ''}${partner(pi) ? '<span aria-hidden="true">🤝 </span><span class="sr-only">Your partner: </span>' : ''}${esc(p.name)}${mine(pi) && p.name !== 'You' ? ' (you)' : ''}</b>
+        <small>${p.rank ? MEGA.medal(p.rank) : `<span aria-hidden="true">${home}/${T}</span><span class="sr-only">${home} of ${T} home</span>${st.killRule && !MEGA.kills(st, pi) ? ' 🔒' : ''}`}</small></div>`;
     };
     const seats = st.players.map((_, i) => i).filter(i => st.players[i].kind !== 'none');
     const half = Math.ceil(seats.length / 2);
@@ -410,43 +449,50 @@ const MegaView = (() => {
     st.players.forEach((p, k) => {
       const [, nm, bot] = /^(.*?)( 🤖)?$/su.exec(p.kind === 'none' ? '' : p.name);   // the computer mark stays when the name is cut short
       put(`.mp-name[data-k="${k}"]`, `<b>${esc(nm)}</b>${bot ? '<i>🤖</i>' : ''}`);
-      container.querySelector(`.mp-turn[data-k="${k}"]`).classList.toggle('on', st.turn === k && !st.over);
+      container.querySelector(`.mp-turn[data-k="${k}"]`).classList.toggle('on', mv === k && !st.over);
     });
     const dock = container.querySelector('.ludo-dock');
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;
     const cur = st.players[st.turn];
-    put('.ludo-msg', `${esc(myTurn && st.phase === 'roll' ? 'Your turn — tap the dice' : myTurn && st.phase === 'pick' ? 'Tap a glowing token to move' : st.msg)}${opts.timer || ''}`);
-    put('.turn-chip', `<span class="sw c-${col(st.turn).id}"></span>${esc(cur.name)}`);
+    const colour = col(mv).name, homeFirst = helping ? `${duo ? col(st.turn).name + ' is' : 'You’re'} all home — ` : '';
+    const rollMsg = helping ? `${homeFirst}roll for ${colour}` : duo ? `Your turn — roll for ${colour}` : 'Your turn — tap the dice';
+    const pickMsg = helping ? `${homeFirst}tap a glowing ${colour} token` : duo ? `Tap a glowing ${colour} token to move` : 'Tap a glowing token to move';
+    put('.ludo-msg', `${esc(myTurn && st.phase === 'roll' ? rollMsg : myTurn && st.phase === 'pick' ? pickMsg : st.msg)}${opts.timer || ''}`);
+    put('.turn-chip', `<span class="sw c-${col(mv).id}"></span>${duo || helping ? `${colour} · ` : ''}${esc(cur.name)}`);
     const die = container.querySelector('.ludo-die');
-    die.className = `ludo-die c-${col(st.turn).id}${st.rolling ? ' rolling' : ''}${myTurn && st.phase === 'roll' && !st.rolling ? ' ready' : ''}`;
+    die.className = `ludo-die c-${col(mv).id}${st.rolling ? ' rolling' : ''}${myTurn && st.phase === 'roll' && !st.rolling ? ' ready' : ''}`;
     setDie(die, st.rolling ? (opts.face || 1) : st.dice || 6);
     const canRoll = myTurn && st.phase === 'roll' && !st.rolling;
-    const lr = st.lastRoll, who = x => x === opts.me ? 'You' : st.players[x].name;
+    const lr = st.lastRoll, forCol = x => duo || (st.teams && helping) ? ` for ${col(x).name}` : '', who = x => mine(x) ? 'You' : st.players[x].name;
     die.disabled = !canRoll;
-    die.setAttribute('aria-label', st.rolling ? `${who(st.turn)} ${st.turn === opts.me ? 'are' : 'is'} rolling the dice`
-      : canRoll ? 'Roll the dice'
-      : lr ? `Dice shows ${lr.n}, rolled by ${who(lr.pi)}${st.phase === 'roll' ? `. Waiting for ${who(st.turn)} to roll` : ''}`
-      : `Dice not available — ${who(st.turn)}${st.turn === opts.me ? '' : '’s'} turn`);
+    die.setAttribute('aria-label', st.rolling ? `${who(st.turn)} ${mine(st.turn) ? 'are' : 'is'} rolling the dice${forCol(mv)}`
+      : canRoll ? `Roll the dice${forCol(mv)}`
+      : lr ? `Dice shows ${lr.n}, rolled by ${who(lr.pi)}${st.phase === 'roll' ? `. Waiting for ${who(st.turn)} to roll${forCol(mv)}` : ''}`
+      : `Dice not available — ${who(st.turn)}${mine(st.turn) ? '' : '’s'} turn`);
     const live = container.querySelector('#ludo-live');
     if (live) {
       const seen = live._roll;
       if (seen === undefined) live._roll = lr ? lr.no : 0;
       else if (!st.rolling && lr && lr.no !== seen) {
         live._roll = lr.no;
-        const n = lr.n, nm = who(lr.pi), me = lr.pi === opts.me;
+        const six = lr.n === 6, n = lr.n + (duo || (lr.mi ?? lr.pi) !== lr.pi ? ` for ${col(lr.mi).name}` : ''), nm = who(lr.pi), me = mine(lr.pi);
         live.textContent = lr.lost ? `${nm} rolled a ${n} — three sixes in a row, ${me ? 'your' : 'their'} turn is lost.`
-          : !lr.moves ? `${nm} rolled a ${n}. No legal move${n === 6 ? ', but a six rolls again' : ''}.`
+          : !lr.moves ? `${nm} rolled a ${n}. No legal move${six ? ', but a six rolls again' : ''}.`
           : me && lr.pick ? `You rolled a ${n}. Move required: choose a highlighted token.`
           : me ? `You rolled a ${n}. Your token moves automatically.`
           : `${nm} rolled a ${n}.`;
       } else if (canRoll && live._turn !== `${st.turn}:${lr ? lr.no : 0}`) {
         live._turn = `${st.turn}:${lr ? lr.no : 0}`;
-        live.textContent = 'Your turn: roll the dice.';
+        live.textContent = `Your turn: ${homeFirst ? homeFirst.replace(' — ', ', ') : ''}roll the dice${forCol(mv)}.`;
       }
     }
   }
   function resultsHTML(st, buttons = '') {
+    if (st.teams) {   // one row per side, with both colours
+      const rows = MEGA.sides(st).map(s => ({ s, p: st.players[s[0]], names: [...new Set(s.map(i => st.players[i].name))] })), w = rows[0].names;
+      return `<div class="ludo-results"><h3>🏆 ${w[0] === 'You' && w.length < 2 ? 'You win!' : esc(w.join(' & ')) + (w.length > 1 ? ' win!' : ' wins!')}</h3>${rows.map(r => `<div class="lp c-${col(r.s[0]).id}"><span class="lp-sws">${r.s.map(i => `<span class="c-${col(i).id}"><span class="sw"></span></span>`).join('')}</span><span class="sr-only">${r.s.map(i => col(i).name).join(' and ')}: </span><b>${esc(r.names.join(' & '))}</b><small>${MEGA.medal(r.p.rank)}</small></div>`).join('')}${buttons}</div>`;
+    }
     const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank);
     return `<div class="ludo-results"><h3>🏆 ${order[0].name === 'You' ? 'You win!' : esc(order[0].name) + ' wins!'}</h3>${order.map(p => `<div class="lp c-${col(p.color).id}"><span class="sw"></span><b>${esc(p.name)}</b><small>${MEGA.medal(p.rank)}</small></div>`).join('')}${buttons}</div>`;
   }
@@ -461,7 +507,8 @@ const MegaLudo = (() => {
   const CPU = ['Raju 🤖', 'Meena 🤖', 'Arjun 🤖', 'Priya 🤖', 'Kabir 🤖', 'Nisha 🤖', 'Vikram 🤖'];
   let el = null, game = null, waiter = null, face = 1, rollTimer = null;
   let setup = load('setup') || {};
-  setup = { players: Math.min(MEGA.MAX, Math.max(2, +setup.players || 6)), tokens: [2, 3, 4].includes(+setup.tokens) ? +setup.tokens : 4, killRule: !!setup.killRule };
+  setup = { players: Math.min(MEGA.MAX, Math.max(2, +setup.players || 6)), tokens: [2, 3, 4].includes(+setup.tokens) ? +setup.tokens : 4, killRule: !!setup.killRule, teams: setup.teams === true };
+  const teamsOn = () => setup.teams && MEGA.canTeam(setup.players);   // an odd number of players leaves the choice alone, for when it is even again
 
   function load(k) { try { return JSON.parse(localStorage.getItem(KEY + '.' + k)); } catch { return null; } }
   function save() { try { if (game) localStorage.setItem(KEY + '.game', JSON.stringify(game.st)); localStorage.setItem(KEY + '.setup', JSON.stringify(setup)); } catch {} }
@@ -470,10 +517,10 @@ const MegaLudo = (() => {
     update() { save(); render(); },
     decide(pi, phase) { return new Promise(r => { waiter = { r, phase }; render(); }); },
     fx(name, pi, rank) {
-      const mine = game && game.st.players[pi]?.kind === 'human';
+      const mine = game && (game.st.players[pi]?.kind === 'human' || (name === 'finish' && MEGA.sameSide(game.st, 0, pi)));
       if (name === 'dice') Sfx.dice(); else if (name === 'hop') Sfx.hop(); else if (name === 'capture') Sfx.capture(); else if (name === 'home') Sfx.win();
       else if (name === 'lose' && mine) Sfx.lose();
-      else if (name === 'finish' && mine) UI.burst(rank === 1 ? 'You win!' : ['', '', '2nd place!', '3rd place!'][rank] || 'Finished!', rank === 1 ? 'big' : 'win');
+      else if (name === 'finish' && mine) UI.burst(rank === 1 ? (game.st.teams && !MEGA.duo(game.st) ? 'Your team wins!' : 'You win!') : ['', '', '2nd place!', '3rd place!'][rank] || 'Finished!', rank === 1 ? 'big' : 'win');
     },
   };
   function render() {
@@ -488,7 +535,8 @@ const MegaLudo = (() => {
     MegaView.update(el, game.st, { me: 0, face, results: MegaView.resultsHTML(game.st, '<div class="act-row"><button class="b b-ghost" data-l="menu">Setup</button><button class="b b-raise" data-l="again">Play again</button></div>') });
   }
   function renderSetup() {
-    const L = MEGA.layout(setup.players);
+    const L = MEGA.layout(setup.players), even = MEGA.canTeam(setup.players), T = teamsOn(), n = setup.players;
+    const teamHint = n === 2 ? 'You play Red and Yellow against one computer with Green and Blue. ' : `You and ${CPU[n / 2 - 1].replace(' 🤖', '')}, who sits opposite, are partners, in ${n / 2} teams of two. `;
     el.innerHTML = `<div class="ludo-setup mludo-setup">
       <div class="ludo-hero">${MEGA.COLORS.slice(0, L.arms).map(c => `<span class="token t-${c.id} static"></span>`).join('')}</div>
       <h2 class="wordmark small">Mega Ludo</h2>
@@ -498,10 +546,11 @@ const MegaLudo = (() => {
       <div class="or"><span>or play against the computer</span></div>
       <div class="opts">
         <label>Players <span class="stepper"><button data-s="-1" aria-label="Fewer players" ${setup.players <= 2 ? 'disabled' : ''}>−</button><b>${setup.players}</b><button data-s="1" aria-label="More players" ${setup.players >= MEGA.MAX ? 'disabled' : ''}>+</button></span></label>
+        ${even ? `<label>Format <span class="seg mini" role="group" aria-label="Format"><button type="button" data-teams="0" class="${T ? '' : 'on'}" aria-pressed="${!T}">${n === 2 ? '1 colour' : 'Solo'}</button><button type="button" data-teams="1" class="${T ? 'on' : ''}" aria-pressed="${T}">${n === 2 ? '2 colours' : 'Teams'}</button></span></label>` : ''}
         <label>Tokens each <span class="seg mini">${[2, 3, 4].map(n => `<button data-tok="${n}" class="${setup.tokens === n ? 'on' : ''}">${n}</button>`).join('')}</span></label>
         <label class="check"><input type="checkbox" id="kill-rule" ${setup.killRule ? 'checked' : ''}> Must capture a token before entering home</label>
       </div>
-      <p class="hint small">You and ${setup.players - 1} computer player${setup.players > 2 ? 's' : ''} on ${L.arms === 8 ? 'an' : 'a'} ${L.arms}-armed board. A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${setup.players > 4 ? ' Big tables are long — fewer tokens each makes a quicker game.' : ''}</p>
+      <p class="hint small">${T ? `${teamHint}Partners never capture each other; the first side with all ${2 * setup.tokens} tokens home wins. ` : ''}You and ${setup.players - 1} computer player${setup.players > 2 ? 's' : ''} on ${L.arms === 8 ? 'an' : 'a'} ${L.arms}-armed board. A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${setup.players > 4 ? ' Big tables are long — fewer tokens each makes a quicker game.' : ''}${even ? '' : ' Teams needs an even number of players.'}</p>
       ${resumable() ? '<button class="b b-ghost wide" data-l="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-l="start">Start game</button>
     </div>`;
@@ -510,14 +559,15 @@ const MegaLudo = (() => {
   function start(st) {
     if (el) el.scrollTop = 0;
     game?.stop(); waiter = null;
-    if (st) game = MegaLudoGame.restore(st, io);
+    if (st) { game = MegaLudoGame.restore(st, io); setup.teams = st.teams === true; }   // "Play again" after a resumed game is the same kind of game
     else {
-      const L = MEGA.layout(setup.players), n = L.arms;
+      const L = MEGA.layout(setup.players), n = L.arms, teams = teamsOn();
       const seats = Array.from({ length: n }, (_, i) => {
+        if (teams && setup.players === 2) return i % 2 ? { id: 'p1', kind: 'cpu', name: CPU[0] } : { id: 'p0', kind: 'human', name: 'You' };
         const at = L.seats.indexOf(i);
         return at < 0 ? { kind: 'none', name: 'Empty' } : at === 0 ? { kind: 'human', name: 'You' } : { kind: 'cpu', name: CPU[at - 1] };
       });
-      game = new MegaLudoGame({ seats, killRule: setup.killRule, tokens: setup.tokens }, io);
+      game = new MegaLudoGame({ seats, killRule: setup.killRule, tokens: setup.tokens, teams }, io);
     }
     el.innerHTML = '';
     save(); render(); game.run();
@@ -527,6 +577,7 @@ const MegaLudo = (() => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.s) { setup.players = Math.min(MEGA.MAX, Math.max(2, setup.players + +b.dataset.s)); save(); return renderSetup(); }
     if (b.dataset.tok) { setup.tokens = +b.dataset.tok; save(); return renderSetup(); }
+    if (b.dataset.teams) { setup.teams = b.dataset.teams === '1'; save(); renderSetup(); el.querySelector('[data-teams].on')?.focus(); return; }
     const l = b.dataset.l;
     if (l === 'start' || l === 'again') { setup.killRule = el.querySelector('#kill-rule')?.checked ?? setup.killRule; return start(); }
     if (l === 'resume' && resumable()) return start(load('game'));
@@ -535,7 +586,7 @@ const MegaLudo = (() => {
     if (b.classList.contains('ludo-die') && waiter.phase === 'roll') { const w = waiter; waiter = null; w.r('roll'); return; }
     if (b.classList.contains('token') && waiter.phase === 'pick') {
       const pi = +b.dataset.p, ti = +b.dataset.t;
-      if (pi === game.st.turn && game.st.movable.includes(ti)) { const w = waiter; waiter = null; w.r(ti); }
+      if (pi === MEGA.mover(game.st, game.st.turn) && game.st.movable.includes(ti)) { const w = waiter; waiter = null; w.r(ti); }
     }
   }
   function onChange(e) { if (e.target.id === 'kill-rule') { setup.killRule = e.target.checked; save(); } }

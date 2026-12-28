@@ -259,8 +259,8 @@
 /* 7–8 players: four badges a row, so the name sits above the count instead of being squeezed */
 .mludo[data-players="7"] .ludo-players .lp, .mludo[data-players="8"] .ludo-players .lp { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 0; align-items: center; }
 .mludo[data-players="7"] .lp .sw, .mludo[data-players="8"] .lp .sw { grid-row: 1 / span 2; }
-.mludo[data-players="7"] .lp small, .mludo[data-players="8"] .lp small { margin-left: 0; font-size: 10.5px; }
-@media (min-width: 900px) and (orientation: landscape) { .mludo[data-players] .ludo-players .lp { display: flex; } .mludo[data-players] .lp small { margin-left: auto; } }
+.mludo[data-players="7"] .ludo-players .lp small, .mludo[data-players="8"] .ludo-players .lp small { margin-left: 0; font-size: 10.5px; }
+@media (min-width: 900px) and (orientation: landscape) { .mludo[data-players] .ludo-players .lp { display: flex; } .mludo[data-players] .ludo-players .lp small { margin-left: auto; } }
 
 /* Room lobby: the sticky Start bar runs flush to the bottom of the screen (no dark strip under it).
    The bar itself carries the home-indicator padding, so the page and body don't add it a second time. */

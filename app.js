@@ -535,7 +535,9 @@ const RULES = {
     'Roll a <b>6</b> to bring a token out of your yard onto your start square. Move a token by the number rolled.',
     'A <b>6</b>, a <b>capture</b> or getting a token <b>home</b> gives you another roll. Three 6s in a row lose your turn.',
     'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe</b> square (start squares and ★).',
-    'You need the exact number to reach the centre. Keep playing until everyone but one player is home — the order they finish is the ranking.'])],
+    'You need the exact number to reach the centre. Keep playing until everyone but one player is home — the order they finish is the ranking.',
+    'With 2, 4, 6 or 8 players you can play <b>Teams</b>. Partners sit <b>opposite each other</b>, never capture each other and may share a square. With two players, each has <b>two colours</b>.',
+    'In Teams, a player whose own tokens are all home rolls for their <b>partner’s tokens</b>. The first side with <b>all its tokens home</b> wins, and the others are placed by how many they have home.'])],
   business: ['Business', () => li([
     'Roll the dice and move. Land on an unowned city or utility to <b>buy it</b>; otherwise it can’t be bought by others.',
     'When you land on someone’s property you pay <b>rent</b>. Own every city of a colour to charge more and <b>build houses</b> (4 houses = a hotel).',
