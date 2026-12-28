@@ -39,6 +39,11 @@ Everything sits in the header:
 ## Run locally
     python3 -m http.server 8000   # then open http://localhost:8000
 
+## Switching apps during an online game
+Phones freeze a page while another app is in front. Coming back reconnects straight away and shows the current table; your seat is kept.
+Someone whose connection drops gets 30 seconds to return before a move is made for them (8 seconds a turn if they stay away).
+The host's phone runs the game: while the host is in another app everyone waits, and a turn that ran out meanwhile starts over.
+
 ## Install on your phone/desktop
 The site deploys to GitHub Pages automatically on every push to `main` (`.github/workflows/pages.yml`).
 One-time setup: repo **Settings → Pages → Source: GitHub Actions**. The app is then at

@@ -25,7 +25,7 @@ const RoomMemory = (() => {
 // How long and how often a guest keeps trying to get back into a room after the connection drops.
 const RoomRetry = {
   WINDOW: 10 * 60 * 1000,   // give up after about ten minutes
-  delay(n) { return n <= 1 ? 500 : n <= 10 ? 3000 : n <= 30 ? 5000 : 10000; },   // gentle backoff: 3s, then 5s, then 10s
+  delay(n) { return n <= 1 ? 500 : n <= 4 ? 1000 : n <= 10 ? 3000 : n <= 30 ? 5000 : 10000; },   // quick at first (the host may just be reloading), then gentle: 3s, 5s, 10s
   since(ms) {   // "45s", "1m 20s", "6m"
     const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60);
     return m < 1 ? `${s}s` : s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
