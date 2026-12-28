@@ -53,8 +53,9 @@ class BlackjackEngine {
   presence(id) {
     const p = this.pending;
     if (p && p.id === id) {
-      if (!this.room.member(id)?.online) this.armTimer(8000);
+      if (!this.room.member(id)?.online) this.armTimer(this.room.awayMs(id));
       else if (this.room.settings.timer > 0) this.armTimer(this.room.settings.timer * 1000);
+      else { clearTimeout(p.timer); this.turnUntil = null; this.update(); }   // back in time, and no turn clock: stop the countdown
     }
     if (this.phase === 'betting') this.checkBets();
   }
@@ -98,7 +99,7 @@ class BlackjackEngine {
     clearTimeout(p.timer);
     this.timerSeq = (this.timerSeq || 0) + 1; this.timerTotal = ms;
     this.turnUntil = Date.now() + ms;
-    p.timer = setTimeout(() => p.res({ type: 'stand', auto: true }), ms);
+    p.timer = turnTimer(p, ms, () => p.res({ type: 'stand', auto: true }), () => this.armTimer(this.room.member(p.id)?.online ? ms : this.room.awayMs(p.id)));
     this.update();
   }
 
@@ -134,7 +135,8 @@ class BlackjackEngine {
     this.betUntil = secs ? Date.now() + secs * 1000 : null;
     this.update();
     await new Promise(res => {
-      const t = secs ? setTimeout(res, secs * 1000) : null;
+      let t = null; const bets = {}, open = () => { t = turnTimer(bets, secs * 1000, res, () => { this.betUntil = Date.now() + secs * 1000; open(); this.update(); }); };
+      if (secs) open();
       this.betWaiter = () => { clearTimeout(t); res(); };
       this.checkBets();
     });
@@ -218,7 +220,7 @@ class BlackjackEngine {
     const a = await new Promise(res => {
       this.pending = { id: p.id, res, timer: null };
       const secs = this.room.settings.timer;
-      if (!this.room.member(p.id)?.online) this.armTimer(8000);
+      if (!this.room.member(p.id)?.online) this.armTimer(this.room.awayMs(p.id));
       else if (secs > 0) this.armTimer(secs * 1000);
       else { this.turnUntil = null; this.update(); }
     });

@@ -573,7 +573,7 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .ludo-hero { display: flex; justify-content: center; gap: 10px; padding-top: 8px; }
 .wordmark.small { font-size: 34px; text-align: center; margin: 0; }
 .ludo-setup .tagline { text-align: center; }
-.lp-name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.lp-name { display: flex; align-items: center; gap: 8px; font-weight: 700; } .lp-sws { display: flex; gap: 6px; } .lp-sws > span { display: flex; }
 .seg.mini { margin: 0; padding: 3px; } .seg.mini button { padding: 7px 12px; font: 700 12px var(--sans); }
 
 /* ---------- Business ---------- */

@@ -39,19 +39,28 @@ const MP = (() => {
   /* ---------- connection lifecycle ---------- */
   const myName = () => (idStore.getItem('cardroom.name') || '').trim();
 
+  let resuming = '', resumeTry = null;   // the room code being brought back after a reload; the next attempt when there was no network
   async function createRoom(resume) {
     const name = resume ? myName() : readName(); if (!name) return;
+    clearTimeout(resumeTry); resumeTry = null; resuming = resume ? resume.code : '';
     intentional = false; error = nameErr = joinErr = rejoinErr = ''; role = 'host'; status = 'connecting'; startSlow(); render();
-    host = new RoomHost({ id: myId, name }, onState, resume);
+    const h = host = new RoomHost({ id: myId, name }, onState, resume);
     host.onLocalEvent = onEvent;
     try {
-      code = await host.open();
+      const c = await h.open();
+      if (host !== h) return h.close();   // cancelled while it was opening
+      code = c; resuming = '';
       stopSlow(); status = 'room';
       keepDrop(SESSION);
       if (resume) toast(code !== resume.code ? 'Couldn’t reuse the old room code — friends need the new one' : host.recovering ? 'Room restored — the game carries on when everyone is back' : 'Room restored — back in the lobby');
       keepAwake();
     } catch (e) {
-      stopSlow(); host = null; role = null; status = 'home'; error = e.message; keepDrop(HOSTKEY);
+      if (host !== h) return;
+      host = null;
+      if (resume && e.kind === 'network') {   // no signal just now: the room is still saved, so keep trying instead of losing everybody's game
+        slow = true; render(); resumeTry = setTimeout(() => createRoom(resume), 4000); resumeRoom = resume; return;
+      }
+      stopSlow(); role = null; status = 'home'; error = e.message; resuming = ''; if (e.kind !== 'lib') keepDrop(HOSTKEY);
     }
     render();
   }
@@ -62,13 +71,17 @@ const MP = (() => {
     if (c.length !== 5) { joinErr = c.length ? `Room codes have 5 letters or numbers, and you typed ${c.length}. Check the code with the host.` : 'Enter the 5-character room code from the host, or tap Scan QR.'; return render(); }
     intentional = false; error = nameErr = joinErr = rejoinErr = joinDiag = stage = ''; role = 'guest'; code = c;
     if (status !== 'reconnecting') { status = 'connecting'; startSlow(); }
+    const n = ++joinNo; joinAt = Date.now();   // only the newest attempt counts: an older one may still be on its way
     render();
     try {
-      const cn = await Net.join(c, s => { stage = s; if (status === 'connecting') render(); });
-      if (intentional) return cn.close();
+      const cn = await Net.join(c, s => { stage = s; if (n === joinNo && status === 'connecting') render(); });
+      if (intentional || n !== joinNo) return cn.close();
+      joinAt = 0;
       attach(cn);
       cn.send({ t: 'hello', id: myId, name, secret: mySecret, proto: ROOM_PROTO });
     } catch (e) {
+      if (intentional || n !== joinNo) return;
+      joinAt = 0;
       if (status === 'reconnecting') return scheduleRetry();
       if (intentional) return;   // cancelled while it was still trying
       stopSlow(); role = null; status = 'home'; code = ''; joinDiag = e.detail || '';
@@ -119,18 +132,40 @@ const MP = (() => {
     clearInterval(watchdog);
     voice?.linkDown();
     if (intentional || role !== 'guest') return;
+    if (status !== 'reconnecting') { retryCount = 0; reconStart = Date.now(); retryFor = RoomRetry.WINDOW; }   // lost again before we were properly back: same wait
+    startReconnecting();
+  }
+  function startReconnecting() {
     status = 'reconnecting';
-    retryCount = 0; reconStart = Date.now();
-    clearInterval(reconTick); reconTick = setInterval(() => { if (status === 'reconnecting' && el) patch('#mp-status', statusBanner()); if (status === 'reconnecting' && el && !view) render(); }, 1000);
+    clearInterval(reconTick); reconTick = setInterval(() => { if (status === 'reconnecting' && el) render(); }, 1000);
     render();
     scheduleRetry();
   }
-  let retryCount = 0;
+  let retryCount = 0, retryFor = RoomRetry.WINDOW, joinNo = 0, joinAt = 0, hiddenAt = 0, wokeAt = 0, resumeRoom = null;
   function scheduleRetry() {
     clearTimeout(retry);
-    if (Date.now() - reconStart > RoomRetry.WINDOW) return stopTrying();
+    if (Date.now() - reconStart > retryFor) return stopTrying();
     render();
     retry = setTimeout(() => { if (status === 'reconnecting' && !intentional) joinRoom(code, true); }, RoomRetry.delay(++retryCount));
+  }
+  // Back from another app, or the network is back: phones freeze pages in the background, so check the line now rather than wait for a timer.
+  function wake(away = 0) {
+    const now = Date.now(); if (now - wokeAt < 800) return; wokeAt = now;
+    if (role === 'host') {
+      if (host) host.woke(away);
+      else if (resumeTry) createRoom(resumeRoom);
+      return;
+    }
+    if (role !== 'guest') return;
+    if (status === 'reconnecting') {
+      reconStart = now; retryCount = 0;   // time spent in the other app doesn't count as trying
+      if (joinAt && now - joinAt < 3000) return;   // an attempt has only just started
+      clearTimeout(retry); joinRoom(code, true);
+    } else if (status === 'room' && conn) {
+      if (now - lastPing > 13000) return conn.close();   // the host has given this line up: get a new one
+      const c = conn, before = lastPing; c.send({ t: 'sync' });
+      setTimeout(() => { if (conn === c && lastPing === before) c.close(); }, 5000);
+    }
   }
   // The retry window is over. Don't forget the room: the home screen keeps its "Rejoin" card.
   function stopTrying() {
@@ -145,7 +180,7 @@ const MP = (() => {
 
   function leave(reason, kind) {
     intentional = true; wasMyTurn = false; turnAttention(false, true);
-    clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick); stopSlow();
+    clearTimeout(retry); clearTimeout(resumeTry); resumeTry = null; resuming = ''; joinNo++; joinAt = 0; clearInterval(watchdog); clearInterval(reconTick); stopSlow();
     vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
@@ -289,8 +324,10 @@ const MP = (() => {
     if (document.visibilityState !== 'visible' || status !== 'room') return;
     keepAwake();
     voice?.visible();
-    if (role === 'guest' && conn && Date.now() - lastPing > 8000) conn.close(); // stale after the phone slept
   });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else { const ms = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0; wake(ms); } });
+  addEventListener('pageshow', e => { if (e.persisted) wake(60000); });   // the page was kept whole while another one was open
+  addEventListener('online', () => wake(60000));
   window.addEventListener('beforeunload', e => { if (role === 'host' && host) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- helpers ---------- */
@@ -349,7 +386,7 @@ const MP = (() => {
     if (status === 'home') return renderHome();
     if (status === 'connecting' || (status === 'room' && !view)) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
-      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? 'Creating your room…' : stage === 'link' ? `Found room ${esc(code)}. Connecting to the host’s phone…` : `Joining room ${esc(code)}…`}</p>
+      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? (resuming ? `Bringing back room ${esc(resuming)}…` : 'Creating your room…') : stage === 'link' ? `Found room ${esc(code)}. Connecting to the host’s phone…` : `Joining room ${esc(code)}…`}</p>
         <p class="slow" role="status">${!slow ? '' : stage === 'link' ? 'Taking longer than usual. The host is there, but the networks are slow to connect you.' : 'Taking longer than usual. Check your Wi-Fi or mobile data.'}</p>
         <button class="btn" data-c="cancel">Cancel</button>`);
     }
@@ -482,7 +519,7 @@ const MP = (() => {
           <label>Pause between hands ${opt('handPause', [5, 8, 12, 20], s.handPause || 8, v => v + ' sec')}</label>
           <label class="check"><input type="checkbox" data-set="blindsUp" ${s.blindsUp ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Tournament mode: blinds double every 10 hands</label>` : ''}
         ${gm === 'blackjack' ? `<label>Minimum bet ${opt('minBet', [5, 10, 25, 50, 100], s.minBet, fmt)}</label>` : ''}
-        ${gm === 'ludo' ? `${bots}<label class="check"><input type="checkbox" data-set="ludoKill" ${s.ludoKill === true ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Must capture before entering home</label>` : ''}
+        ${gm === 'ludo' ? `${bots}${n === 2 ? `<label>Format ${opt('ludoTeams', [false, true], s.ludoTeams === true, v => v ? 'Teams · 2 colours' : '1 colour each')}</label>` : ''}<label class="check"><input type="checkbox" data-set="ludoKill" ${s.ludoKill === true ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Must capture before entering home</label>` : ''}
         ${gm === 'megaludo' ? `${bots}<label>Tokens each ${opt('megaTokens', [2, 3, 4], s.megaTokens || 4)}</label><label class="check"><input type="checkbox" data-set="megaKill" ${s.megaKill === true ? 'checked' : ''} ${isHost ? '' : 'disabled'}> Must capture before entering home</label>` : ''}
         ${gm === 'catan' ? bots : ''}
         ${gm === 'tambola' ? `${bots}<label>Tickets each ${opt('tamTickets', [1, 2, 3], s.tamTickets)}</label>
@@ -500,7 +537,7 @@ const MP = (() => {
           <label>Game length ${opt('bizRounds', [0, 15, 25, 40], s.bizRounds, v => v ? v + ' rounds' : 'Until one is left')}</label>${bots}` : ''}
         ${gm === 'airhockey' || gm === 'foosball' || gm === 'mafia' ? '' : `<label>Turn timer ${opt('timer', [0, 15, 30, 60], s.timer, v => v ? v + ' sec' : 'Off')}</label>`}
       </div>
-      ${board ? `<p class="hint small">${({ ludo: 'One colour each. Roll a 6 to bring a token out.', megaludo: 'Up to 8 players, one colour each. The board gets a bigger arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.', lastcard: 'The Uno-style card game: match the colour, number or symbol and get rid of your cards first. Tap “Last card!” when you are down to one. Your cards stay private on your phone.', foosball: 'Table football in real time. With 2 players it is one against one. With 4 it is two pairs: players 1 and 2 mind goal and defence, their partners 3 and 4 the midfield and attack.', pool: 'With 2 players it is one against one. With 4 it is two pairs (players 1 and 3 against 2 and 4), taking turns to shoot.', mafia: 'Secret roles for 5 to 12 players. The phones are the narrator, so nobody has to sit out. The host plays too and sees no more than anyone else.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : gm === 'mafia' ? 'If someone’s phone drops, the game does not wait for them. If they leave, a computer takes over their secret role.' : gm === 'foosball' ? 'If someone drops out, the computer plays for them.' : 'If someone’s time runs out, a move is made for them.'}</p>`
+      ${board ? `<p class="hint small">${({ ludo: `${n !== 2 ? 'One colour each. With exactly 2 players you can also play Teams, two colours each.' : s.ludoTeams === true ? `Teams: ${esc(view.members[0].name)} plays Red and Yellow, ${esc(view.members[1].name)} plays Green and Blue. Your two colours never capture each other. The first to bring all 8 tokens home wins.` : 'One colour each, red against yellow. Pick Teams to play two colours each.'} Roll a 6 to bring a token out.`, megaludo: 'Up to 8 players, one colour each. The board has an arm for every player. Roll a 6 to bring a token out. Big tables take a while, so fewer tokens each makes a quicker game.', tambola: 'Everyone gets their own ticket(s) and the host calls the numbers. Claim a prize the moment you complete it. “Early Five” means the first five numbers you have marked.', rummy: 'Indian Rummy with 13 cards each. Your cards stay private on your phone. “Drop” means leaving a deal early for 20 points (40 if you have already drawn).', carrom: 'With 2 players it is one against one. With 4 it is two partnerships, and partners sit opposite each other.', airhockey: 'Real-time: with 2 players it is one against one. With 4 it is 2 against 2, and partners guard the left and right halves of their end.', sequence: 'Play a card, then put a chip on its space. Five chips in a row make a sequence. Teams sit alternately (players 1, 3, 5 against 2, 4, 6). Your cards stay private on your phone.', catan: 'Build roads and towns on the island and trade with friends. With 5 or 6 players the island is bigger, and everyone can build between turns. Your cards stay private on your phone.', business: 'Buy cities, collect rent and outlast the others.', lastcard: 'The Uno-style card game: match the colour, number or symbol and get rid of your cards first. Tap “Last card!” when you are down to one. Your cards stay private on your phone.', foosball: 'Table football in real time. With 2 players it is one against one. With 4 it is two pairs: players 1 and 2 mind goal and defence, their partners 3 and 4 the midfield and attack.', pool: 'With 2 players it is one against one. With 4 it is two pairs (players 1 and 3 against 2 and 4), taking turns to shoot.', mafia: 'Secret roles for 5 to 12 players. The phones are the narrator, so nobody has to sit out. The host plays too and sees no more than anyone else.' })[gm]} Everyone plays on their own phone. ${gm === 'airhockey' ? 'If someone drops out, a computer minds their mallet until they are back.' : gm === 'mafia' ? 'If someone’s phone drops, the game does not wait for them. If they leave, a computer takes over their secret role.' : gm === 'foosball' ? 'If someone drops out, the computer plays for them.' : 'If someone’s time runs out, a move is made for them.'}</p>`
         : isHost && ['poker', 'blackjack'].includes(gm) ? (N ? '<p class="hint small">Everyone starts with the same chips. Whoever wins the most in this game gets the most points.</p>' : '<p class="hint small">Changing starting chips resets everyone’s chips.</p>') : ''}`);
     const nightBad = N && !N.started ? N.games.find(g => nightBots(g, people, N.bots) === null) : null, nightWhy = !N || N.started ? '' : N.games.length < 2 ? 'Pick at least 2 games.' : nightBad ? `${GAME_LIMITS[nightBad].name} doesn’t work with ${people} ${people === 1 ? 'person' : 'people'}. Take it off the list.` : '';
     const bar = isHost && N
@@ -547,7 +584,7 @@ const MP = (() => {
   const statusBanner = () => {
     let h = '';
     if (status === 'reconnecting') {
-      const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : 'Host is away - waiting for them to come back';
+      const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : Date.now() - reconStart < 8000 ? 'Getting you back into the game…' : 'Can’t reach the host - they may be in another app';
       h += `<div class="banner" role="status"><b>${away}</b><small>Connection lost - reconnecting… trying for ${RoomRetry.since(Date.now() - reconStart)}. Your seat is kept.</small></div>`;
     }
     if (view && view.recovering) {
@@ -600,7 +637,7 @@ const MP = (() => {
     }
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo}${view.night?.started ? `/${view.night.hands}` : ''} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack${view.night?.started ? ` · Round ${Math.max(1, g.round)}/${view.night.hands}` : ''} · Min bet ${fmt(g.minBet)}`
-        : g.kind === 'ludo' ? '🎲 Ludo' : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
+        : g.kind === 'ludo' ? `🎲 Ludo${g.st.teams ? ' · Teams' : ''}` : g.kind === 'megaludo' ? '🪐 Mega Ludo' : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
     const info = `${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}`, tools = EMO_BTN() + vcTopButtons();
     setTitle(info); headTools(sideways.matches ? tools : '');
     patch('#g-top', `<span>${info}</span>${sideways.matches ? '' : `<span class="g-top-r">${tools}</span>`}`);
@@ -844,6 +881,7 @@ const MP = (() => {
     }
     if (g.kind === 'ludo' || g.kind === 'megaludo') {
       if (b.classList.contains('ludo-die')) { send({ t: 'act', a: { type: 'roll' } }); return true; }
+      if (g.kind === 'ludo' && b.classList.contains('token') && LUDO.sameSide(g.st, g.me, +b.dataset.p)) { send({ t: 'act', a: { type: 'pick', ti: +b.dataset.t, p: +b.dataset.p } }); return true; }
       if (b.classList.contains('token') && +b.dataset.p === g.me) { send({ t: 'act', a: { type: 'pick', ti: +b.dataset.t } }); return true; }
       return b.classList.contains('token');
     }
@@ -1312,7 +1350,7 @@ const MP = (() => {
   function onChange(e) {
     const t = e.target;
     if (t.dataset.night) return send({ t: 'night', op: t.dataset.night, n: +t.value });
-    if (t.dataset.set) send({ t: 'settings', patch: { [t.dataset.set]: t.type === 'checkbox' ? t.checked : +t.value } });
+    if (t.dataset.set) send({ t: 'settings', patch: { [t.dataset.set]: t.type === 'checkbox' ? t.checked : /^(true|false)$/.test(t.value) ? t.value === 'true' : +t.value } });
   }
   function onInput(e) {
     if (e.target.dataset.vcvol) { voice?.setPeerVolume(e.target.dataset.vcvol, +e.target.value / 100); return; }
@@ -1344,7 +1382,10 @@ const MP = (() => {
       const hs = keepRead(HOSTKEY);
       if (hs && hs.code && myName()) { render(); createRoom(hs); return; }
       const saved = keepRead(SESSION);
-      if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true, true); return; }
+      if (saved && saved.code && myName()) {   // the app was closed or refreshed: keep trying for a while, the host's phone may be on its way back too
+        role = 'guest'; code = saved.code; intentional = false; retryCount = 0; reconStart = Date.now(); retryFor = 90000;
+        startReconnecting(); return;
+      }
     }
     render();
   }

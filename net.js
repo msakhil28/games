@@ -25,7 +25,7 @@ const RoomMemory = (() => {
 // How long and how often a guest keeps trying to get back into a room after the connection drops.
 const RoomRetry = {
   WINDOW: 10 * 60 * 1000,   // give up after about ten minutes
-  delay(n) { return n <= 1 ? 500 : n <= 10 ? 3000 : n <= 30 ? 5000 : 10000; },   // gentle backoff: 3s, then 5s, then 10s
+  delay(n) { return n <= 1 ? 500 : n <= 4 ? 1000 : n <= 10 ? 3000 : n <= 30 ? 5000 : 10000; },   // quick at first (the host may just be reloading), then gentle: 3s, 5s, 10s
   since(ms) {   // "45s", "1m 20s", "6m"
     const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60);
     return m < 1 ? `${s}s` : s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
@@ -172,26 +172,30 @@ const Net = (() => {
     c.on('open', () => { if (over) return; end('open'); trace.route(); onConn(wrapPeerConn(c)); });
     c.on('error', () => end('failed')); c.on('close', () => end('failed'));
   }
-  async function hostPeer(onConn, want, onAttempt) {
+  // key: a private password for the room code at the room service. A host that reloads with the same key gets its code back at once.
+  async function hostPeer(onConn, want, onAttempt, key) {
     await Ice.refresh();
     const fresh = setInterval(() => Ice.refresh(), 10 * 60000);   // relay passwords run out: keep them current for friends who join later
     return new Promise((resolve, reject) => {
       if (typeof Peer === 'undefined') return reject(fail('lib', LIB));
       let tries = 0, wantTries = 0;
       const attempt = () => {
-        const code = want && wantTries <= 10 ? want : newCode();
-        const peer = new Peer(PREFIX + code, peerOpts);
+        const code = want && wantTries <= 40 ? want : newCode();
+        const peer = new Peer(PREFIX + code, key ? { ...peerOpts, token: key } : peerOpts);
         let opened = false;
         peer.on('open', () => {
           opened = true;
-          resolve({ code, close: () => { clearInterval(fresh); peer.destroy(); } });
+          resolve({ code, close: () => { clearInterval(fresh); peer.destroy(); },
+            // Back from another app: the line to the room service may be dead without the browser having noticed, and then nobody can
+            // get back in. Open a new one. Phones that are already connected don't use it, so they are not disturbed.
+            refresh: () => { if (peer.destroyed) return; if (peer.disconnected) peer.reconnect(); else if (peer.open) peer.disconnect(); } });
         });
         peer.on('connection', c => watchJoin(c, onConn, onAttempt));
-        peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => !peer.destroyed && peer.reconnect(), 1500); });
+        peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, opened ? 500 : 1500); });
         peer.on('error', e => {
           if (opened) return console.warn('peer error', e.type);
           peer.destroy();
-          if (e.type === 'unavailable-id' && want && wantTries < 10) { wantTries++; setTimeout(attempt, 1500); }   // the old tab's id lingers for a few seconds after a reload
+          if (e.type === 'unavailable-id' && want && wantTries < 40) { wantTries++; setTimeout(attempt, 1500); }   // the old page's id can linger for up to a minute; a new code would strand everyone
           else if (e.type === 'unavailable-id' && ++tries < 5) attempt();
           else { clearInterval(fresh); reject(e.type === 'network' || e.type === 'server-error' ? fail('network', NET)
             : fail('other', 'Couldn’t create the room (' + e.type + '). Close other Card Room tabs, then try again.')); }
@@ -267,7 +271,7 @@ const Net = (() => {
       } else if (m.kind === 'data') conns.get(m.from)?._h.data.forEach(f => f(m.data));
       else if (m.kind === 'bye') { const c = conns.get(m.from); conns.delete(m.from); c && c._remoteClosed(); }
     };
-    return Promise.resolve({ code, close: () => { conns.forEach(c => c.close()); bc.close(); } });
+    return Promise.resolve({ code, refresh() {}, close: () => { conns.forEach(c => c.close()); bc.close(); } });
   }
   function joinLocal(code) {
     return new Promise((resolve, reject) => {
@@ -291,7 +295,7 @@ const Net = (() => {
 
   return {
     local: LOCAL,
-    host: (onConn, want, onAttempt) => (LOCAL ? hostLocal : hostPeer)(onConn, want, onAttempt),
+    host: (onConn, want, onAttempt, key) => (LOCAL ? hostLocal : hostPeer)(onConn, want, onAttempt, key),
     join: (code, onStage) => (LOCAL ? joinLocal : joinPeer)(code.toUpperCase().replace(/[^A-Z0-9]/g, ''), onStage),
   };
 })();

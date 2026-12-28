@@ -1,4 +1,4 @@
-// Mega Ludo — Ludo for 2 to 8 players on a star-shaped board with one arm per player.
+// Mega Ludo — Ludo for 2 to 8 players on a many-sided board with one full Ludo arm per player.
 // Same rules as the classic game (kept separate, so classic Ludo is untouched):
 //  • a 6 brings a token out        • 6, a capture or reaching home earns another roll
 //  • three 6s in a row lose the turn • start squares and stars are safe
@@ -15,52 +15,95 @@ const MEGA = (() => {
   const MAX = 8;
   const r3 = x => Math.round(x * 1000) / 1000;
   const cache = {};
-  // One arm per colour, arm 0 at the bottom, going clockwise. In an arm's own frame, u runs outwards from the centre and v
-  // across it (v = −1 is the counter-clockwise lane, +1 the clockwise lane, 0 the home column).
+  // The board, in squares, centred on 0,0 with y pointing down. The middle is a polygon with one side per arm, three squares long;
+  // on every side stands a classic arm, 3 wide and 6 long, and the wedge between two arms is a yard with a name band on its rim.
+  // In an arm's own frame, u runs outwards from the centre and v across it (v = −1 is the counter-clockwise lane, +1 the
+  // clockwise lane, 0 the home column). A colour's yard is on the clockwise side of its arm; yard 0 is at the bottom.
   //   ring, per arm:  S cells going out along v=−1 · 3 cells round the tip · S cells coming back along v=+1
   //   a colour starts on the first cell after its tip, and turns into its home column at the middle of its own tip
+  const S = 5, B = 2 * S + 3, BAND = 1.15, ROUND = .3;   // ROUND: the white panels in the yards get their round corners from a stroke this far out
+  // move every edge of a convex polygon (clockwise on screen) inwards by d
+  function inset(poly, d) {
+    const n = poly.length, edge = i => {
+      const [a, b] = [poly[i % n], poly[(i + 1) % n]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+      return [nx, ny, nx * a[0] + ny * a[1] + d];
+    };
+    return poly.map((_, i) => { const [a, b, c] = edge(i + n - 1), [e, g, h] = edge(i), det = a * g - b * e; return [(c * g - b * h) / det, (a * h - c * e) / det]; });
+  }
   function board(arms) {
     if (cache[arms]) return cache[arms];
-    const S = arms <= 5 ? 5 : 4, B = 2 * S + 3, M = arms * B, phi = 2 * Math.PI / arms;
-    // where the first lane cell sits: neighbouring arms must be one diagonal step apart (the classic board has √2)
-    const gap = u => 2 * Math.hypot(u, 1) * Math.sin(phi / 2 - Math.atan(1 / u));
-    let lo = 1 / Math.tan(phi / 2) + 1e-6, hi = 40;
-    for (let i = 0; i < 70; i++) { const mid = (lo + hi) / 2; if (gap(mid) < Math.SQRT2) lo = mid; else hi = mid; }
-    const u0 = r3((lo + hi) / 2);
-    const th = k => Math.PI / 2 + k * phi;
+    const M = arms * B, phi = 2 * Math.PI / arms, square = arms === 4;
+    const rc = 1.5 / Math.tan(phi / 2), u0 = rc + .5, U = rc + S + 1;   // distance from the centre to the polygon's side, the first lane square, the arm's end
+    const th = k => Math.PI / 2 - (square ? 0 : phi / 2) + k * phi;      // four arms point up, down, left and right, like the classic board
     const pt = (k, u, v) => { const a = th(k), c = Math.cos(a), s = Math.sin(a); return [r3(u * c - v * s), r3(u * s + v * c)]; };
-    const ring = [], ringArm = [];
+    const deg = k => r3(th(k) * 180 / Math.PI);
+    const ring = [], ringArm = [], starts = [], safe = new Set(), stars = new Set(), home = [], end = [];
     const add = (k, u, v) => { ring.push(pt(k, u, v)); ringArm.push(k); };
     for (let k = 0; k < arms; k++) {
       for (let i = 0; i < S; i++) add(k, u0 + i, -1);
       for (const v of [-1, 0, 1]) add(k, u0 + S, v);
       for (let i = 0; i < S; i++) add(k, u0 + S - 1 - i, 1);
+      const s = k * B + S + 3, st = k * B + 3; starts.push(s); safe.add(s); safe.add(st); stars.add(st);
+      home.push([0, 1, 2, 3, 4].map(i => pt(k, u0 + S - 1 - i, 0)));
+      end.push(pt(k, rc - .5, 0));
     }
-    const starts = [], safe = new Set(), stars = new Set();
-    for (let k = 0; k < arms; k++) { const s = k * B + S + 3, st = k * B + 3; starts.push(s); safe.add(s); safe.add(st); stars.add(st); }
-    const homeU = i => u0 + S - 1 - i, endU = homeU(4) - 1;
-    const home = [], end = [], yard = [];
-    const rho = Math.max((1.5 + 1.75) / Math.sin(phi / 2), 0.72 * (u0 + S + 1));
-    const D = Math.min(4.4, 2 * (rho * Math.sin(phi / 2) - 1.75));
+    // yards: `yardPoly` the coloured wedge, `band` the name band, `homePoly` both together, `panel` the white inside, `yard` where the tokens gather
+    const yard = [], yardPoly = [], band = [], homePoly = [], panel = [], label = [], yardR = [];
     for (let k = 0; k < arms; k++) {
-      home.push([0, 1, 2, 3, 4].map(i => pt(k, homeU(i), 0)));
-      end.push(pt(k, endU, 0));
-      const a = th(k) + phi / 2;
-      yard.push([r3(rho * Math.cos(a)), r3(rho * Math.sin(a))]);
+      if (square) {
+        const [x, y] = pt(k, 4.5, 4.5), dn = y > 0 ? 1 : -1, box = (cx, cy, w, h) => [[cx - w, cy - h], [cx + w, cy - h], [cx + w, cy + h], [cx - w, cy + h]];
+        const bh = BAND / 2, by = y + dn * (3 - bh), py = y - dn * bh;
+        homePoly.push(box(x, y, 3, 3)); yardPoly.push(box(x, py, 3, 3 - bh)); band.push(box(x, by, 3, bh));
+        yard.push([r3(x), r3(py)]); yardR.push(1.95); panel.push(box(x, py, 1.95 - ROUND, 1.95 - ROUND)); label.push({ at: [x, by], rot: 0, w: 6 });
+        continue;
+      }
+      const a = th(k) + phi / 2, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [u * c - v * s, u * s + v * c];
+      const apex = 1.5 / Math.sin(phi / 2), len = S + 1, h = len * Math.cos(phi / 2), w = len * Math.sin(phi / 2);   // the wedge: two arm sides and the rim
+      const r = h * w / (w + len), tri = [at(apex, 0), at(apex + h, -w), at(apex + h, w)], rs = Math.min(1.12, r - .44);
+      yard.push(at(apex + h - r, 0).map(r3)); yardR.push(rs); yardPoly.push(tri); panel.push(inset(tri, r - rs + ROUND));
+      const o1 = at(apex + h + BAND, -w), o2 = at(apex + h + BAND, w);
+      band.push([tri[1], o1, o2, tri[2]]); homePoly.push([tri[0], tri[1], o1, o2, tri[2]]);
+      let rot = r3(a * 180 / Math.PI - 90); while (rot > 180) rot -= 360;
+      if (Math.abs(rot) > 90.01) rot += rot > 0 ? -180 : 180;   // never upside down
+      label.push({ at: at(apex + h + BAND / 2, 0), rot: r3(rot), w: 2 * w });
     }
-    const R = r3(Math.max(Math.hypot(u0 + S + 0.5, 1.5), rho + D / 2) + 0.7);
-    const deg = k => r3(th(k) * 180 / Math.PI);
-    return cache[arms] = { arms, S, B, M, phi, u0, R, D, rho, ring, ringArm, starts, safe, stars, home, end, yard, endU, homeU, pt, th, deg, tk: 0.82,
-      rc: r3(homeU(4) - 0.5) };
+    const rim = square ? [[-7.5, -7.5], [7.5, -7.5], [7.5, 7.5], [-7.5, 7.5]] : band.flatMap(b => [b[1], b[2]]);   // the outline of the whole board
+    const R = r3(Math.max(...rim.flat().map(Math.abs)) + .15);
+    return cache[arms] = { arms, S, B, M, phi, u0, rc, R, ring, ringArm, starts, safe, stars, home, end, yard, yardR, yardPoly, band, homePoly, panel, label, rim, pt, th, deg, tk: 0.88 };
   }
-  const SPOT = { 1: [[0, 0]], 2: [[-1, 0], [1, 0]], 3: [[-1, -.8], [1, -.8], [0, .9]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]] };
-  const spot = (G, k, ti, T) => { const o = (SPOT[T] || SPOT[4])[ti] || [0, 0]; return [G.yard[k][0] + o[0] * G.D / 4, G.yard[k][1] + o[1] * G.D / 4]; };
+  // where token ti waits in its yard: the corners and the middle of the white panel (`p` along the rim, `q` outwards)
+  function spot(G, k, ti, T) {
+    const y = G.yard[k], r = G.yardR[k] - .53;
+    if (G.arms === 4) { const o = ({ 1: [[0, 0]], 2: [[-1, 0], [1, 0]], 3: [[-1, 1], [1, 1], [0, -1]] }[T] || [[-1, -1], [1, -1], [-1, 1], [1, 1]])[ti] || [0, 0]; return [r3(y[0] + o[0]), r3(y[1] + o[1])]; }
+    const w = r / Math.tan((Math.PI - G.phi) / 4), tip = [0, -r / Math.sin(G.phi / 2)];
+    const o = ({ 1: [[0, 0]], 2: [[-.62, 0], [.62, 0]], 3: [[-w, r], [w, r], tip] }[T] || [[-w, r], [w, r], tip, [0, 0]])[ti] || [0, 0];
+    const a = G.th(k) + G.phi / 2, c = Math.cos(a), s = Math.sin(a);
+    return [r3(y[0] + o[1] * c + o[0] * s), r3(y[1] + o[1] * s - o[0] * c)];
+  }
+  // finished tokens line up in their own wedge of the centre
+  function endSpot(G, k, ti, T) {
+    const o = ({ 1: [[.5, 0]], 2: [[.42, -.4], [.42, .4]] }[T] || [[.36, -.62], [.36, 0], [.36, .62], [.95, 0]])[ti] || [.5, 0];
+    return G.pt(k, G.rc - o[0], o[1]);
+  }
+  // Boards with 6 to 8 arms used to have 4 + 3 + 4 squares an arm; now every arm has 5 + 3 + 5. `st.S` says which board a game's
+  // positions belong to. A game from before (no `S`) moves onto the new loop: star to star, start to start, tip to tip, so nobody
+  // changes places, laps are kept and the way into the home column still lies ahead of everyone it lay ahead of.
+  const OLD_AT = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11];
+  function upgrade(st) {
+    if (st.S === S || !Array.isArray(st.players)) return st;
+    if (st.arms >= 6) for (const p of st.players) for (const tk of p.tokens) if (tk.t > 0) {
+      const loop = st.arms * 11, o = 7 + tk.t % loop;
+      tk.t = Math.floor(tk.t / loop) * st.arms * B + Math.floor(o / 11) * B + OLD_AT[o % 11] - (S + 3);
+    }
+    st.S = S;
+    return st;
+  }
   // n players → how many arms, and which arms they sit on (two players face each other; up to four use the classic four arms)
   const layout = n => n <= 4 ? { arms: 4, seats: n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3] } : { arms: n, seats: Array.from({ length: n }, (_, i) => i) };
   const cell = (G, pi, t) => (G.starts[pi] + t) % G.M;
   const ord = n => ['', '1st', '2nd', '3rd'][n] || n + 'th';
   const medal = n => ['', '🥇 1st', '🥈 2nd', '🥉 3rd'][n] || ord(n);
-  return { COLORS, MAX, board, layout, spot, cell, ord, medal };
+  return { COLORS, MAX, board, layout, spot, endSpot, inset, upgrade, cell, ord, medal };
 })();
 
 /* ======================================================================================= */
@@ -73,14 +116,14 @@ class MegaLudoGame {
     this.io = io; this.gen = 0;
     const T = [1, 2, 3, 4].includes(tokens) ? tokens : 4;
     this.st = {
-      arms: seats.length, tokens: T,
+      arms: seats.length, S: MEGA.board(seats.length).S, tokens: T,
       players: seats.map((s, i) => ({ id: s.id || 'p' + i, color: i, kind: s.kind, name: s.name, tokens: Array.from({ length: T }, () => ({ t: -1, h: -1 })), kills: 0, rank: 0 })),
       turn: 0, dice: 6, sixes: 0, killRule: !!killRule, ranks: 0, over: false, msg: '', log: [], phase: 'roll', movable: [], rolling: false, seq: 0,
     };
     this.G = MEGA.board(this.st.arms);
     this.st.turn = Math.max(0, this.st.players.findIndex(p => p.kind !== 'none'));
   }
-  static restore(st, io) { const g = Object.create(MegaLudoGame.prototype); g.io = io; g.gen = 0; g.st = st; g.G = MEGA.board(st.arms); st.rolling = false; st.movable = [];
+  static restore(st, io) { const g = Object.create(MegaLudoGame.prototype); g.io = io; g.gen = 0; g.st = MEGA.upgrade(st); g.G = MEGA.board(st.arms); st.rolling = false; st.movable = [];
     g.resume = st.phase === 'pick' && !st.over;   // reloaded while choosing a token: keep the dice already thrown
     return g; }
   sleep(ms) { const g = this.gen; return new Promise((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(MegaLudoGame.ABORT)), ms)); }
@@ -260,43 +303,38 @@ const MegaView = (() => {
   const esc = s => UI.esc(s);
   const f = x => +x.toFixed(2);
   const col = k => MEGA.COLORS[k];
+  const pts = poly => poly.map(p => f(p[0]) + ',' + f(p[1])).join(' ');
+  const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .15 : .36; return [r * Math.cos(a), r * Math.sin(a)]; });
   function svg(G, T) {
-    const { arms, S, u0, R, D, ring, ringArm, starts, stars, home, end, yard, pt, deg, th, phi, rc } = G;
+    const { arms, S, B, R, ring, ringArm, starts, stars, home, yardPoly, band, homePoly, panel, rim, pt, deg, rc } = G;
+    const SQ = 'x="-.5" y="-.5" width="1" height="1"', c = k => 'c-' + col((k + arms) % arms).id;
     const at = (p, rot, inner) => `<g transform="translate(${f(p[0])} ${f(p[1])}) rotate(${rot})">${inner}</g>`;
-    let s = `<svg class="mludo-svg" viewBox="${-R} ${-R} ${2 * R} ${2 * R}" aria-hidden="true" focusable="false">`;
-    // the cream plate: the centre polygon plus one corridor per arm
-    const poly = [];
-    for (let k = 0; k < arms; k++) { poly.push(pt(k, u0 - 0.6, -1.55), pt(k, u0 - 0.6, 1.55)); }
-    s += `<polygon class="mp-plate" points="${poly.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/>`;
-    for (let k = 0; k < arms; k++) s += `<rect class="mp-plate" x="${f(u0 - 0.6)}" y="-1.55" width="${f(S + 1.2)}" height="3.1" rx=".32" transform="rotate(${deg(k)})"/>`;
-    // the home triangles in the middle
+    let s = `<svg class="mludo-svg" viewBox="${-R} ${-R} ${2 * R} ${2 * R}" aria-hidden="true" focusable="false"><polygon class="mp-plate" points="${pts(rim)}"/>`;
     for (let k = 0; k < arms; k++) {
-      const a = th(k) - phi / 2, b = th(k) + phi / 2;
-      s += `<path class="mp-wedge c-${col(k).id}" d="M0 0L${f(rc * Math.cos(a))} ${f(rc * Math.sin(a))}A${f(rc)} ${f(rc)} 0 0 1 ${f(rc * Math.cos(b))} ${f(rc * Math.sin(b))}Z"/>`;
+      s += `<polygon class="mp-yard ${c(k)}" points="${pts(yardPoly[k])}"/><polygon class="mp-band ${c(k)}" points="${pts(band[k])}"/><polygon class="mp-yard-in" points="${pts(panel[k])}"/>`;
+      for (let ti = 0; ti < T; ti++) { const p = MEGA.spot(G, k, ti, T); s += `<circle class="mp-spot ${c(k)}" cx="${f(p[0])}" cy="${f(p[1])}" r=".43"/>`; }
     }
-    // yards
-    for (let k = 0; k < arms; k++) {
-      s += `<circle class="mp-yard c-${col(k).id}" cx="${f(yard[k][0])}" cy="${f(yard[k][1])}" r="${f(D / 2)}"/><circle class="mp-yard-in" cx="${f(yard[k][0])}" cy="${f(yard[k][1])}" r="${f(D / 2 - 0.38)}"/>`;
-      for (let ti = 0; ti < T; ti++) { const p = MEGA.spot(G, k, ti, T); s += `<circle class="mp-spot c-${col(k).id}" cx="${f(p[0])}" cy="${f(p[1])}" r=".4"/>`; }
-    }
-    // the loop
-    const sq = '<rect x="-.46" y="-.46" width=".92" height=".92" rx=".12"/>';
+    // the loop: start squares in their colour, a star in the colour of the yard beside it, an arrow where the home column begins
     ring.forEach((p, i) => {
-      const owner = starts.indexOf(i), rot = deg(ringArm[i]);
-      s += `<g class="mp-cell${owner >= 0 ? ' c-' + col(owner).id + ' col' : ''}" transform="translate(${f(p[0])} ${f(p[1])}) rotate(${rot})">${sq.replace('<rect', '<rect class="mp-sq"')}`;
-      if (owner >= 0) s += `<path class="mp-arrow" transform="rotate(180)" d="M-.28-.17H.1V-.3L.34 0L.1.3V.17H-.28Z"/>`;
-      else if (stars.has(i)) s += `<text class="mp-star" y=".04" text-anchor="middle" dominant-baseline="central">★</text>`;
-      s += '</g>';
+      const k = ringArm[i], owner = starts.indexOf(i);
+      s += at(p, deg(k), `<rect class="mp-sq${owner >= 0 ? ' col ' + c(owner) : ''}" ${SQ}/>${
+        i === k * B + S + 1 ? `<path class="mp-arrow ${c(k)}" d="M-.26 0L.18-.27L.08 0L.18.27Z"/>` : stars.has(i) ? `<polygon class="mp-star ${c(k - 1)}" points="${pts(STAR)}" transform="rotate(${f(-deg(k))})"/>` : ''}`);
     });
-    for (let k = 0; k < arms; k++) home[k].forEach(p => { s += at(p, deg(k), `<rect class="mp-sq col c-${col(k).id}" x="-.46" y="-.46" width=".92" height=".92" rx=".12"/>`); });
+    for (let k = 0; k < arms; k++) {
+      home[k].forEach(p => { s += at(p, deg(k), `<rect class="mp-sq col ${c(k)}" ${SQ}/>`); });
+      s += `<polygon class="mp-wedge ${c(k)}" points="0,0 ${pts([pt(k, rc, -1.5), pt(k, rc, 1.5)])}"/>`;
+    }
+    for (let k = 0; k < arms; k++) s += `<polygon class="mp-turn" data-k="${k}" points="${pts(MEGA.inset(homePoly[k], .14))}"/>`;
     return s + '</svg>';
   }
+  // the names on the bands are HTML, so a long one ends in "…" whatever the font
+  const names = G => G.label.map((l, k) => `<span class="mp-name" data-k="${k}" style="left:${f((l.at[0] + G.R) / (2 * G.R) * 100)}%;top:${f((l.at[1] + G.R) / (2 * G.R) * 100)}%;width:${f((l.w - .4) / (2 * G.R) * 100)}%;--rot:${l.rot}deg"></span>`).join('');
   function mount(container, st, footer = '') {
     const G = MEGA.board(st.arms), T = st.tokens || 4;
     container.dataset.arms = st.arms; container.dataset.tokens = T; container._footer = footer;
     container.innerHTML = `<div class="ludo mludo">
       <div class="ludo-players" id="lp-top"></div>
-      <div class="fit"><div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)}"><div class="mludo-grid">${svg(G, T)}</div><div class="ludo-tokens">${
+      <div class="fit"><div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)};--sq:${f(100 / (2 * G.R))}"><div class="mludo-grid">${svg(G, T)}<div aria-hidden="true">${names(G)}</div></div><div class="ludo-tokens">${
         st.players.map((p, pi) => Array.from({ length: T }, (_, ti) => `<button class="token t-${col(pi).id}" data-p="${pi}" data-t="${ti}" aria-label="${col(pi).name} token ${ti + 1}" disabled></button>`).join('')).join('')
       }</div></div></div>
       <div class="ludo-players" id="lp-bottom"></div>
@@ -309,13 +347,14 @@ const MegaView = (() => {
   }
   // (re)build when the board is missing or is a different shape — returns true when it had to
   function ensure(container, st, footer) {
+    MEGA.upgrade(st);   // a room whose host still runs the version with the old board
     if (container.querySelector('.mludo-board') && container.dataset.arms === String(st.arms) && container.dataset.tokens === String(st.tokens || 4)) return false;
     mount(container, st, footer); return true;
   }
   function place(G, st, pi, ti) {
     const tk = st.players[pi].tokens[ti];
     if (tk.t < 0) return MEGA.spot(G, pi, ti, st.tokens || 4);
-    if (tk.h === 5) return G.end[pi];
+    if (tk.h === 5) return MEGA.endSpot(G, pi, ti, st.tokens || 4);
     if (tk.h >= 0) return G.home[pi][tk.h];
     return G.ring[MEGA.cell(G, pi, tk.t)];
   }
@@ -336,7 +375,11 @@ const MegaView = (() => {
     groups.forEach(list => list.forEach((o, i) => {
       const node = container.querySelector(`.token[data-p="${o.pi}"][data-t="${o.ti}"]`); if (!node) return;
       const tk = st.players[o.pi].tokens[o.ti], n = list.length, inYard = tk.t < 0;
-      const off = n > 1 && !inYard ? [[-1, -1], [1, 1], [1, -1], [-1, 1]][i % 4] : [0, 0];
+      let off = [0, 0];
+      if (n > 1 && !inYard) {   // tokens sharing a square: one in each corner of it, turned with the arm
+        const [a, b] = [[-1, -1], [1, 1], [1, -1], [-1, 1]][i % 4], r = G.th(tk.h >= 0 ? o.pi : G.ringArm[MEGA.cell(G, o.pi, tk.t)]);
+        off = [a * Math.cos(r) - b * Math.sin(r), a * Math.sin(r) + b * Math.cos(r)];
+      }
       node.style.left = (pct(o.x) + off[0] * unit) + '%';
       node.style.top = (pct(o.y) + off[1] * unit) + '%';
       node.classList.toggle('small', n > 1 && !inYard);
@@ -364,6 +407,11 @@ const MegaView = (() => {
     put('#lp-top', seats.slice(half).map(badge).join(''));
     put('#lp-bottom', seats.slice(0, half).map(badge).join(''));
     container.querySelector('.ludo').dataset.players = seats.length;
+    st.players.forEach((p, k) => {
+      const [, nm, bot] = /^(.*?)( 🤖)?$/su.exec(p.kind === 'none' ? '' : p.name);   // the computer mark stays when the name is cut short
+      put(`.mp-name[data-k="${k}"]`, `<b>${esc(nm)}</b>${bot ? '<i>🤖</i>' : ''}`);
+      container.querySelector(`.mp-turn[data-k="${k}"]`).classList.toggle('on', st.turn === k && !st.over);
+    });
     const dock = container.querySelector('.ludo-dock');
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;

@@ -8,7 +8,7 @@ Plain HTML/CSS/JS — no build step. Works offline once loaded (online rooms nee
 |---|---|---|
 | Poker (Texas Hold'em) | 2–8 | 1–6 computers |
 | Blackjack | 1–8 | against the dealer |
-| Ludo | 2–4 | 1–3 computers |
+| Ludo | 2–4 (2 can play Teams, two colours each) | 1–3 computers |
 | Mega Ludo | 2–8 | 1–7 computers |
 | Business | 2–6 | 1–5 computers |
 | Settlers | 2–6 | 1–5 computers |
@@ -39,6 +39,11 @@ Everything sits in the header:
 ## Run locally
     python3 -m http.server 8000   # then open http://localhost:8000
 
+## Switching apps during an online game
+Phones freeze a page while another app is in front. Coming back reconnects straight away and shows the current table; your seat is kept.
+Someone whose connection drops gets 30 seconds to return before a move is made for them (8 seconds a turn if they stay away).
+The host's phone runs the game: while the host is in another app everyone waits, and a turn that ran out meanwhile starts over.
+
 ## Install on your phone/desktop
 The site deploys to GitHub Pages automatically on every push to `main` (`.github/workflows/pages.yml`).
 One-time setup: repo **Settings → Pages → Source: GitHub Actions**. The app is then at
@@ -59,8 +64,13 @@ out; 6, a capture or reaching home rolls again; three 6s in a row lose the turn;
 exact roll to finish; and (toggle) you must
 capture at least once before your tokens may enter the home column. Games are saved and can be resumed.
 
+**Teams** is for exactly two players: one has red and yellow, the other green and blue. Choose it at the top of the setup screen, or under
+Format in the room settings while two are playing (with 3 or 4 players the setting is ignored). The colours take turns clockwise, partner
+colours never capture each other, and with "capture first" on, one capture unlocks home for both. A colour that is all home gives its
+turns to its partner; the first player with all 8 tokens home wins.
+
 ## Mega Ludo
-Ludo for 2–8 players on a star-shaped board with one arm per player (four arms for up to four players). The rules are the same as Ludo's,
+Ludo for 2–8 players on a many-sided board with one full Ludo arm per player (the classic square board for up to four players). The rules are the same as Ludo's,
 including the optional "capture before you go home". Choose 2, 3 or 4 tokens each: fewer makes a quicker game with a full table.
 
 ## Business

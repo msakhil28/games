@@ -77,7 +77,8 @@ test('remembered room ignores junk', () => {
 test('retry window is about ten minutes with gentle backoff', () => {
   assert.equal(RoomRetry.WINDOW, 10 * 60 * 1000);
   assert.equal(RoomRetry.delay(1), 500);
-  assert.equal(RoomRetry.delay(2), 3000);
+  assert.equal(RoomRetry.delay(2), 1000, 'quick at first: the host may just be reloading');
+  assert.equal(RoomRetry.delay(5), 3000);
   assert.ok(RoomRetry.delay(20) > RoomRetry.delay(5));
   assert.ok(RoomRetry.delay(100) >= RoomRetry.delay(20));
   let t = 0, n = 0; while (t < RoomRetry.WINDOW) t += RoomRetry.delay(++n);
