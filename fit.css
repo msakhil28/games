@@ -15,9 +15,9 @@
 .bar h1:has(small) { font-size: 18px !important; line-height: 1.1; }
 @media (max-width: 720px) { .bar h1 .rm-w { display: none; } }
 .room-tools { display: flex; align-items: center; gap: 6px; flex: none; } .room-tools[hidden] { display: none; }
-:is(.room-tools, .g-top-r) :is(.vc-open, .vc-mic, .emo-btn) { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
+:is(.room-tools, .g-top-r) :is(.vc-open, .vc-mic, .emo-btn, .pause-btn) { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
 :is(.room-tools, .g-top-r) .vc-mic { width: 44px; padding: 0; }
-.vc-open svg { width: 20px; height: 20px; } .emo-btn span { font-size: 20px; line-height: 1; }
+:is(.vc-open, .pause-btn) svg { width: 20px; height: 20px; } .emo-btn span { font-size: 20px; line-height: 1; }
 #view[data-kind] .mp-game { position: relative; display: grid; height: 100%; min-height: 0; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "status top" "main main" "actions actions" "emotes emotes"; }
 #view[data-kind] .mp-game > #g-top { grid-area: top; align-self: center; } #view[data-kind] .mp-game > #mp-status { grid-area: status; align-self: center; min-width: 0; }
 #view[data-kind] .mp-game > #g-main { grid-area: main; container-type: size; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
@@ -27,11 +27,15 @@
 #view[data-kind] .mp-game > #mp-status:empty { display: none; } #view[data-kind] .mp-game > #mp-status:empty + * { min-width: 0; }
 #view[data-kind] .mp-game:has(> #mp-status:empty) > #g-top { grid-column: 1 / -1; }
 #view[data-kind] .mp-game:has(.turn-strip, .watch-banner) > #g-top > span:first-child { display: none; }   /* the same words are under the room code */
-/* short or sideways: the reactions open from their button */
+@media (max-width: 359px) { .pause-btn { display: none !important; } }   /* no room beside the turn strip: pause is in the ☰ menu */
+/* the host paused: covers the board and the buttons, while the room code, voice and reactions stay in reach */
+#g-pause { position: absolute; z-index: 20; inset: 0; grid-column: 1 / -1; grid-row: main-start / actions-end; display: grid; place-items: center; padding: 12px; border-radius: 22px; background: rgb(20 15 12 / .78); } #g-pause:empty { display: none; }
+.gp-card { display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 320px; padding: 20px 24px; border-radius: 22px; color: var(--t-ink); background: var(--t-surface); border: 1px solid var(--t-line); box-shadow: 0 18px 40px rgb(0 0 0 / .6); } .gp-card h2 { margin: 0; font: 800 24px/1.2 var(--sans); } .gp-card p { margin: 0; font-size: 15px; line-height: 1.4; }
+/* short or sideways: the reactions open from their button. grid-area: auto places the panel in the whole game, not in the emotes row, which would put it below the screen */
 @media (orientation: portrait) and (min-height: 721px) { .emo-btn { display: none !important; } }
 @media (orientation: landscape), (max-height: 720px) {
   #view[data-kind] .mp-game > #g-emotes { display: none; }
-  #view[data-kind] .mp-game.emo > #g-emotes { display: grid; grid-template-columns: repeat(6, 48px); gap: 6px; position: absolute; z-index: 45; top: 0; right: 0; padding: 10px; border-radius: 20px; background: var(--t-surface); border: 1px solid var(--t-line); box-shadow: 0 18px 40px rgb(0 0 0 / .6); }
+  #view[data-kind] .mp-game.emo > #g-emotes { grid-area: auto; display: grid; grid-template-columns: repeat(6, 48px); gap: 6px; position: absolute; z-index: 45; top: 0; right: 0; padding: 10px; border-radius: 20px; background: var(--t-surface); border: 1px solid var(--t-line); box-shadow: 0 18px 40px rgb(0 0 0 / .6); }
 }
 @media (orientation: portrait) and (max-height: 720px) { #view[data-kind] .mp-game.emo > #g-emotes { top: 52px; } }
 @media (orientation: landscape) {

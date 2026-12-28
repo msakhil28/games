@@ -613,6 +613,17 @@ const MP = (() => {
     if (n._html !== html) { n.innerHTML = html; n._html = html; }
   }
   const EMO_BTN = () => `<button class="btn small emo-btn" data-c="emotes" aria-label="Reactions" title="Reactions" aria-expanded="${emoOpen}"><span aria-hidden="true">😀</span></button>`;
+  // The host's own pause button, next to the voice button (Mafia has one in its host controls). Everyone else sees the paused screen.
+  function pauseBtn(g) {
+    if (view.hostId !== myId || !PAUSE_LABEL[g.kind] || g.kind === 'mafia' || g.st?.over || view.over) return '';
+    const t = g.paused ? 'Resume the game' : PAUSE_LABEL[g.kind];
+    return `<button class="btn small pause-btn${g.paused ? ' on' : ''}" data-c="pause" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${g.paused ? 'M8 5.5v13l10.5-6.5z' : 'M8.5 6v12M15.5 6v12'}" fill="${g.paused ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  }
+  function renderPaused(g) {
+    const on = !!g.held && !g.st?.over && !view.recovering, host = view.members.find(m => m.id === view.hostId)?.name || 'The host';
+    for (const s of ['#g-main', '#g-actions']) el.querySelector(s).inert = on;
+    patch('#g-pause', !on ? '' : `<div class="gp-card"><h2>Paused</h2><p>${view.hostId === myId ? 'Turns and clocks are waiting.' : `${esc(host)} paused the game. It carries on from here.`}</p>${view.hostId === myId ? '<button class="b b-raise big" data-c="pause">Resume the game</button>' : ''}</div>`);
+  }
   let emoOpen = false, stripRO = null;
   function openEmotes(on) {
     emoOpen = on; el?.querySelector('.mp-game')?.classList.toggle('emo', on);
@@ -627,6 +638,7 @@ const MP = (() => {
       <div id="g-main"></div>
       <div id="g-actions" class="p-actions"></div>
       <div id="g-emotes" class="emote-bar"></div>
+      <div id="g-pause"></div>
       <div id="g-over"></div>
     </div>`);
     const box = el.querySelector('.mp-game');
@@ -638,10 +650,11 @@ const MP = (() => {
     const extra = g.kind === 'poker' ? `♠ Poker · Hand ${g.handNo}${view.night?.started ? `/${view.night.hands}` : ''} · Blinds ${fmt(g.sb)}/${fmt(g.bb)}`
       : g.kind === 'blackjack' ? `♥ Blackjack${view.night?.started ? ` · Round ${Math.max(1, g.round)}/${view.night.hands}` : ''} · Min bet ${fmt(g.minBet)}`
         : g.kind === 'ludo' ? `🎲 Ludo${g.st.teams ? ' · Teams' : ''}` : g.kind === 'megaludo' ? `🪐 Mega Ludo${g.st.teams ? ' · Teams' : ''}` : g.kind === 'catan' ? '🏝️ Settlers' : g.kind === 'tambola' ? '🎱 Tambola' : g.kind === 'rummy' ? `🃏 Rummy${g.st.deals > 1 ? ` · Deal ${g.st.deal}/${g.st.deals}` : ''}` : g.kind === 'carrom' ? '🎯 Carrom' : g.kind === 'sequence' ? '🔵 Sequence' : g.kind === 'airhockey' ? '🏒 Air Hockey' : g.kind === 'foosball' ? '⚽ Foosball' : g.kind === 'lastcard' ? `🎴 Last Card${g.st.to ? ` · Round ${g.st.round}` : ''}` : g.kind === 'pool' ? '🎱 8-Ball Pool' : g.kind === 'mafia' ? '🕵️ Mafia' : `🏙️ Business${g.st.rounds ? ` · Round ${Math.min(g.st.round, g.st.rounds)}/${g.st.rounds}` : ''}`;
-    const info = `${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}`, tools = EMO_BTN() + vcTopButtons();
+    const info = `${view.night?.started && !view.over ? `<b>Night ${view.night.i + 1}/${view.night.games.length}</b> · ` : ''}${extra}${g.paused ? ' · <b>Paused</b>' : ''}${g.me === -1 && g.st ? ' · watching' : ''}`, tools = pauseBtn(g) + EMO_BTN() + vcTopButtons();
     setTitle(info); headTools(sideways.matches ? tools : '');
     patch('#g-top', `<span>${info}</span>${sideways.matches ? '' : `<span class="g-top-r">${tools}</span>`}`);
     patch('#mp-status', statusBanner() + turnStripHTML(g) + watchNote(g));
+    renderPaused(g);
     if (g.kind === 'poker') renderPoker(g);
     else if (g.kind === 'blackjack') renderBlackjack(g);
     else if (g.kind === 'ludo') renderLudo(g);
@@ -664,6 +677,7 @@ const MP = (() => {
   /* ---------- turn strip, watcher banner, game-over sheet ---------- */
   // Who is on turn right now (null when nobody is, e.g. between hands or in Tambola).
   function turnInfo(g) {
+    if (g.held && !g.st.over) return { info: 'Paused' };
     if (g.kind === 'mafia') return null;   // everyone acts at once: the game's own heading says what to do
     if (g.kind === 'poker') {
       const s = g.phase === 'play' && g.seats.find(x => x.turn);
@@ -1194,8 +1208,8 @@ const MP = (() => {
     const t = el?.querySelector('#mp-toasts');
     if (t) t.innerHTML = toasts.map(x => `<div class="toast">${esc(x.text)}</div>`).join('');
   }
-  // Only these engines actually honour a host pause; other games (Ludo, Business, Settlers, Rummy, Carrom) don't, so no button.
-  const PAUSE_LABEL = { poker: 'Pause after this hand', blackjack: 'Pause after this round', tambola: 'Pause the game', airhockey: 'Pause the game', foosball: 'Pause the game', mafia: 'Pause the game' };
+  // Poker and Blackjack stop between hands; every other game stops at once.
+  const PAUSE_LABEL = { poker: 'Pause after this hand', blackjack: 'Pause after this round', tambola: 'Pause the game', airhockey: 'Pause the game', foosball: 'Pause the game', mafia: 'Pause the game', ...Object.fromEntries(['ludo', 'megaludo', 'business', 'catan', 'rummy', 'carrom', 'sequence', 'lastcard', 'pool'].map(k => [k, 'Pause the game'])) };
 
   /* ---------- QR scanner (join by camera) ---------- */
   // Pulls a room code out of a scanned invite link (…#join/CODE) or a bare code.

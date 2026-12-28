@@ -92,7 +92,7 @@ class RoomHost {
   snapshot() {
     let game = null, refund = {};
     if (this.engine && this.phase !== 'lobby' && typeof this.engine.snapshot === 'function' && !this.engine.game?.st?.over && !this.result) {
-      try { const data = this.engine.snapshot(); refund = data.refund || {}; game = { kind: this.phase, data }; } catch (e) { console.error(e); }
+      try { const data = this.engine.snapshot(); refund = data.refund || {}; game = { kind: this.phase, data, paused: !!this.engine.paused }; } catch (e) { console.error(e); }
     }
     const chips = m => m.chips + (refund[m.id] || 0);
     return { v: 2, at: Date.now(), code: this.code, key: this.key, settings: this.settings, wins: this.wins, night: this.night,
@@ -116,6 +116,7 @@ class RoomHost {
       try {
         const engine = this.makeEngine(g.kind);
         engine.restoreSnapshot(JSON.parse(JSON.stringify(g.data)));
+        if (g.paused) engine.paused = true;   // a break is when the host's phone sleeps: the game must not carry on by itself
         this.phase = g.kind; this.engine = engine;
         this.recovering = { until: 0 };
       } catch (e) { console.error('could not restore the game', e); this.engine = null; this.phase = 'lobby'; this.recovering = null; }
@@ -136,7 +137,7 @@ class RoomHost {
     clearTimeout(this.recoverTimer); this.recovering = null;
     if (!this.engine) return;
     this.engine.start();
-    this.toast('Game resumed');
+    this.toast(this.engine.paused ? 'Everyone is back. The game is still paused' : 'Game resumed');
     this.update();
   }
 
@@ -249,7 +250,7 @@ class RoomHost {
     switch (msg.t) {
       case 'pong': break;
       case 'sync': if (m.conn) { m.conn.send({ t: 'ping' }); m.conn.send({ t: 'state', s: this.viewFor(id) }); } break;   // a phone back from another app: is the line alive, and what did I miss?
-      case 'act': if (this.engine && !this.recovering && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
+      case 'act': if (this.engine && !this.recovering && !this.engine.frozen && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
       case 'ready': if (this.result && !m.bot && !isHost) { this.ready.add(id); this.update(); } break;
       case 'emote': { const now = Date.now(); if (EMOTES.includes(msg.e) && !this.engine?.hushed?.(id) && now - (m.lastEmote || 0) > 600) { m.lastEmote = now; this.event({ t: 'emote', from: id, e: msg.e }); } break; }   // at most one every 0.6 s each: no flooding
       case 'leave': this.removeMember(id, `${m.name} left`); break;
@@ -310,7 +311,7 @@ class RoomHost {
       case 'rematch': if (!this.night) this.rematch(); break;
       case 'night': this.nightCommand(msg); break;
       case 'resetboard': this.board = Scoreboard.blank(); Scoreboard.save(this.board, this.store); this.toast('Scoreboard reset'); break;
-      case 'pause': if (this.engine) { this.engine.paused = !!msg.on; this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); } break;
+      case 'pause': if (this.engine && !this.engine.game?.st?.over && !!this.engine.paused !== !!msg.on) { this.engine.paused = !!msg.on; this.update(); this.toast(msg.on ? 'Host paused the game' : 'Game resumed'); } break;
       case 'chips': {
         const m = this.member(msg.id);
         const n = Math.round(+msg.amount || 0);
