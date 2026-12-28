@@ -1,10 +1,33 @@
+// The host's pause, for games played in turns. While it is on, turn clocks stop, computer players and moves in progress wait at
+// their next step, and taps do nothing (RoomHost checks `frozen`). An engine has halt() and proceed() for its own clocks.
+const Pausable = Base => class extends Base {
+  get paused() { return !!this._paused; }
+  set paused(v) {
+    v = !!v; if (v === this.paused) return;
+    const st = this.game?.st; this._paused = v;
+    if (v) { this.pausedAt = Date.now(); this.halt(); }
+    else {
+      if (st?.nextAt > this.pausedAt) st.nextAt += Date.now() - this.pausedAt;   // the wait before the next deal goes on from where it was
+      this.proceed(); const w = this.waiting || []; this.waiting = []; w.forEach(f => f());
+    }
+    this.room.update();
+  }
+  get frozen() { return this.paused; }
+  start() {   // every game takes its steps with sleep(): when a step ends during a pause, the next one waits for the end of it
+    const g = this.game, sleep = g.sleep;
+    g.sleep = async ms => { await sleep.call(g, ms); while (this.paused) await new Promise(r => (this.waiting ||= []).push(r)); };
+    super.start();
+  }
+  stop() { this.waiting = []; super.stop(); }
+};
+// what is left of a turn clock when the game is paused; it counts only while the person's connection is as it was
+const clockLeft = (p, until, online) => { p.kept = until ? { ms: Math.max(1000, until - Date.now()), online } : null; };
 // Online Ludo and Business: the room host runs the same rules engines used for offline play, and every
 // person decides on their own phone. If someone runs out of time (or their phone drops), the move is made for them.
-class BoardRoomEngine {
+class TurnRoomEngine {
   constructor(room, kind) {
     this.room = room; this.kind = kind;
     this.pending = null; this.turnKey = 0; this.timerSeq = 0; this.timerTotal = 0; this.until = null;
-    this.paused = false;
   }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
   asked(id) { return !!this.pending && this.game.st.players[this.pending.pi]?.id === id; }   // is this person being waited for? (by id: in Ludo teams one person has two seats)
@@ -25,9 +48,11 @@ class BoardRoomEngine {
     clearTimeout(p.timer);
     const id = this.game.st.players[p.pi].id, online = this.room.member(id)?.online;
     const secs = this.room.settings.timer;
-    const ms = !online ? this.room.awayMs(id) : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
-    if (!ms) { this.until = null; return; }
-    this.timerSeq++; this.timerTotal = ms; this.until = Date.now() + ms;
+    let ms = !online ? this.room.awayMs(id) : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
+    if (!ms || this.paused) { this.until = null; return; }
+    this.timerSeq++; this.timerTotal = ms;
+    if (p.kept?.online === online) ms = Math.min(ms, p.kept.ms); p.kept = null;
+    this.until = Date.now() + ms;
     p.timer = turnTimer(p, ms, () => this.resolve(this.auto(p)), () => { this.arm(); this.room.update(); });
   }
   resolve(v) {
@@ -35,6 +60,8 @@ class BoardRoomEngine {
     clearTimeout(p.timer); this.pending = null; this.until = null;
     p.res(v);
   }
+  halt() { const p = this.pending; if (!p) return; clockLeft(p, this.until, this.room.member(this.game.st.players[p.pi].id)?.online); this.arm(); }
+  proceed() { this.arm(); }
   start() { this.game.run(); }
   // Reload recovery: the whole game state is plain data (the same data single-player saves), so it is the snapshot.
   snapshot() { return { st: this.game.st, turnKey: this.turnKey }; }
@@ -50,13 +77,14 @@ class BoardRoomEngine {
   view(id) {
     const me = this.seatOf(id), now = Date.now();
     return {
-      kind: this.kind, st: this.game.st, me, paused: false,
+      kind: this.kind, st: this.game.st, me, paused: this.paused, held: this.frozen,
       you: this.asked(id), turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal,
       turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }
 }
 
+const BoardRoomEngine = Pausable(TurnRoomEngine);
 class LudoRoomEngine extends BoardRoomEngine {
   constructor(room) {
     super(room, 'ludo');
@@ -138,14 +166,18 @@ class BusinessRoomEngine extends BoardRoomEngine {
       ranking: order.map(p => ({ id: p.id, name: p.name, place: p.rank, detail: p.out ? 'bankrupt' : `worth ${rs(p.finalWorth || 0)}` })) };
   }
   stop() { clearTimeout(this.offerTimer); super.stop(); }
+  armOffer() {   // an unanswered offer lapses
+    clearTimeout(this.offerTimer); const o = this.game.st.offer;
+    if (o && !this.paused) this.offerTimer = setTimeout(() => { if (this.game.st.offer === o) this.game.answer(o.to, false); }, 45000);
+  }
+  halt() { super.halt(); clearTimeout(this.offerTimer); }
+  proceed() { super.proceed(); this.armOffer(); }
   act(id, a) {
     const pi = this.seatOf(id); if (pi < 0) return;
     if (a.type === 'manage') { this.game.manage(pi, String(a.action), +a.i); return; }
     if (a.type === 'trade') {
       if (this.game.propose(pi, a.to, a.give, a.want) === '' && this.game.st.offer) {
-        clearTimeout(this.offerTimer);
-        const o = this.game.st.offer;
-        this.offerTimer = setTimeout(() => { if (this.game.st.offer === o) this.game.answer(o.to, false); }, 45000);   // an unanswered offer lapses
+        this.armOffer();
       }
       return;
     }
@@ -161,7 +193,7 @@ class BusinessRoomEngine extends BoardRoomEngine {
 
 // Online Settlers: several people can be asked at once (discards on a 7, answers to a trade offer),
 // and each phone only receives its own hand.
-class CatanRoomEngine {
+const CatanRoomEngine = Pausable(class {
   constructor(room) {
     this.room = room; this.kind = 'catan'; this.pend = {}; this.turnKey = 0; this.timerSeq = 0;
     const io = {
@@ -178,9 +210,14 @@ class CatanRoomEngine {
     const id = this.game.st.players[pi].id, online = this.room.member(id)?.online, secs = this.room.settings.timer;
     let ms = !online ? this.room.awayMs(id) : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
     if (p.phase === 'respond') ms = Math.min(ms || 30000, 30000);      // trade offers never hang
-    p.until = ms ? Date.now() + ms : null; p.total = ms; this.timerSeq++;
+    if (this.paused) ms = 0;
+    p.total = ms; this.timerSeq++;
+    if (ms) { if (p.kept?.online === online) ms = Math.min(ms, p.kept.ms); p.kept = null; }
+    p.until = ms ? Date.now() + ms : null;
     if (ms) p.timer = turnTimer(p, ms, () => this.resolve(pi, this.game.auto(pi, p.phase, p.data)), () => { this.arm(pi); this.room.update(); });
   }
+  halt() { for (const pi of Object.keys(this.pend)) { const p = this.pend[pi]; clockLeft(p, p.until, this.room.member(this.game.st.players[pi].id)?.online); this.arm(+pi); } }
+  proceed() { for (const pi of Object.keys(this.pend)) this.arm(+pi); }
   resolve(pi, v) { const p = this.pend[pi]; if (!p) return; clearTimeout(p.timer); delete this.pend[pi]; p.res(v); this.room.update(); }
   start() { this.game.run(); }
   snapshot() { return { st: this.game.st, turnKey: this.turnKey }; }
@@ -199,12 +236,12 @@ class CatanRoomEngine {
   view(id) {
     const me = this.seatOf(id), p = this.pend[me], q = p || this.pend[this.game.st.turn];   // q: whoever's clock to show (everyone sees the current player's)
     return {
-      kind: 'catan', st: CatanGame.viewFor(this.game.st, me), me, paused: false,
+      kind: 'catan', st: CatanGame.viewFor(this.game.st, me), me, paused: this.paused, held: this.frozen,
       prompt: p ? { phase: p.phase, data: p.data } : null, you: !!p,
       turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: q ? q.total : 0, turnRemaining: q && q.until ? Math.max(0, q.until - Date.now()) : null,
     };
   }
-}
+});
 
 // Online Tambola: the host calls the numbers; everyone marks and claims on their own phone.
 class TambolaRoomEngine {
@@ -274,7 +311,7 @@ class RummyRoomEngine extends BoardRoomEngine {
   view(id) {
     const me = this.seatOf(id), now = Date.now(), p = this.pending, mine = !!(p && p.pi === me);
     return {
-      kind: 'rummy', st: RummyGame.viewFor(this.game.st, me), me, paused: false, prompt: mine ? { phase: p.phase, data: p.moves } : null,
+      kind: 'rummy', st: RummyGame.viewFor(this.game.st, me), me, paused: this.paused, held: this.frozen, prompt: mine ? { phase: p.phase, data: p.moves } : null,
       you: mine, turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal, turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }
@@ -313,7 +350,7 @@ class CarromRoomEngine extends BoardRoomEngine {
   view(id) {
     const me = this.seatOf(id), now = Date.now();
     return {
-      kind: 'carrom', st: this.game.st, me, paused: false, you: !!(this.pending && this.pending.pi === me),
+      kind: 'carrom', st: this.game.st, me, paused: this.paused, held: this.frozen, you: !!(this.pending && this.pending.pi === me),
       turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal, turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }
@@ -355,7 +392,7 @@ class SequenceRoomEngine extends BoardRoomEngine {
   view(id) {
     const me = this.seatOf(id), now = Date.now(), p = this.pending, mine = !!(p && p.pi === me);
     return {
-      kind: 'sequence', st: SequenceGame.viewFor(this.game.st, me), me, paused: false, prompt: mine ? { phase: p.phase, data: p.moves } : null,
+      kind: 'sequence', st: SequenceGame.viewFor(this.game.st, me), me, paused: this.paused, held: this.frozen, prompt: mine ? { phase: p.phase, data: p.moves } : null,
       you: mine, turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal, turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }

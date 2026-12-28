@@ -32,6 +32,8 @@ Fonts are bundled in `fonts/` (Nunito, Inter and Cinzel, SIL OFL, plus the app's
 Everything sits in the header:
 - **Pause or ☰:** one button for the whole game menu. It is a pause sign in solo Air Hockey, Foosball, Mafia and Tambola and ☰ elsewhere.
   (Poker and Blackjack played alone don't need one.) Alone it leads back to the setup screen, where a saved game can be resumed; online it has the room, voice chat, pause (host) and leaving.
+- **Pausing a room:** the host has a pause button next to the voice button. Every game stops at once, turn clocks and computer players too, and everyone sees that it is paused; Poker and Blackjack stop after the hand or round.
+  It stays paused until the host resumes, even if the host's phone reloads the app.
 - **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu. 
 - **Your balance** (Poker and Blackjack played alone): tap the amount to add money, set or reset it. In Poker the same sheet sets how many computers play, their chips and what they re-buy with. The other games don't use this money, so they don't show it.
 - **$ Buy-ins** (Poker and Blackjack rooms): who put in what, and where everyone stands. The host can give or take chips there.

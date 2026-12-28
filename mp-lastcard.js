@@ -25,7 +25,7 @@ class LastCardRoomEngine extends BoardRoomEngine {
   view(id) {
     const me = this.seatOf(id), now = Date.now(), p = this.pending, mine = !!(p && p.pi === me);
     return {
-      kind: 'lastcard', st: LastCardGame.viewFor(this.game.st, me), me, paused: false, prompt: mine ? { phase: p.phase } : null,
+      kind: 'lastcard', st: LastCardGame.viewFor(this.game.st, me), me, paused: this.paused, held: this.frozen, prompt: mine ? { phase: p.phase } : null,
       you: mine, turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal, turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }
