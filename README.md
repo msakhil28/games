@@ -73,6 +73,10 @@ turns to its partner; the first player with all 8 tokens home wins.
 Ludo for 2–8 players on a many-sided board with one full Ludo arm per player (the classic square board for up to four players). The rules are the same as Ludo's,
 including the optional "capture before you go home". Choose 2, 3 or 4 tokens each: fewer makes a quicker game with a full table.
 
+**Teams** is for 2, 4, 6 or 8 players: pick it under Format on the setup screen or in the room settings (with an odd number it is ignored). Partners sit
+opposite each other (in a room, the first half of the player list faces the second half); two players have two colours each. Partners never capture each other, one capture unlocks home for both, and whoever is all home
+rolls for their partner. The first side with all its tokens home wins; the others are placed by tokens home.
+
 ## Business
 The Indian property-trading game for 2–6 players — online with friends (each on their own phone, via Play with
 friends → pick Business) or against 1–5 computers. 36-square board of Indian
