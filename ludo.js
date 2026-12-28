@@ -248,25 +248,29 @@ LudoGame.ABORT = Symbol('abort');
 const LudoView = (() => {
   const { TRACK, COLORS, STARS, SPOTS, trackCell } = LUDO;
   const esc = s => UI.esc(s);
-  function boardHTML() {
+  // Everyone sees their own house at the bottom left, nearest to them: the board is drawn turned by `q` quarter turns, and only drawn.
+  // With two colours it is the first of them all game long, so the board never turns between two moves.
+  const front = (st, me) => (me < 0 ? 0 : st.teams ? me % 2 : me);
+  const turned = ([r, c], q) => { for (; q > 0; q--) [r, c] = [14 - c, r]; return [r, c]; };
+  function boardHTML(q) {
     let cells = '';
-    TRACK.forEach(([r, c], i) => {
-      const owner = COLORS.findIndex(col => col.start === i);
-      cells += `<div class="lc${owner >= 0 ? ' c-' + COLORS[owner].id : ''}${STARS.has(i) ? ' star' : ''}" style="grid-area:${r + 1}/${c + 1}">${owner >= 0 ? `<i class="arrow" style="rotate:${[-90, 0, 90, 180][owner]}deg">➜</i>` : STARS.has(i) ? '<i>★</i>' : ''}</div>`;
+    TRACK.forEach((at, i) => {
+      const [r, c] = turned(at, q), owner = COLORS.findIndex(col => col.start === i);
+      cells += `<div class="lc${owner >= 0 ? ' c-' + COLORS[owner].id : ''}${STARS.has(i) ? ' star' : ''}" style="grid-area:${r + 1}/${c + 1}">${owner >= 0 ? `<i class="arrow" style="rotate:${[-90, 0, 90, 180][(owner + 4 - q) % 4]}deg">➜</i>` : STARS.has(i) ? '<i>★</i>' : ''}</div>`;
     });
-    COLORS.forEach(col => {
-      for (let i = 0; i < 5; i++) { const [r, c] = col.home(i); cells += `<div class="lc c-${col.id}" style="grid-area:${r + 1}/${c + 1}"></div>`; }
-      const [yr, yc] = col.yard;
+    COLORS.forEach((col, k) => {
+      for (let i = 0; i < 5; i++) { const [r, c] = turned(col.home(i), q); cells += `<div class="lc c-${col.id}" style="grid-area:${r + 1}/${c + 1}"></div>`; }
+      const [yr, yc] = COLORS[(k + 4 - q) % 4].yard;
       cells += `<div class="yard c-${col.id}" style="grid-area:${yr + 1}/${yc + 1}/span 6/span 6"><div class="yard-in">${SPOTS.map(() => '<span></span>').join('')}</div></div>`;
     });
-    cells += '<div class="ludo-center" style="grid-area:7/7/span 3/span 3"></div>';
+    cells += `<div class="ludo-center" style="grid-area:7/7/span 3/span 3;rotate:${-90 * q}deg"></div>`;
     return `<div class="ludo-grid">${cells}</div>`;
   }
-  function mount(container, footer = '') {
-    container._footer = footer;
+  function mount(container, footer = '', q = 0) {
+    container._footer = footer; container.dataset.front = q;
     container.innerHTML = `<div class="ludo">
       <div class="ludo-players" id="lp-top"></div>
-      <div class="fit"><div class="ludo-board">${boardHTML()}<div class="ludo-tokens">${
+      <div class="fit"><div class="ludo-board">${boardHTML(q)}<div class="ludo-tokens">${
         COLORS.map((c, pi) => [0, 1, 2, 3].map(ti => `<button class="token t-${c.id}" data-p="${pi}" data-t="${ti}" aria-label="${c.name} token ${ti + 1}" disabled></button>`).join('')).join('')
       }</div></div></div>
       <div class="ludo-players" id="lp-bottom"></div>
@@ -277,22 +281,20 @@ const LudoView = (() => {
       </div>
     </div>`;
   }
-  function place(st, pi, ti) {
+  function place(st, pi, ti, q) {
     const c = COLORS[pi], tk = st.players[pi].tokens[ti];
-    if (tk.t < 0) return [c.yard[0] + SPOTS[ti][0] - 0.5, c.yard[1] + SPOTS[ti][1] - 0.5];
-    if (tk.h === 5) return c.end;
-    if (tk.h >= 0) return c.home(tk.h);
-    return TRACK[trackCell(pi, tk.t)];
+    if (tk.t < 0) { const y = COLORS[(pi + 4 - q) % 4].yard; return [y[0] + SPOTS[ti][0] - 0.5, y[1] + SPOTS[ti][1] - 0.5]; }
+    return turned(tk.h === 5 ? c.end : tk.h >= 0 ? c.home(tk.h) : TRACK[trackCell(pi, tk.t)], q);
   }
   function setDie(node, n) { if (node.dataset.n !== String(n)) { node.dataset.n = n; node.innerHTML = '<i></i>'.repeat(n); } }
   // opts: { me: colour this phone controls (-1 = watching; in a team game its partner colour is yours too), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.ludo-board')) return;
-    const dk = container.querySelector('.ludo-dock');
-    if (!st.over && dk && dk.dataset.over === '1') mount(container, container._footer || '');   // a new game on the same board (rematch): rebuild the dock
+    const dk = container.querySelector('.ludo-dock'), q = front(st, opts.me);
+    if (container.dataset.front !== String(q) || (!st.over && dk && dk.dataset.over === '1')) mount(container, container._footer || '', q);   // another seat, or a new game on the same board (rematch): build it again
     const groups = new Map();
     st.players.forEach((p, pi) => p.tokens.forEach((tk, ti) => {
-      const [r, c] = place(st, pi, ti), k = r + ',' + c;
+      const [r, c] = place(st, pi, ti, q), k = r + ',' + c;
       (groups.get(k) || groups.set(k, []).get(k)).push({ pi, ti, r, c });
     }));
     const mine = pi => LUDO.sameSide(st, opts.me, pi), mv = LUDO.mover(st, st.turn), helping = mv !== st.turn;   // mv: the colour that moves this turn, the partner's when helping
@@ -326,8 +328,9 @@ const LudoView = (() => {
         <span class="sw"></span><b>${st.teams ? `<span class="sr-only">${COLORS[pi].name}: </span>` : ''}${esc(p.name)}${mine(pi) && p.name !== 'You' ? ' (you)' : ''}</b>
         <small>${p.rank ? ['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank] : `<span aria-hidden="true">${home}/4</span><span class="sr-only">${home} of 4 home</span>${st.killRule && !LUDO.kills(st, pi) ? ' 🔒' : ''}`}</small></div>`;
     };
-    put('#lp-top', badge(1) + badge(2));
-    put('#lp-bottom', badge(0) + badge(3));
+    const seat = i => badge((i + q) % 4);   // each name on the side of the board where that house is
+    put('#lp-top', seat(1) + seat(2));
+    put('#lp-bottom', seat(0) + seat(3));
     const dock = container.querySelector('.ludo-dock');
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;

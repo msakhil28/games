@@ -61,6 +61,7 @@ Playing alone there are two side bets: **Perfect Pairs** and **21+3**.
 
 ## Ludo
 Play online with friends (each on their own phone, via Play with friends → pick Ludo) or against computers.
+Online, the board is turned on every phone so that your own house is nearest to you: at the bottom left here, at the bottom in Mega Ludo. With two colours in Teams, it is the first of them.
 Seats can be left empty for 2–3 player games (with 2 players you sit diagonally opposite, red vs yellow). Ludo King-style rules: a 6 brings a token
 out; 6, a capture or reaching home rolls again; three 6s in a row lose the turn; start and ★ squares are safe;
 exact roll to finish; and (toggle) you must

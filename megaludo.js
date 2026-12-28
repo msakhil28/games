@@ -19,7 +19,7 @@ const MEGA = (() => {
   // The board, in squares, centred on 0,0 with y pointing down. The middle is a polygon with one side per arm, three squares long;
   // on every side stands a classic arm, 3 wide and 6 long, and the wedge between two arms is a yard with a name band on its rim.
   // In an arm's own frame, u runs outwards from the centre and v across it (v = −1 is the counter-clockwise lane, +1 the
-  // clockwise lane, 0 the home column). A colour's yard is on the clockwise side of its arm; yard 0 is at the bottom.
+  // clockwise lane, 0 the home column). A colour's yard is on the clockwise side of its arm; the yard of seat `front` is at the bottom.
   //   ring, per arm:  S cells going out along v=−1 · 3 cells round the tip · S cells coming back along v=+1
   //   a colour starts on the first cell after its tip, and turns into its home column at the middle of its own tip
   const S = 5, B = 2 * S + 3, BAND = 1.15, ROUND = .3;   // ROUND: the white panels in the yards get their round corners from a stroke this far out
@@ -31,11 +31,12 @@ const MEGA = (() => {
     };
     return poly.map((_, i) => { const [a, b, c] = edge(i + n - 1), [e, g, h] = edge(i), det = a * g - b * e; return [(c * g - b * h) / det, (a * h - c * e) / det]; });
   }
-  function board(arms) {
-    if (cache[arms]) return cache[arms];
+  //   `front`: the seat whose yard is at the bottom (drawing only; the loop and its numbers stay the same)
+  function board(arms, front = 0) {
+    const key = arms + ':' + front; if (cache[key]) return cache[key];
     const M = arms * B, phi = 2 * Math.PI / arms, square = arms === 4;
     const rc = 1.5 / Math.tan(phi / 2), u0 = rc + .5, U = rc + S + 1;   // distance from the centre to the polygon's side, the first lane square, the arm's end
-    const th = k => Math.PI / 2 - (square ? 0 : phi / 2) + k * phi;      // four arms point up, down, left and right, like the classic board
+    const th = k => Math.PI / 2 - (square ? 0 : phi / 2) + (k - front) * phi;      // four arms point up, down, left and right, like the classic board
     const pt = (k, u, v) => { const a = th(k), c = Math.cos(a), s = Math.sin(a); return [r3(u * c - v * s), r3(u * s + v * c)]; };
     const deg = k => r3(th(k) * 180 / Math.PI);
     const ring = [], ringArm = [], starts = [], safe = new Set(), stars = new Set(), home = [], end = [];
@@ -64,13 +65,13 @@ const MEGA = (() => {
       yard.push(at(apex + h - r, 0).map(r3)); yardR.push(rs); yardPoly.push(tri); panel.push(inset(tri, r - rs + ROUND));
       const o1 = at(apex + h + BAND, -w), o2 = at(apex + h + BAND, w);
       band.push([tri[1], o1, o2, tri[2]]); homePoly.push([tri[0], tri[1], o1, o2, tri[2]]);
-      let rot = r3(a * 180 / Math.PI - 90); while (rot > 180) rot -= 360;
+      let rot = r3(a * 180 / Math.PI - 90); while (rot > 180) rot -= 360; while (rot < -180) rot += 360;
       if (Math.abs(rot) > 90.01) rot += rot > 0 ? -180 : 180;   // never upside down
       label.push({ at: at(apex + h + BAND / 2, 0), rot: r3(rot), w: 2 * w });
     }
     const rim = square ? [[-7.5, -7.5], [7.5, -7.5], [7.5, 7.5], [-7.5, 7.5]] : band.flatMap(b => [b[1], b[2]]);   // the outline of the whole board
     const R = r3(Math.max(...rim.flat().map(Math.abs)) + .15);
-    return cache[arms] = { arms, S, B, M, phi, u0, rc, R, ring, ringArm, starts, safe, stars, home, end, yard, yardR, yardPoly, band, homePoly, panel, label, rim, pt, th, deg, tk: 0.88 };
+    return cache[key] = { arms, S, B, M, phi, u0, rc, R, ring, ringArm, starts, safe, stars, home, end, yard, yardR, yardPoly, band, homePoly, panel, label, rim, pt, th, deg, tk: 0.88 };
   }
   // where token ti waits in its yard: the corners and the middle of the white panel (`p` along the rim, `q` outwards)
   function spot(G, k, ti, T) {
@@ -366,9 +367,11 @@ const MegaView = (() => {
   }
   // the names on the bands are HTML, so a long one ends in "…" whatever the font
   const names = G => G.label.map((l, k) => `<span class="mp-name" data-k="${k}" style="left:${f((l.at[0] + G.R) / (2 * G.R) * 100)}%;top:${f((l.at[1] + G.R) / (2 * G.R) * 100)}%;width:${f((l.w - .4) / (2 * G.R) * 100)}%;--rot:${l.rot}deg"></span>`).join('');
-  function mount(container, st, footer = '') {
-    const G = MEGA.board(st.arms), T = st.tokens || 4;
-    container.dataset.arms = st.arms; container.dataset.tokens = T; container._footer = footer;
+  // Everyone sees their own house at the bottom, nearest to them. With two colours it is the first of them all game long, so the board never turns between two moves.
+  const frontSeat = (st, me) => (me < 0 ? 0 : MEGA.duo(st) ? me % (st.arms / 2) : me);
+  function mount(container, st, footer = '', front = 0) {
+    const G = MEGA.board(st.arms, front), T = st.tokens || 4;
+    container.dataset.arms = st.arms; container.dataset.front = front; container.dataset.tokens = T; container._footer = footer;
     container.innerHTML = `<div class="ludo mludo">
       <div class="ludo-players" id="lp-top"></div>
       <div class="fit"><div class="ludo-board mludo-board" style="--tk:${f(G.tk / (2 * G.R) * 100)};--sq:${f(100 / (2 * G.R))}"><div class="mludo-grid">${svg(G, T)}<div aria-hidden="true">${names(G)}</div></div><div class="ludo-tokens">${
@@ -399,9 +402,9 @@ const MegaView = (() => {
   // opts: { me: seat this phone controls (-1 = watching; the opposite seat is yours too when two play Teams), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.mludo-board')) return;
-    const dk = container.querySelector('.ludo-dock');
-    if (!st.over && dk && dk.dataset.over === '1') mount(container, st, container._footer || '');   // a new game on the same board (rematch): rebuild the dock
-    const G = MEGA.board(st.arms), pct = v => (v + G.R) / (2 * G.R) * 100, unit = 0.22 / (2 * G.R) * 100;
+    const dk = container.querySelector('.ludo-dock'), front = frontSeat(st, opts.me);
+    if (container.dataset.front !== String(front) || (!st.over && dk && dk.dataset.over === '1')) mount(container, st, container._footer || '', front);   // another seat, or a new game on the same board (rematch): build it again
+    const G = MEGA.board(st.arms, front), pct = v => (v + G.R) / (2 * G.R) * 100, unit = 0.22 / (2 * G.R) * 100;
     const groups = new Map();
     st.players.forEach((p, pi) => p.tokens.forEach((tk, ti) => {
       const [x, y] = place(G, st, pi, ti), k = x.toFixed(2) + ',' + y.toFixed(2);
@@ -441,7 +444,7 @@ const MegaView = (() => {
         <span class="sw"></span><b>${duo ? `<span class="sr-only">${col(pi).name}: </span>` : ''}${partner(pi) ? '<span aria-hidden="true">🤝 </span><span class="sr-only">Your partner: </span>' : ''}${esc(p.name)}${mine(pi) && p.name !== 'You' ? ' (you)' : ''}</b>
         <small>${p.rank ? MEGA.medal(p.rank) : `<span aria-hidden="true">${home}/${T}</span><span class="sr-only">${home} of ${T} home</span>${st.killRule && !MEGA.kills(st, pi) ? ' 🔒' : ''}`}</small></div>`;
     };
-    const seats = st.players.map((_, i) => i).filter(i => st.players[i].kind !== 'none');
+    const seats = st.players.map((_, i) => (i + front) % st.arms).filter(i => st.players[i].kind !== 'none');   // from your own seat round the table
     const half = Math.ceil(seats.length / 2);
     put('#lp-top', seats.slice(half).map(badge).join(''));
     put('#lp-bottom', seats.slice(0, half).map(badge).join(''));
