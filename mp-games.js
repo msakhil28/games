@@ -7,6 +7,7 @@ class BoardRoomEngine {
     this.paused = false;
   }
   seatOf(id) { return this.game.st.players.findIndex(p => p.id === id); }
+  asked(id) { return !!this.pending && this.game.st.players[this.pending.pi]?.id === id; }   // is this person being waited for? (by id: in Ludo teams one person has two seats)
   io() {
     return {
       update: () => this.room.update(),
@@ -39,18 +40,18 @@ class BoardRoomEngine {
   snapshot() { return { st: this.game.st, turnKey: this.turnKey }; }
   restoreSnapshot(s) { this.game = this.game.constructor.restore(s.st, this.game.io); this.turnKey = s.turnKey || 0; }
   stop() { this.game.stop(); if (this.pending) { clearTimeout(this.pending.timer); this.pending = null; } }
-  presence(id) { if (this.pending && this.game.st.players[this.pending.pi]?.id === id) { this.arm(); this.room.update(); } }
+  presence(id) { if (this.asked(id)) { this.arm(); this.room.update(); } }
   left(id) {
     const pi = this.seatOf(id); if (pi < 0) return;
-    const p = this.pending;
+    const p = this.pending, theirs = this.asked(id);
     this.game.forfeit(pi);
-    if (p && p.pi === pi) this.resolve(this.auto(p));
+    if (theirs) this.resolve(this.auto(p));
   }
   view(id) {
     const me = this.seatOf(id), now = Date.now();
     return {
       kind: this.kind, st: this.game.st, me, paused: false,
-      you: !!(this.pending && this.pending.pi === me), turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal,
+      you: this.asked(id), turnKey: this.turnKey, timerSeq: this.timerSeq, timerTotal: this.timerTotal,
       turnRemaining: this.until ? Math.max(0, this.until - now) : null,
     };
   }
@@ -59,24 +60,27 @@ class BoardRoomEngine {
 class LudoRoomEngine extends BoardRoomEngine {
   constructor(room) {
     super(room, 'ludo');
-    const ms = room.members.slice(0, 4);
+    const ms = room.members.slice(0, 4), teams = room.settings.ludoTeams === true && ms.length === 2;   // with 3 or 4 players the setting is left alone
     const colours = LUDO.seatsFor(ms.length);   // two players sit diagonally opposite
-    const seats = [0, 1, 2, 3].map(i => { const m = ms[colours.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
-    this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true }, this.io());
+    const seats = [0, 1, 2, 3].map(i => { const m = teams ? ms[i % 2] : ms[colours.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
+    this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true, teams }, this.io());
   }
-  auto(p) { return p.phase === 'pick' ? this.game.aiPick(p.pi, p.moves).ti : 'roll'; }
+  auto(p) { return p.phase === 'pick' ? this.game.aiPick(LUDO.mover(this.game.st, p.pi), p.moves).ti : 'roll'; }
+  // `me` is the first of a player's colours, or the one whose turn it is: a phone still on a version without teams can then play both of them
+  view(id) { const v = super.view(id); return v.you ? { ...v, me: this.pending.pi } : v; }
   result() {
     const st = this.game.st; if (!st.over) return null;
-    const order = st.players.filter(p => p.kind !== 'none').sort((a, b) => a.rank - b.rank), w = order[0];
+    const order = st.players.filter(p => p.kind !== 'none' && !(st.teams && p.color > 1)).sort((a, b) => a.rank - b.rank), w = order[0];   // teams: each player once, not once per colour
     if (!w || w.rank !== 1) return null;
-    return { winners: [{ id: w.id, name: w.name }], detail: `finished 1st${w.kills ? ` · ${w.kills} capture${w.kills > 1 ? 's' : ''}` : ''}`,
-      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: p.kills ? `${p.kills} capture${p.kills > 1 ? 's' : ''}` : '' })) };
+    const caps = p => { const n = LUDO.kills(st, p.color); return n ? `${n} capture${n > 1 ? 's' : ''}` : ''; };
+    return { winners: [{ id: w.id, name: w.name }], detail: `${st.teams ? 'all 8 tokens home' : 'finished 1st'}${caps(w) ? ` · ${caps(w)}` : ''}`,
+      ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: caps(p) })) };
   }
   act(id, a) {
-    const p = this.pending, pi = this.seatOf(id);
-    if (!p || p.pi !== pi) return;
+    const p = this.pending;
+    if (!this.asked(id)) return;
     if (p.phase === 'roll' && a.type === 'roll') this.resolve('roll');
-    else if (p.phase === 'pick' && a.type === 'pick' && p.moves.some(m => m.ti === +a.ti)) this.resolve(+a.ti);
+    else if (p.phase === 'pick' && a.type === 'pick' && (a.p === undefined || a.p === LUDO.mover(this.game.st, p.pi)) && p.moves.some(m => m.ti === +a.ti)) this.resolve(+a.ti);   // a.p: the colour that was tapped
   }
 }
 

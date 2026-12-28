@@ -59,7 +59,7 @@ class RoomHost {
     this.me = me;
     this.onLocalView = onLocalView;
     this.onLocalEvent = () => {};
-    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2, ahLevel: 1, ahGoals: 7, fbLevel: 1, fbTo: 5, lcLevel: 1, lcTo: 0, lcStack: false, lcUntil: false, poolLevel: 1, mfMafia: 0, mfDet: true, mfDoc: true, mfJest: false, mfReveal: true, mfTalk: 120, mfNight: 30 };
+    this.settings = { game: 'poker', startChips: 1000, bb: 20, bots: 0, timer: 0, blindsUp: false, handPause: 8, minBet: 10, bizCash: 15000, bizRounds: 0, ludoKill: false, ludoTeams: false, megaKill: false, megaTokens: 4, tamTickets: 1, tamSpeed: 5, rumDeals: 1, carLevel: 1, seqTeams: 2, ahLevel: 1, ahGoals: 7, fbLevel: 1, fbTo: 5, lcLevel: 1, lcTo: 0, lcStack: false, lcUntil: false, poolLevel: 1, mfMafia: 0, mfDet: true, mfDoc: true, mfJest: false, mfReveal: true, mfTalk: 120, mfNight: 30 };
     this.members = [{ id: me.id, name: me.name, chips: 1000, buyIn: 1000, online: true, host: true, conn: null, lastSeen: Date.now() }];
     this.phase = 'lobby';
     this.engine = null;
@@ -278,6 +278,7 @@ class RoomHost {
         if (p.bizCash > 0) s.bizCash = Math.min(100000, Math.round(p.bizCash));
         if (p.bizRounds >= 0) s.bizRounds = Math.min(100, Math.round(p.bizRounds));
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
+        if (typeof p.ludoTeams === 'boolean') s.ludoTeams = p.ludoTeams;   // counts only when exactly two play, see LudoRoomEngine
         if (typeof p.megaKill === 'boolean') s.megaKill = p.megaKill;
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
         if (p.startChips > 0) { s.startChips = Math.min(1e6, Math.round(p.startChips)); this.members.forEach(m => { m.chips = s.startChips; m.buyIn = s.startChips; }); this.chipLog(`💰 Starting chips changed to ${Store.fmt(s.startChips)} — everyone’s stack was reset`); }

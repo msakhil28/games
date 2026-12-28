@@ -8,7 +8,7 @@ Plain HTML/CSS/JS — no build step. Works offline once loaded (online rooms nee
 |---|---|---|
 | Poker (Texas Hold'em) | 2–8 | 1–6 computers |
 | Blackjack | 1–8 | against the dealer |
-| Ludo | 2–4 | 1–3 computers |
+| Ludo | 2–4 (2 can play Teams, two colours each) | 1–3 computers |
 | Mega Ludo | 2–8 | 1–7 computers |
 | Business | 2–6 | 1–5 computers |
 | Settlers | 2–6 | 1–5 computers |
@@ -58,6 +58,11 @@ Seats can be left empty for 2–3 player games (with 2 players you sit diagonall
 out; 6, a capture or reaching home rolls again; three 6s in a row lose the turn; start and ★ squares are safe;
 exact roll to finish; and (toggle) you must
 capture at least once before your tokens may enter the home column. Games are saved and can be resumed.
+
+**Teams** is for exactly two players: one has red and yellow, the other green and blue. Choose it at the top of the setup screen, or under
+Format in the room settings while two are playing (with 3 or 4 players the setting is ignored). The colours take turns clockwise, partner
+colours never capture each other, and with "capture first" on, one capture unlocks home for both. A colour that is all home gives its
+turns to its partner; the first player with all 8 tokens home wins.
 
 ## Mega Ludo
 Ludo for 2–8 players on a star-shaped board with one arm per player (four arms for up to four players). The rules are the same as Ludo's,
