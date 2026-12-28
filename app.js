@@ -368,7 +368,8 @@ function drawGameMenu() {
   gameDlg.setAttribute('aria-label', paused ? 'Game paused' : 'Game menu');
   gameDlg.innerHTML = `<div class="set"><h2>${paused ? 'Paused' : 'Menu'}</h2><div class="gm-list">${b('data-gm="close"', paused ? 'Resume' : (screen === 'mp' ? MP.over() : soloGame().game.st.over) ? 'Close' : 'Keep playing', '', 'b-raise')}
     ${items.map(([c, l, s, k]) => b(`data-gm="act" data-c="${c}"`, l, s, k === 'danger' ? 'b-fold' : undefined)).join('')}
-    ${b('data-gm="sound"', on ? 'Sound: on' : 'Sound: off', '', 'b-ghost gm-sound')}</div></div>`;
+    ${b('data-gm="sound"', on ? 'Sound: on' : 'Sound: off', '', 'b-ghost gm-sound')}
+    ${b('data-gm="settings"', 'Settings', '', 'b-ghost gm-settings')}</div></div>`;
   return true;
 }
 const canPause = () => PAUSES.includes(screen) && !!soloGame()?.game && !soloGame().game.st.over;
@@ -379,6 +380,7 @@ gameDlg.addEventListener('click', e => {
   const k = b.dataset.gm;
   if (k === 'sound') { Sfx.toggle(); paintSound(); drawGameMenu(); gameDlg.querySelector('.gm-sound')?.focus(); return; }
   gameDlg.close();
+  if (k === 'settings') return openSettings();
   if (k === 'act') { if (screen === 'mp') MP.click(e); else soloGame()?.leave(); }
 });
 let gmDue = false, gmIcon = '';

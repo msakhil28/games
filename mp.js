@@ -78,7 +78,7 @@ const MP = (() => {
       if (intentional || n !== joinNo) return cn.close();
       joinAt = 0;
       attach(cn);
-      cn.send({ t: 'hello', id: myId, name, secret: mySecret, proto: ROOM_PROTO });
+      cn.send({ t: 'hello', id: myId, name, secret: mySecret, proto: ROOM_PROTO, msgs: 1 });
     } catch (e) {
       if (intentional || n !== joinNo) return;
       joinAt = 0;
@@ -110,13 +110,14 @@ const MP = (() => {
       case 'ping': conn?.send({ t: 'pong' }); break;
       case 'welcome':
         if ((m.proto || 1) !== ROOM_PROTO) return leave('This app and the host’s are different versions. Both of you: open Settings, tap Update, then join again.', 'join');
+        msgOk = false;   // until the host sends its messages: an older app doesn't have any
         code = m.code || code; clearTimeout(retry); retry = null; clearInterval(reconTick); stopSlow();
         if (status === 'reconnecting') toast('Reconnected');
         status = 'room'; invite = null; prefill = ''; keepAwake(); voice?.linkRestored();
         if (role === 'guest') { keepWrite(SESSION, { code }); RoomMemory.save(memStore, code, myName()); }
         break;
       case 'state': if (status !== 'room') status = 'room'; onState(m.s); break;
-      case 'toast': case 'emote': case 'fx': case 'shot': onEvent(m); break;
+      case 'toast': case 'emote': case 'fx': case 'shot': case 'msg': case 'msgs': case 'msgno': onEvent(m); break;
       case 'ah': ahNet?.snap(m); break;   // air hockey: 30 table snapshots a second
       case 'fb': fbNet?.snap(m, performance.now()); break;   // Foosball table snapshot, about 30 a second
       case 'vc': voice?.onSignal(m); break;
@@ -171,7 +172,7 @@ const MP = (() => {
   function stopTrying() {
     const c = code;
     clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick);
-    vcReset(); closeSheet(); releaseWake();
+    vcReset(); closeSheet(); releaseWake(); msgOk = false; RoomMsgs.reset();
     keepDrop(SESSION);
     role = null; view = null; status = 'home'; code = '';
     rejoinErr = `We couldn’t get back into room ${c} after ${RoomRetry.since(Date.now() - reconStart)}. The host may have closed it, or their phone may be asleep. Tap Rejoin to try again.`;
@@ -188,7 +189,7 @@ const MP = (() => {
     if (role === 'guest' && status === 'connecting' || kind === 'join') prefill = code;
     joinDiag = stage = '';
     role = null; view = null; status = 'home'; error = kind === 'join' ? '' : reason || ''; joinErr = kind === 'join' ? reason || '' : ''; rejoinErr = nameErr = ''; code = '';
-    releaseWake();
+    releaseWake(); msgOk = false; RoomMsgs.reset();
     closeSheet();
     render();
   }
@@ -258,8 +259,32 @@ const MP = (() => {
     }
   }
   let rollAnim = null, rollFace = [1, 1], bizInfo = null, bizManage = false, bizProfile = null, bizTrade = { t: null };
+  /* ---------- messages (see messages.js) ---------- */
+  const MSGSEEN = 'cardroom.msgSeen';   // the newest message this phone has shown, so what came in during a reload still counts as new
+  let msgOk = false, msgParts = [];
+  RoomMsgs.init({
+    send: (text, k) => send({ t: 'msg', text, k }), opened: () => { if (emoOpen) openEmotes(false); },
+    seen: id => { try { memStore.setItem(MSGSEEN, JSON.stringify({ code, id })); } catch {} },
+  });
+  function onMsg(e) {
+    if (e.t === 'msgno') return RoomMsgs.refuse(e.why, e.k);
+    if (e.t === 'msg') { if (e.m) RoomMsgs.add(e.m, e.k); if (role === 'host') saveHostSoon(); return; }
+    msgParts = (e.first ? [] : msgParts).concat(Array.isArray(e.list) ? e.list : []);
+    if (!e.last) return;
+    if (role === 'host') code = host.code;
+    let was = null; try { was = JSON.parse(memStore.getItem(MSGSEEN)); } catch {}
+    RoomMsgs.load(msgParts, was && was.code === code ? +was.id || 0 : null);
+    msgOk = true; syncMsgs();
+  }
+  // Why this player can't write right now: in Mafia the same rule as for reactions and microphones. The host checks it too.
+  const msgQuiet = () => (!mfQuiet() ? '' : view.game.me < 0 ? 'You’re watching this Mafia game, so you can’t write until it ends.' : !view.game.st.mine.alive ? 'You’re out of this Mafia game, so you can’t write until it ends.' : 'It’s night, and nobody can write until morning.');
+  function syncMsgs() {
+    RoomMsgs.sync(!el || !msgOk || !view || !['room', 'reconnecting'].includes(status) ? null
+      : { me: myId, quiet: msgQuiet(), away: status !== 'room', old: view.members.filter(m => m.noMsgs).map(m => m.name).join(', ') });
+  }
   function onEvent(e) {
     if (e.t === 'vc') return voice?.onSignal(e);
+    if (e.t === 'msg' || e.t === 'msgs' || e.t === 'msgno') return onMsg(e);
     if (e.t === 'toast') toast(e.text, e.ms);
     if (e.t === 'fx') {   // sounds and celebrations from Ludo / Business
       const mine = Array.isArray(e.who) ? e.who.includes(myId) : e.who === myId, n = e.name;
@@ -378,6 +403,7 @@ const MP = (() => {
 
   function render() {
     if (!el) return;
+    syncMsgs();
     if (ahView && !(status !== 'home' && view?.game?.kind === 'airhockey')) dropAirHockey();
     if (fbView && !(status !== 'home' && view?.game?.kind === 'foosball')) { fbView.destroy(); fbView = fbNet = fbGame = null; }
     if (poolView && !(status !== 'home' && view?.game?.kind === 'pool')) { poolView.destroy(); poolView = null; }
@@ -1412,7 +1438,7 @@ const MP = (() => {
     carView?.destroy(); carView = null; dropAirHockey(); CatanView.reset();
     fbView?.destroy(); fbView = fbNet = fbGame = null;
     if (voice && voice.phase !== 'off') voice.leave();   // never keep the microphone open behind another screen
-    vcSheet?.close(); vcLoop(); headTools('');
+    vcSheet?.close(); vcLoop(); headTools(''); RoomMsgs.sync(null);
     if (el) { el.onclick = el.onchange = el.oninput = el.onkeydown = null; el.dataset.kind = ''; }
     el = null;
   }

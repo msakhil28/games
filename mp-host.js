@@ -14,6 +14,9 @@ const turnTimer = (p, ms, act, again) => {
   const due = Date.now() + ms;
   return setTimeout(() => { if (Date.now() - due > 1500 && (p.slept = (p.slept || 0) + 1) <= 3) again(); else act(); }, ms);
 };
+// Room messages: short, few and plain text. What the host keeps goes out in parts, because one message between phones can't be bigger than about 16 KB.
+const MSG_MAX = 200, MSG_KEEP = 60, MSG_PART = 12;
+const cleanMsg = t => (typeof t !== 'string' ? '' : [...t.slice(0, 2000).replace(/[\u200C\u200D]{2,}/g, '').replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim()].slice(0, MSG_MAX).join('').trim());   // no control characters, line breaks or marks that turn the text around
 const RECOVERY_MS = 30000;   // how long a restored game waits for its players to come back
 
 // How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
@@ -79,6 +82,7 @@ class RoomHost {
     this.ready = new Set();                     // guests who tapped "ready for another round"
     this.sessionHands = 0;                      // Poker / Blackjack hands finished in this session
     this.night = null;                          // Game night: see the section below
+    this.msgs = []; this.msgNo = 0;             // the last messages people wrote, and the newest one's number
     this.code = null;
     this.key = resume?.key || Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');   // keeps the room code ours, see Net.host
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
@@ -97,7 +101,7 @@ class RoomHost {
     const chips = m => m.chips + (refund[m.id] || 0);
     return { v: 2, at: Date.now(), code: this.code, key: this.key, settings: this.settings, wins: this.wins, night: this.night,
       members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, secret: m.secret, chips: chips(m), buyIn: m.buyIn, bot: !!m.bot })),
-      hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game,
+      hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game, msgs: this.msgs,
       ledger: Object.fromEntries(Object.entries(this.ledger || {}).map(([id, m]) => [id, { chips: m.chips, buyIn: m.buyIn }])) };
   }
   restore(r) {
@@ -110,6 +114,8 @@ class RoomHost {
     for (const m of r.members || []) this.members.push(m.bot ? { id: m.id, name: m.name, bot: true, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: true }
       : { id: m.id, name: m.name, secret: m.secret || '', chips: m.chips, buyIn: m.buyIn ?? m.chips, online: false, conn: null, lastSeen: Date.now() });
     this.wantCode = r.code;
+    if (Array.isArray(r.msgs)) this.msgs = r.msgs.filter(x => x && x.id > 0 && typeof x.text === 'string').slice(-MSG_KEEP);
+    this.msgNo = this.msgs.reduce((n, x) => Math.max(n, x.id), 0);
     if (r.ledger && typeof r.ledger === 'object') this.ledger = r.ledger;
     const g = r.game;   // a game that was running: rebuild its engine now, and start it once people are back (see open / finishRecovery)
     if (g && g.data && GAME_LIMITS[g.kind] && typeof g.data === 'object') {
@@ -146,6 +152,7 @@ class RoomHost {
     this.code = r.code; this.refreshTransport = r.refresh;
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
+    this.sendMsgs(this.me.id);
     this.armRecovery();
     this.update();
     return this.code;
@@ -211,8 +218,9 @@ class RoomHost {
       if (!m.online) this.toast(`${name} is back`);
     }
     if (!m.secret) m.secret = secret;   // a seat restored after the host reloaded (or from before secrets existed) adopts the first phone to claim it
-    Object.assign(m, { name: this.uniqueName(name, id), conn, online: true, lastSeen: Date.now() });
+    Object.assign(m, { name: this.uniqueName(name, id), conn, online: true, lastSeen: Date.now(), msgs: !!msg.msgs });   // msgs: their app knows messages
     conn.send({ t: 'welcome', id, code: this.code, proto: ROOM_PROTO });
+    this.sendMsgs(id);
     this.engine?.presence(id);
     if (this.recovering && this.humansBack()) setTimeout(() => this.finishRecovery(), 600);   // a moment, so the rejoining phone gets its first view
     this.update();
@@ -253,6 +261,7 @@ class RoomHost {
       case 'act': if (this.engine && !this.recovering && !this.engine.frozen && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
       case 'ready': if (this.result && !m.bot && !isHost) { this.ready.add(id); this.update(); } break;
       case 'emote': { const now = Date.now(); if (EMOTES.includes(msg.e) && !this.engine?.hushed?.(id) && now - (m.lastEmote || 0) > 600) { m.lastEmote = now; this.event({ t: 'emote', from: id, e: msg.e }); } break; }   // at most one every 0.6 s each: no flooding
+      case 'msg': this.message(m, msg); break;
       case 'leave': this.removeMember(id, `${m.name} left`); break;
       case 'vc': {   // voice chat: roster changes and signalling relay (see voice.js)
         if (m.bot) break;
@@ -263,6 +272,25 @@ class RoomHost {
       }
       default: if (isHost) this.hostCommand(msg);
     }
+  }
+
+  /* ---------- messages ---------- */
+  // Who wrote it comes from the connection, never from the message. Phones with an older app ignore all of this.
+  message(m, msg) {
+    if (m.bot) return;
+    const k = +msg.k || 0, no = why => this.sendTo(m.id, { t: 'msgno', why, k }), now = Date.now(), text = cleanMsg(msg.text);
+    if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(text)) return no('empty');
+    if (this.engine?.hushed?.(m.id)) return no('hushed');   // Mafia: nobody at night, and never the dead or the watchers
+    const recent = (m.msgAt || []).filter(t => now - t < 10000);
+    if (recent.length >= 5 || now - (recent[recent.length - 1] || 0) < 500) return no('fast');   // at most five in ten seconds each
+    m.msgAt = [...recent, now];
+    const x = { id: ++this.msgNo, from: m.id, name: m.name, text, at: now };
+    this.msgs.push(x); if (this.msgs.length > MSG_KEEP) this.msgs.shift();
+    this.event({ t: 'msg', m: x, k });
+  }
+  // everything kept, for a phone that has just come in (never part of the frequent room updates)
+  sendMsgs(id) {
+    for (let i = 0; i === 0 || i < this.msgs.length; i += MSG_PART) this.sendTo(id, { t: 'msgs', list: this.msgs.slice(i, i + MSG_PART), first: i === 0, last: i + MSG_PART >= this.msgs.length });
   }
 
   hostCommand(msg) {
@@ -599,7 +627,7 @@ class RoomHost {
   viewFor(id) {
     return {
       code: this.code, hostId: this.me.id, you: id, phase: this.phase, settings: this.settings,
-      members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: m.online, bot: !!m.bot, host: !!m.host })),
+      members: this.members.map(m => ({ id: m.id, name: m.name, chips: m.chips, buyIn: m.buyIn ?? m.chips, online: m.online, bot: !!m.bot, host: !!m.host, ...(m.conn && m.msgs === false && { noMsgs: true }) })),
       game: this.engine ? this.engine.view(id) : null,
       recovering: this.recovering && this.recovering.until ? { until: this.recovering.until, waiting: this.members.filter(m => !m.bot && !m.online).map(m => m.name) } : null,
       over: this.result ? { ...this.result, ready: [...this.ready].filter(x => this.member(x)) } : null,
