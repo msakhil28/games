@@ -92,3 +92,8 @@ test('the screen escapes text and names, and typing stays out of the game', () =
   assert.doesNotMatch(src, /\$\{m\.(text|name)\}<|fetch\(|localStorage/); assert.match(src, /e\.key !== 'Escape'\) e\.stopPropagation/);
   assert.match(read('messages.css'), /\.msg-form input \{[^}]*font: \d+ 16px/, 'an iPhone zooms in on anything smaller');
 });
+
+test('a tap on the game while messages are open only closes them: it never reaches the game', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'messages.js'), 'utf8');
+  assert.match(src, /'pointerdown', e => \{[^]*?close\(\);[^]*?e\.stopPropagation\(\)[^]*?'click', e => \{[^]*?e\.stopPropagation\(\); e\.preventDefault\(\)/);
+});

@@ -36,7 +36,13 @@ const RoomMsgs = (() => {
     $('input').addEventListener('input', () => { if (note) say(''); });
     panel.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });   // typing must not move a cue, a mallet or a rod
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen() && !document.querySelector('dialog[open]')) close(true); });
-    document.addEventListener('pointerdown', e => { if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) close(); }, true);
+    // a tap beside the panel closes it. On the game that is all it does: putting messages away must not roll the dice or play a card
+    let eat = 0;
+    document.addEventListener('pointerdown', e => {
+      eat = 0; if (!isOpen() || panel.contains(e.target) || btn.contains(e.target)) return;
+      close(); if (e.target.closest?.('#view')) { eat = Date.now() + 700; e.stopPropagation(); }
+    }, true);
+    document.addEventListener('click', e => { if (Date.now() < eat && e.target.closest?.('#view')) { e.stopPropagation(); e.preventDefault(); } eat = 0; }, true);
     document.addEventListener('cr-panel', e => { if (e.detail !== 'msgs') close(); });   // the game log and buy-ins open in the same spot
     const again = () => { if (isOpen()) place(); };
     addEventListener('resize', again); window.visualViewport?.addEventListener('resize', again); window.visualViewport?.addEventListener('scroll', again);
