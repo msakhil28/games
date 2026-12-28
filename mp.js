@@ -39,19 +39,28 @@ const MP = (() => {
   /* ---------- connection lifecycle ---------- */
   const myName = () => (idStore.getItem('cardroom.name') || '').trim();
 
+  let resuming = '', resumeTry = null;   // the room code being brought back after a reload; the next attempt when there was no network
   async function createRoom(resume) {
     const name = resume ? myName() : readName(); if (!name) return;
+    clearTimeout(resumeTry); resumeTry = null; resuming = resume ? resume.code : '';
     intentional = false; error = nameErr = joinErr = rejoinErr = ''; role = 'host'; status = 'connecting'; startSlow(); render();
-    host = new RoomHost({ id: myId, name }, onState, resume);
+    const h = host = new RoomHost({ id: myId, name }, onState, resume);
     host.onLocalEvent = onEvent;
     try {
-      code = await host.open();
+      const c = await h.open();
+      if (host !== h) return h.close();   // cancelled while it was opening
+      code = c; resuming = '';
       stopSlow(); status = 'room';
       keepDrop(SESSION);
       if (resume) toast(code !== resume.code ? 'Couldn’t reuse the old room code — friends need the new one' : host.recovering ? 'Room restored — the game carries on when everyone is back' : 'Room restored — back in the lobby');
       keepAwake();
     } catch (e) {
-      stopSlow(); host = null; role = null; status = 'home'; error = e.message; keepDrop(HOSTKEY);
+      if (host !== h) return;
+      host = null;
+      if (resume && e.kind === 'network') {   // no signal just now: the room is still saved, so keep trying instead of losing everybody's game
+        slow = true; render(); resumeTry = setTimeout(() => createRoom(resume), 4000); resumeRoom = resume; return;
+      }
+      stopSlow(); role = null; status = 'home'; error = e.message; resuming = ''; if (e.kind !== 'lib') keepDrop(HOSTKEY);
     }
     render();
   }
@@ -62,13 +71,17 @@ const MP = (() => {
     if (c.length !== 5) { joinErr = c.length ? `Room codes have 5 letters or numbers, and you typed ${c.length}. Check the code with the host.` : 'Enter the 5-character room code from the host, or tap Scan QR.'; return render(); }
     intentional = false; error = nameErr = joinErr = rejoinErr = joinDiag = stage = ''; role = 'guest'; code = c;
     if (status !== 'reconnecting') { status = 'connecting'; startSlow(); }
+    const n = ++joinNo; joinAt = Date.now();   // only the newest attempt counts: an older one may still be on its way
     render();
     try {
-      const cn = await Net.join(c, s => { stage = s; if (status === 'connecting') render(); });
-      if (intentional) return cn.close();
+      const cn = await Net.join(c, s => { stage = s; if (n === joinNo && status === 'connecting') render(); });
+      if (intentional || n !== joinNo) return cn.close();
+      joinAt = 0;
       attach(cn);
       cn.send({ t: 'hello', id: myId, name, secret: mySecret, proto: ROOM_PROTO });
     } catch (e) {
+      if (intentional || n !== joinNo) return;
+      joinAt = 0;
       if (status === 'reconnecting') return scheduleRetry();
       if (intentional) return;   // cancelled while it was still trying
       stopSlow(); role = null; status = 'home'; code = ''; joinDiag = e.detail || '';
@@ -119,18 +132,40 @@ const MP = (() => {
     clearInterval(watchdog);
     voice?.linkDown();
     if (intentional || role !== 'guest') return;
+    if (status !== 'reconnecting') { retryCount = 0; reconStart = Date.now(); retryFor = RoomRetry.WINDOW; }   // lost again before we were properly back: same wait
+    startReconnecting();
+  }
+  function startReconnecting() {
     status = 'reconnecting';
-    retryCount = 0; reconStart = Date.now();
     clearInterval(reconTick); reconTick = setInterval(() => { if (status === 'reconnecting' && el) patch('#mp-status', statusBanner()); if (status === 'reconnecting' && el && !view) render(); }, 1000);
     render();
     scheduleRetry();
   }
-  let retryCount = 0;
+  let retryCount = 0, retryFor = RoomRetry.WINDOW, joinNo = 0, joinAt = 0, hiddenAt = 0, wokeAt = 0, resumeRoom = null;
   function scheduleRetry() {
     clearTimeout(retry);
-    if (Date.now() - reconStart > RoomRetry.WINDOW) return stopTrying();
+    if (Date.now() - reconStart > retryFor) return stopTrying();
     render();
     retry = setTimeout(() => { if (status === 'reconnecting' && !intentional) joinRoom(code, true); }, RoomRetry.delay(++retryCount));
+  }
+  // Back from another app, or the network is back: phones freeze pages in the background, so check the line now rather than wait for a timer.
+  function wake(away = 0) {
+    const now = Date.now(); if (now - wokeAt < 800) return; wokeAt = now;
+    if (role === 'host') {
+      if (host) host.woke(away);
+      else if (resumeTry) createRoom(resumeRoom);
+      return;
+    }
+    if (role !== 'guest') return;
+    if (status === 'reconnecting') {
+      reconStart = now; retryCount = 0;   // time spent in the other app doesn't count as trying
+      if (joinAt && now - joinAt < 3000) return;   // an attempt has only just started
+      clearTimeout(retry); joinRoom(code, true);
+    } else if (status === 'room' && conn) {
+      if (now - lastPing > 13000) return conn.close();   // the host has given this line up: get a new one
+      const c = conn, before = lastPing; c.send({ t: 'sync' });
+      setTimeout(() => { if (conn === c && lastPing === before) c.close(); }, 5000);
+    }
   }
   // The retry window is over. Don't forget the room: the home screen keeps its "Rejoin" card.
   function stopTrying() {
@@ -145,7 +180,7 @@ const MP = (() => {
 
   function leave(reason, kind) {
     intentional = true; wasMyTurn = false; turnAttention(false, true);
-    clearTimeout(retry); clearInterval(watchdog); clearInterval(reconTick); stopSlow();
+    clearTimeout(retry); clearTimeout(resumeTry); resumeTry = null; resuming = ''; joinNo++; joinAt = 0; clearInterval(watchdog); clearInterval(reconTick); stopSlow();
     vcReset();
     if (host) { host.close(); host = null; }
     if (conn) { conn.send({ t: 'leave' }); const c = conn; conn = null; setTimeout(() => c.close(), 150); }
@@ -289,8 +324,10 @@ const MP = (() => {
     if (document.visibilityState !== 'visible' || status !== 'room') return;
     keepAwake();
     voice?.visible();
-    if (role === 'guest' && conn && Date.now() - lastPing > 8000) conn.close(); // stale after the phone slept
   });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else { const ms = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0; wake(ms); } });
+  addEventListener('pageshow', e => { if (e.persisted) wake(60000); });   // the page was kept whole while another one was open
+  addEventListener('online', () => wake(60000));
   window.addEventListener('beforeunload', e => { if (role === 'host' && host) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- helpers ---------- */
@@ -349,7 +386,7 @@ const MP = (() => {
     if (status === 'home') return renderHome();
     if (status === 'connecting' || (status === 'room' && !view)) {
       layout('wait', '<div id="mp-wait" class="mp-center"></div>');
-      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? 'Creating your room…' : stage === 'link' ? `Found room ${esc(code)}. Connecting to the host’s phone…` : `Joining room ${esc(code)}…`}</p>
+      return patch('#mp-wait', `<div class="spinner"></div><p>${role === 'host' ? (resuming ? `Bringing back room ${esc(resuming)}…` : 'Creating your room…') : stage === 'link' ? `Found room ${esc(code)}. Connecting to the host’s phone…` : `Joining room ${esc(code)}…`}</p>
         <p class="slow" role="status">${!slow ? '' : stage === 'link' ? 'Taking longer than usual. The host is there, but the networks are slow to connect you.' : 'Taking longer than usual. Check your Wi-Fi or mobile data.'}</p>
         <button class="btn" data-c="cancel">Cancel</button>`);
     }
@@ -547,7 +584,7 @@ const MP = (() => {
   const statusBanner = () => {
     let h = '';
     if (status === 'reconnecting') {
-      const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : 'Host is away - waiting for them to come back';
+      const away = navigator.onLine === false ? 'Your phone is offline - reconnecting…' : Date.now() - reconStart < 8000 ? 'Getting you back into the game…' : 'Can’t reach the host - they may be in another app';
       h += `<div class="banner" role="status"><b>${away}</b><small>Connection lost - reconnecting… trying for ${RoomRetry.since(Date.now() - reconStart)}. Your seat is kept.</small></div>`;
     }
     if (view && view.recovering) {
@@ -1345,7 +1382,10 @@ const MP = (() => {
       const hs = keepRead(HOSTKEY);
       if (hs && hs.code && myName()) { render(); createRoom(hs); return; }
       const saved = keepRead(SESSION);
-      if (saved && saved.code && myName()) { render(); joinRoom(saved.code, true, true); return; }
+      if (saved && saved.code && myName()) {   // the app was closed or refreshed: keep trying for a while, the host's phone may be on its way back too
+        role = 'guest'; code = saved.code; intentional = false; retryCount = 0; reconStart = Date.now(); retryFor = 90000;
+        startReconnecting(); return;
+      }
     }
     render();
   }

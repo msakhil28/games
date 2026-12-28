@@ -25,10 +25,10 @@ class BoardRoomEngine {
     clearTimeout(p.timer);
     const id = this.game.st.players[p.pi].id, online = this.room.member(id)?.online;
     const secs = this.room.settings.timer;
-    const ms = !online ? 8000 : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
+    const ms = !online ? this.room.awayMs(id) : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
     if (!ms) { this.until = null; return; }
     this.timerSeq++; this.timerTotal = ms; this.until = Date.now() + ms;
-    p.timer = setTimeout(() => this.resolve(this.auto(p)), ms);
+    p.timer = turnTimer(p, ms, () => this.resolve(this.auto(p)), () => { this.arm(); this.room.update(); });
   }
   resolve(v) {
     const p = this.pending; if (!p) return;
@@ -162,11 +162,11 @@ class CatanRoomEngine {
   arm(pi) {
     const p = this.pend[pi]; if (!p) return;
     clearTimeout(p.timer);
-    const online = this.room.member(this.game.st.players[pi].id)?.online, secs = this.room.settings.timer;
-    let ms = !online ? 8000 : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
+    const id = this.game.st.players[pi].id, online = this.room.member(id)?.online, secs = this.room.settings.timer;
+    let ms = !online ? this.room.awayMs(id) : secs > 0 ? Math.max(secs, 15) * 1000 : 0;
     if (p.phase === 'respond') ms = Math.min(ms || 30000, 30000);      // trade offers never hang
     p.until = ms ? Date.now() + ms : null; p.total = ms; this.timerSeq++;
-    if (ms) p.timer = setTimeout(() => this.resolve(pi, this.game.auto(pi, p.phase, p.data)), ms);
+    if (ms) p.timer = turnTimer(p, ms, () => this.resolve(pi, this.game.auto(pi, p.phase, p.data)), () => { this.arm(pi); this.room.update(); });
   }
   resolve(pi, v) { const p = this.pend[pi]; if (!p) return; clearTimeout(p.timer); delete this.pend[pi]; p.res(v); this.room.update(); }
   start() { this.game.run(); }

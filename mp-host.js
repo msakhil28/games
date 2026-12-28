@@ -7,6 +7,13 @@ const EMOTE_LABELS = { '👍': 'Thumbs up', '😂': 'Laughing', '😱': 'Shocked
 const NUDGE_EMOTES = ['👉', '⏰', '👀', '😴'];   // shown with a little wobble so people notice them
 const MAX_MEMBERS = 8;   // the usual room size; a game with a bigger limit in GAME_LIMITS (Tambola) lets the room grow to that — see RoomHost.capacity()
 const ROOM_PROTO = 1;   // raise this when phones with an older copy of the app can no longer play together with this one
+const AWAY_FIRST_MS = 30000, AWAY_MS = 8000;   // someone whose phone dropped gets 30 s to come back before a move is made for them; if they stay away, 8 s a turn
+// A turn clock. When this phone was asleep (the host was in another app) it goes off late, although nobody could play in the meantime:
+// then the turn starts over instead of being played for them. p: the decision it belongs to (at most three times each).
+const turnTimer = (p, ms, act, again) => {
+  const due = Date.now() + ms;
+  return setTimeout(() => { if (Date.now() - due > 1500 && (p.slept = (p.slept || 0) + 1) <= 3) again(); else act(); }, ms);
+};
 const RECOVERY_MS = 30000;   // how long a restored game waits for its players to come back
 
 // How many players (people + computer players) each game takes. This is the one shared table: the lobby's game
@@ -73,6 +80,7 @@ class RoomHost {
     this.sessionHands = 0;                      // Poker / Blackjack hands finished in this session
     this.night = null;                          // Game night: see the section below
     this.code = null;
+    this.key = resume?.key || Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');   // keeps the room code ours, see Net.host
     this.voice = new Voice.VoiceRoster();   // who is in voice chat; the host also relays their WebRTC signalling
     if (resume) this.restore(resume);
     this.syncBots();
@@ -87,7 +95,7 @@ class RoomHost {
       try { const data = this.engine.snapshot(); refund = data.refund || {}; game = { kind: this.phase, data }; } catch (e) { console.error(e); }
     }
     const chips = m => m.chips + (refund[m.id] || 0);
-    return { v: 2, at: Date.now(), code: this.code, settings: this.settings, wins: this.wins, night: this.night,
+    return { v: 2, at: Date.now(), code: this.code, key: this.key, settings: this.settings, wins: this.wins, night: this.night,
       members: this.members.filter(m => !m.host).map(m => ({ id: m.id, name: m.name, secret: m.secret, chips: chips(m), buyIn: m.buyIn, bot: !!m.bot })),
       hostChips: chips(this.members[0]), hostBuyIn: this.members[0].buyIn, game,
       ledger: Object.fromEntries(Object.entries(this.ledger || {}).map(([id, m]) => [id, { chips: m.chips, buyIn: m.buyIn }])) };
@@ -133,8 +141,8 @@ class RoomHost {
   }
 
   async open() {
-    const r = await Net.host(conn => this.accept(conn), this.wantCode, a => this.attempt(a));
-    this.code = r.code;
+    const r = await Net.host(conn => this.accept(conn), this.wantCode, a => this.attempt(a), this.key);
+    this.code = r.code; this.refreshTransport = r.refresh;
     this.closeTransport = r.close;
     this.pinger = setInterval(() => this.heartbeat(), 4000);
     this.armRecovery();
@@ -164,9 +172,11 @@ class RoomHost {
     });
     conn.onClose(() => {
       const m = this.member(memberId);
-      if (m && m.conn === conn) { m.conn = null; m.online = false; this.voice.drop(m.id); this.engine?.presence(m.id); this.update(); }
+      if (m && m.conn === conn) this.dropped(m);
     });
   }
+  dropped(m) { m.conn = null; m.online = false; m.offAt = Date.now(); this.voice.drop(m.id); this.engine?.presence(m.id); this.update(); }
+  awayMs(id) { const at = this.member(id)?.offAt; return at ? Math.max(AWAY_MS, AWAY_FIRST_MS - (Date.now() - at)) : AWAY_MS; }
 
   hello(conn, msg) {
     const id = String(msg.id || '').slice(0, 40);
@@ -216,13 +226,16 @@ class RoomHost {
     return n;
   }
 
+  // The host is back from another app (or its network is back).
+  woke(ms) { if (this.closed || !this.code) return; this.heartbeat(); if (ms > 10000) this.refreshTransport?.(); this.update(); }
   notifyAway() { for (const m of this.members) { try { m.conn?.send({ t: 'away' }); } catch {} } }
 
   heartbeat() {
-    const now = Date.now();
+    const now = Date.now(), slept = this.beatAt && now - this.beatAt > 9000; this.beatAt = now;   // this phone was asleep: their silence is our fault, so give them a moment to answer
     for (const m of this.members) {
       if (!m.conn) continue;
-      if (now - m.lastSeen > 13000) { const c = m.conn; m.conn = null; m.online = false; c.close(); this.voice.drop(m.id); this.engine?.presence(m.id); this.update(); }
+      if (slept) m.lastSeen = Math.max(m.lastSeen, now - 7000);
+      if (now - m.lastSeen > 13000) { const c = m.conn; this.dropped(m); c.close(); }
       else m.conn.send({ t: 'ping' });
     }
   }
@@ -235,6 +248,7 @@ class RoomHost {
     const isHost = id === this.me.id;
     switch (msg.t) {
       case 'pong': break;
+      case 'sync': if (m.conn) { m.conn.send({ t: 'ping' }); m.conn.send({ t: 'state', s: this.viewFor(id) }); } break;   // a phone back from another app: is the line alive, and what did I miss?
       case 'act': if (this.engine && !this.recovering && msg.a && typeof msg.a === 'object') this.engine.act(id, msg.a); break;
       case 'ready': if (this.result && !m.bot && !isHost) { this.ready.add(id); this.update(); } break;
       case 'emote': { const now = Date.now(); if (EMOTES.includes(msg.e) && !this.engine?.hushed?.(id) && now - (m.lastEmote || 0) > 600) { m.lastEmote = now; this.event({ t: 'emote', from: id, e: msg.e }); } break; }   // at most one every 0.6 s each: no flooding

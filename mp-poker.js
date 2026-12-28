@@ -62,7 +62,7 @@ class PokerEngine {
   presence(id) { // a member went offline/online: speed up their pending turn if they're away
     const p = this.pending;
     if (!p || p.id !== id) return;
-    if (!this.room.member(id)?.online) return this.armTimer(8000);
+    if (!this.room.member(id)?.online) return this.armTimer(this.room.awayMs(id));
     const secs = this.room.settings.timer;
     if (secs > 0) this.armTimer(secs * 1000);
     else { clearTimeout(p.timer); this.turnUntil = null; this.update(); }
@@ -83,7 +83,7 @@ class PokerEngine {
     clearTimeout(p.timer);
     this.timerSeq = (this.timerSeq || 0) + 1; this.timerTotal = ms;
     this.turnUntil = Date.now() + ms;
-    p.timer = setTimeout(() => p.res({ type: 'timeout' }), ms);
+    p.timer = turnTimer(p, ms, () => p.res({ type: 'timeout' }), () => this.armTimer(this.room.member(p.id)?.online ? ms : this.room.awayMs(p.id)));
     this.update();
   }
 
@@ -194,7 +194,7 @@ class PokerEngine {
         this.pending = { id: s.id, res, timer: null };
         const secs = this.room.settings.timer;
         const online = this.room.member(s.id)?.online;
-        if (!online) this.armTimer(8000);
+        if (!online) this.armTimer(this.room.awayMs(s.id));
         else if (secs > 0) this.armTimer(secs * 1000);
         else { this.turnUntil = null; this.update(); }
       });
