@@ -65,7 +65,7 @@ colours never capture each other, and with "capture first" on, one capture unloc
 turns to its partner; the first player with all 8 tokens home wins.
 
 ## Mega Ludo
-Ludo for 2–8 players on a star-shaped board with one arm per player (four arms for up to four players). The rules are the same as Ludo's,
+Ludo for 2–8 players on a many-sided board with one full Ludo arm per player (the classic square board for up to four players). The rules are the same as Ludo's,
 including the optional "capture before you go home". Choose 2, 3 or 4 tokens each: fewer makes a quicker game with a full table.
 
 ## Business

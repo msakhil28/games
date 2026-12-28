@@ -127,7 +127,7 @@ function route() {
           <div class="txt"><b>Ludo</b><small>Indian rules · online with friends or vs computer</small></div><span class="go">›</span></a>
         <a class="tile t-megaludo" href="#megaludo">
           <div class="art"><span class="token t-orange static"></span><span class="token t-purple static"></span><span class="token t-teal static"></span><span class="token t-pink static"></span></div>
-          <div class="txt"><b>Mega Ludo</b><small>Up to 8 players · big star board · online or vs computer</small></div><span class="go">›</span></a>
+          <div class="txt"><b>Mega Ludo</b><small>Up to 8 players · one arm each · online or vs computer</small></div><span class="go">›</span></a>
         <a class="tile t-biz" href="#business">
           <div class="art"><span class="biz-art">🏙️</span></div>
           <div class="txt"><b>Business</b><small>Indian property game · online or vs computer</small></div><span class="go">›</span></a>
@@ -531,7 +531,7 @@ const RULES = {
     'With exactly two players you can play <b>Teams</b>: one has <b>Red and Yellow</b>, the other <b>Green and Blue</b>. The colours still take turns clockwise. Your two colours never capture each other and may share a square.',
     'In Teams, when one of your colours is all home its turns move your other colour. The first to bring <b>all 8 tokens home</b> wins.'])],
   megaludo: ['Mega Ludo', () => li([
-    'Ludo for <b>2 to 8 players</b>. The board has one arm for every player, so with 5 to 8 players it becomes a bigger star.',
+    'Ludo for <b>2 to 8 players</b>. The board has one arm for every player, so with 5 to 8 players it grows from a square into a bigger, many-sided board.',
     'Roll a <b>6</b> to bring a token out of your yard onto your start square. Move a token by the number rolled.',
     'A <b>6</b>, a <b>capture</b> or getting a token <b>home</b> gives you another roll. Three 6s in a row lose your turn.',
     'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe</b> square (start squares and ★).',
