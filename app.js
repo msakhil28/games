@@ -57,6 +57,21 @@ const $ = s => document.querySelector(s);
   addEventListener('orientationchange', () => [50, 200, 500, 900].forEach(t => setTimeout(setH, t)));
   window.screen.orientation?.addEventListener?.('change', () => [50, 200, 500].forEach(t => setTimeout(setH, t)));
   document.addEventListener('visibilitychange', setH);
+
+  // The page itself never scrolls (only #view does), but an iPhone pushes it up to make room for its keyboard and sometimes leaves it there
+  // afterwards: header gone, bottom half empty. So put it back whenever nobody is typing. While typing it has to stay, or the field would be hidden.
+  const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/.test(a.type))); };
+  const settle = keyboardGone => { if ((typing() && keyboardGone !== true) || window.visualViewport?.scale > 1.01) return; scrollTo(0, 0); document.body.scrollTop = 0; };   // zoomed in: leave it where the player moved it
+  const soon = () => [50, 300, 700].forEach(t => setTimeout(settle, t));   // the keyboard takes a moment to slide away
+  const shifted = () => scrollY > 0 || document.body.scrollTop > 0;
+  for (const ev of ['focusout', 'change', 'touchend']) document.addEventListener(ev, () => { if (ev !== 'touchend' || shifted()) soon(); }, { passive: true });
+  addEventListener('scroll', () => { if (shifted()) setTimeout(settle, 50); }, { passive: true });
+  addEventListener('pageshow', soon); document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
+  let seen = window.visualViewport?.height || 0;
+  window.visualViewport?.addEventListener('resize', () => {   // the keyboard was put away with the field still selected
+    const h = window.visualViewport.height, grew = h > seen + 100; seen = h;
+    if (grew && h >= innerHeight - 60) settle(true);
+  });
 })();
 // Appearance: 'auto' follows the phone, or force light / dark. Applied early by a script in index.html too.
 const THEME_KEY = 'cardroom.theme';
