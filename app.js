@@ -530,8 +530,9 @@ const RULES = {
     'Landing on another player’s token <b>captures</b> it and sends it back to their yard — except on a <b>safe star</b> square.',
     'You need the exact number to reach the home triangle.',
     'First player to bring <b>all four tokens home</b> wins.',
-    'With exactly two players you can play <b>Teams</b>: one has <b>Red and Yellow</b>, the other <b>Green and Blue</b>. The colours still take turns clockwise. Your two colours never capture each other and may share a square.',
-    'In Teams, when one of your colours is all home its turns move your other colour. The first to bring <b>all 8 tokens home</b> wins.'])],
+    '<b>Teams</b> is <b>Red and Yellow</b> against <b>Green and Blue</b>: two players with two colours each, or four players, 2 against 2. The colours still take turns clockwise. Colours on the same side never capture each other and may share a square.',
+    'In Teams, when a colour is all home its turns move the other colour of its side. The first side to bring <b>all 8 tokens home</b> wins.',
+    '<b>Pass &amp; play</b>: 2 to 4 people can share one phone. The game says whose turn it is.'])],
   megaludo: ['Mega Ludo', () => li([
     'Ludo for <b>2 to 8 players</b>. The board has one arm for every player, so with 5 to 8 players it grows from a square into a bigger, many-sided board.',
     'Roll a <b>6</b> to bring a token out of your yard onto your start square. Move a token by the number rolled.',
