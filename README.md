@@ -34,7 +34,10 @@ Everything sits in the header:
   (Poker and Blackjack played alone don't need one.) Alone it leads back to the setup screen, where a saved game can be resumed; online it has the room, voice chat, pause (host) and leaving.
 - **Pausing a room:** the host has a pause button next to the voice button. Every game stops at once, turn clocks and computer players too, and everyone sees that it is paused; Poker and Blackjack stop after the hand or round.
   It stays paused until the host resumes, even if the host's phone reloads the app.
-- **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu. 
+- **💬 Messages** (rooms, in the lobby too): short texts between everyone in the room, watchers included. While it is closed, a new message shows for a few seconds where the room code is, and the button counts the unread ones.
+  Everyone in the room can read them, including people who join later. They go from phone to phone through the host, who keeps the last 60 until the room closes; no other service sees them.
+  In Mafia nobody can write at night, and players who are out or watching can't until the game ends. Someone whose app is older plays on without messages.
+- **Game log, Rules, sound and ⚙ settings.** On narrow phones the sound switch moves into the game menu, and in a room's game so do the settings.
 - **Your balance** (Poker and Blackjack played alone): tap the amount to add money, set or reset it. In Poker the same sheet sets how many computers play, their chips and what they re-buy with. The other games don't use this money, so they don't show it.
 - **$ Buy-ins** (Poker and Blackjack rooms): who put in what, and where everyone stands. The host can give or take chips there.
 
@@ -286,7 +289,7 @@ GitHub runs all three on every pull request and on `main`.
 | `poker.js`, `ludo.js`, `catan.js` (Settlers) and so on | one file per game: rules, drawing and the solo screen |
 | `mp.js`, `mp-host.js`, `net.js` | online rooms: screens, the host's side, connections |
 | `mp-games.js`, `mp-poker.js` and the other `mp-*.js` | how each game runs in a room |
-| `voice.js`, `scoreboard.js` | voice chat, points |
+| `voice.js`, `messages.js`, `scoreboard.js` | voice chat, room messages, points |
 | `tactile.css` | the current look, on top of `styles.css`, `newgames.css` and `glass.css`; some games have their own file |
 | `fit.css` | how every game fills the screen, upright, sideways, folded and unfolded; loaded last |
 

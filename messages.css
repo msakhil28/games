@@ -1,0 +1,34 @@
+/* ---------- room messages: header button, preview and panel (messages.js) ---------- */
+.msg-btn::after { content: ''; position: absolute; inset: -4px; }   /* a full-size tap target in the slim header */
+.msg-btn b { position: absolute; z-index: 1; top: -2px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--yellow); color: #1F1A17; font: 900 12px/20px var(--t-font); text-align: center; box-shadow: 0 0 0 2px var(--t-bg); }
+.msg-btn b:empty { display: none; }
+/* the preview stands where the room code is */
+.msg-peek { flex: 1 1 0; min-width: 0; height: 42px; margin: 0; padding: 0 2px 0 9px; box-sizing: border-box; overflow: hidden; border: 0; border-left: 3px solid var(--yellow); border-radius: 3px; background: none; color: var(--t-ink); font: 650 12.5px/14px var(--t-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; animation: msg-in .2s ease-out; }
+.msg-peek b { font-weight: 900; } .msg-peek[hidden] { display: none; }
+.bar:has(#msg-peek:not([hidden])) #title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes msg-in { from { opacity: 0; } }
+/* the results sheet covers the header, just when people want to talk: upright, where the sheet leaves the header's place free, the button stays on top */
+@media (orientation: portrait) { body:has(.go-ov) > .bar { z-index: auto; } body:has(.go-ov) > .bar #msgs { z-index: 31; } }
+/* phones: the header has no room for one more. In a game ⚙ moves into the ☰ menu, in the lobby the sound switch is in ⚙ */
+.gm-list .gm-settings { display: none; }
+@media (max-width: 479px), (orientation: landscape) and (max-width: 720px) {
+  .bar:has(#msgs:not([hidden])) #sound, .has-game-menu .bar:has(#msgs:not([hidden])) #gear { display: none; }
+  body:has(#msgs:not([hidden])) .gm-list .gm-settings { display: flex; }
+}
+.msg-panel { outline: 0; }
+.msg-panel .log-head small { display: block; margin-top: 2px; font: 650 12.5px/1.3 var(--t-font); color: var(--t-ink2); }
+.msg-list { list-style: none; margin: 0; padding: 10px 14px; flex: 0 1 auto; min-height: 56px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 3px; }
+.msg-list li { flex: none; max-width: 86%; align-self: flex-start; } .msg-list li.mine { align-self: flex-end; text-align: right; }
+.msg-list li:not(.same):not(:first-child) { margin-top: 8px; }
+.msg-list small { display: block; margin: 0 4px 2px; font: 650 12px/1.3 var(--t-font); color: var(--t-ink2); } .msg-list small b { font-weight: 850; color: var(--t-ink); }
+.msg-list p { display: inline-block; max-width: 100%; box-sizing: border-box; margin: 0; padding: 8px 12px; border-radius: 16px; background: var(--t-well); border: 1px solid var(--t-line); color: var(--t-ink); font: 650 15.5px/1.35 var(--t-font); text-align: start; overflow: hidden; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.msg-list .mine p { background: var(--yellow); border-color: transparent; color: #1F1A17; }
+.msg-list .none { align-self: center; padding: 8px; color: var(--t-ink2); font: 650 15px/1.4 var(--t-font); }
+.msg-note, .msg-old { flex: none; margin: 0; padding: 0 18px 8px; color: var(--t-ink2); font: 650 13.5px/1.4 var(--t-font); } .msg-note:empty { display: none; }
+.msg-note.quiet { padding: 12px 18px 14px; border-top: 1px solid var(--t-line); font-size: 15px; color: var(--t-ink); }
+.msg-form { flex: none; display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--t-line); } .msg-form[hidden] { display: none; }
+.msg-form input { flex: 1 1 0; min-width: 0; height: 46px; box-sizing: border-box; margin: 0; padding: 0 14px; border-radius: 16px; border: 1px solid var(--t-line); background: var(--t-well); color: var(--t-ink); font: 650 16px/1.2 var(--t-font); }   /* 16px: a smaller field makes an iPhone zoom in */
+.msg-form .btn { flex: none; width: 52px; height: 46px; min-height: 46px; margin: 0; padding: 0; display: grid; place-items: center; } .msg-form svg { width: 22px; height: 22px; }
+/* a phone on its side with its keyboard up: hardly anything is left, so only the newest message and the field */
+.msg-panel.tight .log-head small { display: none; } .msg-panel.tight .log-head { padding-block: 2px; } .msg-panel.tight .msg-list { min-height: 34px; padding-block: 5px; } .msg-panel.tight .msg-form { padding-block: 6px 8px; }
+@media (prefers-reduced-motion: reduce) { .msg-peek { animation: none; } }
