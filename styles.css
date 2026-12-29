@@ -574,6 +574,9 @@ dialog.ask { width: min(88vw, 360px); } dialog.ask p { margin: 4px 0 16px; font-
 .wordmark.small { font-size: 34px; text-align: center; margin: 0; }
 .ludo-setup .tagline { text-align: center; }
 .lp-name { display: flex; align-items: center; gap: 8px; font-weight: 700; } .lp-sws { display: flex; gap: 6px; } .lp-sws > span { display: flex; }
+/* Ludo pass and play: a colour, the player's name and who plays it */
+.pp-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0 6px 0 12px; } .pp-row > b { flex: 1 1 0; min-width: 0; } .pp-row > span { flex: none; display: flex; } .pp-row > .lp-name { flex-wrap: wrap; gap: 4px; }
+.pp-row input { flex: 1 1 0; width: 0; min-width: 0; box-sizing: border-box; padding: 11px 14px; font-size: 16px; } #view .pp-row select { flex: none; width: 132px; min-height: 44px; } .pp-team { grid-column: 1 / -1; margin: 8px 12px 0; font-weight: 800; }
 .seg.mini { margin: 0; padding: 3px; } .seg.mini button { padding: 7px 12px; font: 700 12px var(--sans); }
 
 /* ---------- Business ---------- */

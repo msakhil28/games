@@ -8,7 +8,7 @@ Plain HTML/CSS/JS — no build step. Works offline once loaded (online rooms nee
 |---|---|---|
 | Poker (Texas Hold'em) | 2–8 | 1–6 computers |
 | Blackjack | 1–8 | against the dealer |
-| Ludo | 2–4 (Teams with 2, two colours each, or with 4, 2 vs 2) | 1–3 computers |
+| Ludo | 2–4 (Teams with 2, two colours each, or with 4, 2 vs 2) | 1–3 computers, or 2–4 people on one phone |
 | Mega Ludo | 2–8 | 1–7 computers |
 | Business | 2–6 | 1–5 computers |
 | Settlers | 2–6 | 1–5 computers |
@@ -75,6 +75,9 @@ partners sit opposite each other (in a room, the 1st and 3rd in the player list 
 screen, where a computer is your partner in 2 vs 2, or under Format in the room settings (with 3 players the setting is ignored). Partner
 colours never capture each other, and with "capture first" on, one capture unlocks home for both. Whoever is all home rolls for the partner
 colour; the first side with all 8 tokens home wins.
+
+**Pass & play** (on the setup screen) is for 2–4 people on one phone: type the names, choose who is a person, a computer or an empty seat, and play
+1 colour each, 2 colours each or 2 vs 2. The board stays put and the game says whose turn it is. These games are saved and can be resumed too.
 
 ## Mega Ludo
 Ludo for 2–8 players on a many-sided board with one full Ludo arm per player (the classic square board for up to four players). The rules are the same as Ludo's,
