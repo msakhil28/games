@@ -88,10 +88,15 @@ const BoardRoomEngine = Pausable(TurnRoomEngine);
 class LudoRoomEngine extends BoardRoomEngine {
   constructor(room) {
     super(room, 'ludo');
-    const ms = room.members.slice(0, 4), teams = room.settings.ludoTeams === true && ms.length === 2;   // with 3 or 4 players the setting is left alone
+    const ms = room.members.slice(0, 4), teams = room.settings.ludoTeams === true && LUDO.canTeam(ms.length), duo = teams && ms.length === 2;   // with 3 players the setting is left alone
     const colours = LUDO.seatsFor(ms.length);   // two players sit diagonally opposite
-    const seats = [0, 1, 2, 3].map(i => { const m = teams ? ms[i % 2] : ms[colours.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
-    this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true, teams }, this.io());
+    const seats = [0, 1, 2, 3].map(i => { const m = duo ? ms[i % 2] : ms[colours.indexOf(i)]; return m ? { id: m.id, name: m.name, kind: m.bot ? 'cpu' : 'human' } : { kind: 'none', name: 'Empty' }; });
+    this.game = new LudoGame({ seats, killRule: room.settings.ludoKill === true, teams, pairs: teams && !duo }, this.io());
+  }
+  io() {
+    const base = super.io();
+    return { ...base, fx: (name, pi, extra) => { const st = this.game.st;   // partners win together
+      if (name === 'finish' && st.pairs) this.room.event({ t: 'fx', name, who: [st.players[pi].id, st.players[LUDO.mate(pi)].id], extra }); else base.fx(name, pi, extra); } };
   }
   auto(p) { return p.phase === 'pick' ? this.game.aiPick(LUDO.mover(this.game.st, p.pi), p.moves).ti : 'roll'; }
   // `me` is the first of a player's colours, or the one whose turn it is: a phone still on a version without teams can then play both of them
@@ -101,6 +106,11 @@ class LudoRoomEngine extends BoardRoomEngine {
     const order = st.players.filter(p => p.kind !== 'none' && !(st.teams && p.color > 1)).sort((a, b) => a.rank - b.rank), w = order[0];   // teams: each player once, not once per colour
     if (!w || w.rank !== 1) return null;
     const caps = p => { const n = LUDO.kills(st, p.color); return n ? `${n} capture${n > 1 ? 's' : ''}` : ''; };
+    if (st.pairs) {
+      const sides = LUDO.sides(st), c = caps(w), people = s => s.map(i => st.players[i]);
+      return { winners: people(sides[0]).map(p => ({ id: p.id, name: p.name })), detail: `all 8 tokens home${c ? ` · ${c}` : ''}`,
+        ranking: sides.flatMap((s, k) => people(s).map(p => ({ id: p.id, name: p.name, place: p.rank, team: s[0], detail: k ? `${LUDO.sideHome(st, s[0])} of 8 tokens home` : c }))) };
+    }
     return { winners: [{ id: w.id, name: w.name }], detail: `${st.teams ? 'all 8 tokens home' : 'finished 1st'}${caps(w) ? ` · ${caps(w)}` : ''}`,
       ranking: Scoreboard.place(order, p => p.rank).map(p => ({ id: p.id, name: p.name, place: p.place, detail: caps(p) })) };
   }

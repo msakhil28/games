@@ -175,7 +175,7 @@ function room(W, { guests = ['Mom'], bots = 0, teams = true } = {}) {
 const act = (host, id, a) => host.handle(id, { t: 'act', a });
 const pendingFor = (host, pi, phase) => until(() => host.engine.pending && host.engine.pending.pi === pi && host.engine.pending.phase === phase, `${phase} for colour ${pi}`);
 
-test('room setting: off by default, only the host sets it, only real booleans, and only two players use it', () => {
+test('room setting: off by default, only the host sets it, only real booleans, and three players ignore it', () => {
   const W = world();
   const fresh = new W.RoomHost({ id: 'h', name: 'Akhil' }, noop); assert.equal(fresh.settings.ludoTeams, false);
   const host = room(W);
@@ -185,7 +185,7 @@ test('room setting: off by default, only the host sets it, only real booleans, a
   host.handle('h', { t: 'start' });
   assert.deepEqual(clone(host.engine.game.st.players.map(p => p.id)), ['h', 'g-Mom', 'h', 'g-Mom']); assert.equal(host.engine.game.st.teams, true);
   host.close();
-  for (const [guests, bots, kinds] of [[['Mom', 'Dad'], 0, 3], [['Mom'], 1, 3], [['Mom', 'Dad', 'Sis'], 0, 4]]) {
+  for (const [guests, bots, kinds] of [[['Mom', 'Dad'], 0, 3], [['Mom'], 1, 3]]) {
     const r = room(W, { guests, bots }); r.handle('h', { t: 'start' });
     assert.equal(r.phase, 'ludo', 'starts all the same'); assert.ok(!r.engine.game.st.teams);
     const ids = r.engine.game.st.players.filter(p => p.kind !== 'none').map(p => p.id); assert.equal(new Set(ids).size, kinds); assert.equal(ids.length, kinds); r.close();
@@ -279,4 +279,57 @@ test('room: a reloaded host gets the team game back, and old snapshots still ope
   // saved by the version before teams: no setting and no teams field. With two players it stays a one-colour game.
   const plain = room(W, { teams: false }); plain.handle('h', { t: 'start' }); const old = clone(plain.snapshot()); plain.close(); delete old.settings.ludoTeams;
   const b = new W.RoomHost({ id: 'h', name: 'Akhil' }, noop, old); assert.equal(b.settings.ludoTeams, false); assert.ok(!b.engine.game.st.teams); assert.equal(b.engine.game.st.players[1].kind, 'none'); b.close();
+});
+
+/* ---------- 2 vs 2: four players, one colour each ---------- */
+const four = (kind = 'cpu') => ['A', 'B', 'C', 'D'].map(n => ({ id: 'id' + n, name: n, kind }));
+const pairGame = (W, more = {}, io = quiet()) => new W.LudoGame({ seats: four(more.kind), killRule: !!more.killRule, teams: true, pairs: true }, io);
+const FAMILY = { guests: ['Mom', 'Dad', 'Sis'] };
+
+test('2 vs 2: partners never capture each other, opponents do, one capture unlocks home for both, and names stay plain', async () => {
+  const W = world({ instant: true }), g = pairGame(W, { killRule: true }), P = g.st.players;
+  assert.equal(W.LUDO.duo(g.st), false); assert.equal(W.LUDO.duo(teamGame(W).st), true); assert.deepEqual([1, 2, 3, 4].filter(W.LUDO.canTeam), [2, 4]);
+  P[0].tokens[0] = at(W, 0, 2); P[2].tokens[0] = at(W, 2, 4);
+  assert.equal((await g.move(0, g.legalMoves(0, 2).find(m => m.ti === 0))).captured, ''); assert.equal(g.canEnterHome(2), false);
+  P[0].tokens[0] = at(W, 0, 2); P[1].tokens[0] = at(W, 1, 4); P[3].tokens[0] = at(W, 3, 4);
+  assert.equal((await g.move(0, g.legalMoves(0, 2).find(m => m.ti === 0))).captured, 'B & D');
+  assert.equal(P[2].tokens[0].t >= 0, true); assert.equal(g.canEnterHome(2), true); assert.equal(g.canEnterHome(1), false);
+});
+
+test('2 vs 2: whole games between computers end with one winning pair', async () => {
+  for (let k = 0; k < 12; k++) {
+    const W = world({ instant: true }), g = pairGame(W, { killRule: k % 3 === 0 }); await g.run();
+    const P = g.st.players, w = P.findIndex(p => p.rank === 1);
+    assert.equal(g.st.over, true); assert.ok(W.LUDO.allHome(P[w]) && W.LUDO.allHome(P[w + 2])); assert.deepEqual(P.map(p => p.rank), w ? [2, 1, 2, 1] : [1, 2, 1, 2]);
+  }
+});
+
+test('2 vs 2: the board results name both partners, one row per side', () => {
+  const W = world(), g = pairGame(W), P = g.st.players; home(P[1]); home(P[3]); assert.equal(g.teamWon(3), true);
+  assert.match(g.st.msg, /^D & B: all 8/);
+  const html = W.LudoView.resultsHTML(g.st); assert.match(html, /B & D win!/); assert.equal(html.match(/class="lp /g).length, 2); assert.match(html, /<b>A & C<\/b>/);
+});
+
+test('2 vs 2 in a room: everyone has one colour, and only the player whose turn it is moves, also when helping', async () => {
+  const W = world({ instant: true }), host = room(W, FAMILY); dice(W, 1); host.handle('h', { t: 'start' });
+  assert.deepEqual(clone(host.engine.game.st.players.map(p => p.id)), ['h', 'g-Mom', 'g-Dad', 'g-Sis']); assert.equal(host.engine.game.st.pairs, true);
+  await pendingFor(host, 0, 'roll'); act(host, 'g-Dad', { type: 'roll' }); assert.ok(host.engine.pending, 'the partner can’t roll for me'); assert.equal(host.viewFor('g-Dad').game.you, false); assert.equal(host.viewFor('g-Dad').game.me, 2);
+  const st = setUp(host, s => { home(s.players[0]); s.players[2].tokens[0] = { t: 3, h: -1 }; s.players[2].tokens[1] = { t: 9, h: -1 }; }); dice(W, 4); await pendingFor(host, 0, 'roll');
+  act(host, 'h', { type: 'roll' }); await pendingFor(host, 0, 'pick'); assert.match(st.msg, /^Akhil \(for Dad\)/);
+  for (const [id, a] of [['g-Dad', { ti: 1, p: 2 }], ['h', { ti: 1, p: 0 }]]) { act(host, id, { type: 'pick', ...a }); assert.ok(host.engine.pending, 'ignored'); }
+  act(host, 'h', { type: 'pick', ti: 1, p: 2 }); await pendingFor(host, 1, 'roll'); assert.equal(st.players[2].tokens[1].t, 13);
+  host.handle('g-Sis', { t: 'leave' }); assert.deepEqual(clone(host.engine.game.st.players.map(p => p.kind)), ['human', 'human', 'human', 'cpu'], 'only the seat of the one who left');
+  const snap = clone(host.snapshot()); host.stopGame();
+  const back = new W.RoomHost({ id: 'h', name: 'Akhil' }, noop, snap); assert.equal(back.engine.game.st.pairs, true); back.close();
+});
+
+test('2 vs 2 in a room: both partners win, share the place and points and are cheered; off is the ordinary game', async () => {
+  const W = world({ instant: true }), events = [], host = room(W, FAMILY); host.onLocalEvent = e => events.push(e); host.handle('h', { t: 'start' }); await pendingFor(host, 0, 'roll');
+  setUp(host, s => { home(s.players[0]); home(s.players[2]); s.players[2].tokens[0] = { t: 50, h: 4 }; s.players[2].kills = 2; s.players[1].tokens[0] = { ...HOME }; }); dice(W, 1); await pendingFor(host, 0, 'roll');
+  act(host, 'h', { type: 'roll' }); await until(() => host.result, 'the result');
+  assert.deepEqual(clone(host.result.winners.map(w => w.id)), ['h', 'g-Dad']); assert.equal(host.result.detail, 'all 8 tokens home · 2 captures');
+  assert.deepEqual(clone(host.result.ranking.map(r => [r.id, r.place, r.detail])), [['h', 1, '2 captures'], ['g-Dad', 1, '2 captures'], ['g-Mom', 2, '1 of 8 tokens home'], ['g-Sis', 2, '1 of 8 tokens home']]);
+  const pts = Object.fromEntries(clone(host.winsView().table).map(e => [e.name, e.pts])); assert.equal(pts.Akhil, pts.Dad); assert.equal(pts.Mom, pts.Sis); assert.ok(pts.Akhil > pts.Mom);
+  assert.deepEqual(clone(events.filter(e => e.name === 'finish').map(e => e.who)), [['h', 'g-Dad']]); host.close();
+  const off = room(W, { ...FAMILY, teams: false }); off.handle('h', { t: 'start' }); assert.ok(!off.engine.game.st.teams && !('pairs' in off.engine.game.st)); off.close();
 });
