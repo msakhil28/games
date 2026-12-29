@@ -2,7 +2,7 @@
 //  • a 6 brings a token out        • 6, a capture or reaching home earns another roll
 //  • three 6s in a row lose the turn • start squares and stars are safe
 //  • exact roll to reach home       • optional: capture at least once before entering the home column
-//  • two players can also play Teams: red + yellow against green + blue, first to bring all 8 tokens home
+//  • Teams: red + yellow against green + blue, first to bring all 8 tokens home; for two players with two colours each, or for four, 2 vs 2
 //   LudoGame : rules engine (no DOM) — runs on this phone, or on the room host for online play
 //   LudoView : draws the board for any player
 //   Ludo     : the single-phone screen (you against computer players)
@@ -27,15 +27,20 @@ const LUDO = (() => {
   const trackCell = (pi, t) => (COLORS[pi].start + t) % 52;
   // Which colours to use for n players: 2 players sit diagonally opposite (red & yellow), as in Ludo King
   const seatsFor = n => (n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3]);
-  // Teams (st.teams): two players with two colours each. Every colour still has its own entry in st.players, and diagonal
-  // partners carry the same player's id, name and kind.
+  // Teams (st.teams): colours facing each other are a side. With two players one person has both (each colour still has its own entry in
+  // st.players, with the same id, name and kind); with four (st.pairs) two people are partners.
+  const canTeam = n => n === 2 || n === 4;
+  const duo = st => !!st.teams && !st.pairs;
   const mate = pi => (pi + 2) % 4;
   const sameSide = (st, a, b) => a === b || (!!st.teams && a >= 0 && b >= 0 && a % 2 === b % 2);   // -1 = nobody (someone watching)
   const allHome = p => p.tokens.every(tk => tk.h === 5);
   const mover = (st, pi) => (st.teams && allHome(st.players[pi]) ? mate(pi) : pi);   // whose tokens move on this colour's turn: the partner's, once its own are all home
   const kills = (st, pi) => st.players[pi].kills + (st.teams ? st.players[mate(pi)].kills : 0);
-  const label = (st, pi) => (st.teams ? `${st.players[pi].name} (${COLORS[pi].name})` : st.players[pi].name);   // one player, two colours: say which one
-  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell, seatsFor, mate, sameSide, allHome, mover, kills, label };
+  const label = (st, pi) => (duo(st) ? `${st.players[pi].name} (${COLORS[pi].name})` : st.players[pi].name);   // one player, two colours: say which one
+  const sideHome = (st, pi) => [pi, mate(pi)].reduce((n, i) => n + st.players[i].tokens.filter(t => t.h === 5).length, 0);
+  // the two sides of a team game, the winners first: [[colour, partner colour], …]
+  const sides = st => [[0, 2], [1, 3]].sort((a, b) => st.players[a[0]].rank - st.players[b[0]].rank);
+  return { TRACK, COLORS, SAFE, STARS, SPOTS, trackCell, seatsFor, canTeam, duo, mate, sameSide, allHome, mover, kills, label, sideHome, sides };
 })();
 
 /* ======================================================================================= */
@@ -43,14 +48,16 @@ const LUDO = (() => {
 /* ======================================================================================= */
 // io: { update(), decide(pi, 'roll' | 'pick', moves) → Promise<'roll' | tokenIndex>, fx(name, pi, extra) }
 class LudoGame {
-  // seats: one per colour, in play order. teams: seats 0 + 2 are one player and 1 + 3 the other (same id, name and kind)
-  constructor({ seats, killRule, teams }, io) {
+  // seats: one per colour, in play order. teams: seats 0 + 2 play against 1 + 3. Without pairs each side is one player
+  // (same id, name and kind on both seats); with pairs it is two partners, and no seat is empty
+  constructor({ seats, killRule, teams, pairs }, io) {
     this.io = io; this.gen = 0;
     this.st = {
       players: seats.map((s, i) => ({ id: s.id || 'p' + i, color: i, kind: s.kind, name: s.name, tokens: [0, 1, 2, 3].map(() => ({ t: -1, h: -1 })), kills: 0, rank: 0 })),
       turn: 0, dice: 6, sixes: 0, killRule, ranks: 0, over: false, msg: '', log: [], phase: 'roll', movable: [], rolling: false, seq: 0,
     };
     if (teams) this.st.teams = true;
+    if (teams && pairs) this.st.pairs = true;
     this.st.turn = Math.max(0, this.st.players.findIndex(p => p.kind !== 'none'));
   }
   static restore(st, io) { const g = Object.create(LudoGame.prototype); g.io = io; g.gen = 0; g.st = st; st.rolling = false; st.movable = [];
@@ -128,7 +135,8 @@ class LudoGame {
       const pi = st.turn, p = st.players[pi];
       if (p.kind === 'none' || p.rank) { this.next(); continue; }
       if (this.teamWon(pi)) return;   // reloaded in the moment between the last hop and the result
-      const mi = LUDO.mover(st, pi), m = st.players[mi], nm = LUDO.label(st, mi);   // the colour that moves; always pi itself without teams
+      const mi = LUDO.mover(st, pi), m = st.players[mi];   // the colour that moves; always pi itself without teams
+      const nm = mi !== pi && st.pairs ? `${p.name} (for ${m.name})` : LUDO.label(st, mi);
       const resume = this.resume; this.resume = null;
       let d = st.dice;
       if (!resume) {
@@ -178,7 +186,8 @@ class LudoGame {
       else if (res.home) this.log(`${nm} got a token home`);
       else if (mv.path[0].t === 0 && m.tokens[mv.ti].t === 0 && mv.path.length === 1) this.log(`${nm} brought a token out`);
       if (done && st.teams) this.log(`${nm}: all 4 tokens home`);
-      if (done && st.teams) st.msg = `${LUDO.COLORS[mi].name} is all home! Roll again for ${LUDO.COLORS[LUDO.mate(mi)].name}`;
+      if (done && st.pairs) st.msg = `${p.name} is all home and now rolls for ${st.players[LUDO.mate(mi)].name}`;
+      else if (done && st.teams) st.msg = `${LUDO.COLORS[mi].name} is all home! Roll again for ${LUDO.COLORS[LUDO.mate(mi)].name}`;
       else if (res.captured) st.msg = `${nm} captured ${res.captured}! Roll again`;
       else if (res.home && !done) st.msg = `${nm} got a token home! Roll again`;
       else if (d === 6 && extra) st.msg = `${nm} rolled a six! Roll again`;
@@ -187,12 +196,12 @@ class LudoGame {
       if (extra) await this.sleep(500);
     }
   }
-  // Teams: the first player with all 8 tokens home wins and the game ends there. Both colours of a side share its place.
+  // Teams: the first side with all 8 tokens home wins and the game ends there. Both colours of a side share its place.
   teamWon(pi) {
     const st = this.st;
     if (!st.teams || !LUDO.allHome(st.players[pi]) || !LUDO.allHome(st.players[LUDO.mate(pi)])) return false;
     st.players.forEach((q, qi) => { q.rank = LUDO.sameSide(st, qi, pi) ? 1 : 2; });
-    st.ranks = 2; st.msg = `${st.players[pi].name}: all 8 tokens home — 1st!`; this.log(st.msg); this.log('Game over');
+    st.ranks = 2; st.msg = `${(st.pairs ? [pi, LUDO.mate(pi)] : [pi]).map(i => st.players[i].name).join(' & ')}: all 8 tokens home — 1st!`; this.log(st.msg); this.log('Game over');
     this.io.fx('finish', pi, 1);
     st.over = true; st.phase = 'over'; st.movable = []; this.up();
     return true;
@@ -232,11 +241,11 @@ class LudoGame {
     if (res.home) this.io.fx('home', pi);
     return res;
   }
-  forfeit(pi) {   // a player left the room: a computer takes over their colour (both of them in a team game)
+  forfeit(pi) {   // a player left the room: a computer takes over their colour (both, when they play two)
     const p = this.st.players[pi];
     if (!p || p.kind !== 'human') return;
     this.log(`${p.name} left — a computer takes over`);
-    this.st.players.forEach((q, qi) => { if (LUDO.sameSide(this.st, qi, pi)) { q.kind = 'cpu'; q.name += ' 🤖'; } });
+    this.st.players.forEach((q, qi) => { if (qi === pi || (LUDO.duo(this.st) && LUDO.sameSide(this.st, qi, pi))) { q.kind = 'cpu'; q.name += ' 🤖'; } });
     this.up();
   }
 }
@@ -250,7 +259,7 @@ const LudoView = (() => {
   const esc = s => UI.esc(s);
   // Everyone sees their own house at the bottom left, nearest to them: the board is drawn turned by `q` quarter turns, and only drawn.
   // With two colours it is the first of them all game long, so the board never turns between two moves.
-  const front = (st, me) => (me < 0 ? 0 : st.teams ? me % 2 : me);
+  const front = (st, me) => (me < 0 ? 0 : LUDO.duo(st) ? me % 2 : me);
   const turned = ([r, c], q) => { for (; q > 0; q--) [r, c] = [14 - c, r]; return [r, c]; };
   function boardHTML(q) {
     let cells = '';
@@ -287,7 +296,7 @@ const LudoView = (() => {
     return turned(tk.h === 5 ? c.end : tk.h >= 0 ? c.home(tk.h) : TRACK[trackCell(pi, tk.t)], q);
   }
   function setDie(node, n) { if (node.dataset.n !== String(n)) { node.dataset.n = n; node.innerHTML = '<i></i>'.repeat(n); } }
-  // opts: { me: colour this phone controls (-1 = watching; in a team game its partner colour is yours too), face: dice face while rolling, timer: html, results: html }
+  // opts: { me: colour this phone controls (-1 = watching; the partner colour is yours too when two play Teams), face: dice face while rolling, timer: html, results: html }
   function update(container, st, opts) {
     if (!container.querySelector('.ludo-board')) return;
     const dk = container.querySelector('.ludo-dock'), q = front(st, opts.me);
@@ -297,7 +306,8 @@ const LudoView = (() => {
       const [r, c] = place(st, pi, ti, q), k = r + ',' + c;
       (groups.get(k) || groups.set(k, []).get(k)).push({ pi, ti, r, c });
     }));
-    const mine = pi => LUDO.sameSide(st, opts.me, pi), mv = LUDO.mover(st, st.turn), helping = mv !== st.turn;   // mv: the colour that moves this turn, the partner's when helping
+    const duo = LUDO.duo(st), mine = pi => pi === opts.me || (duo && LUDO.sameSide(st, opts.me, pi)), partner = pi => !mine(pi) && LUDO.sameSide(st, opts.me, pi);
+    const mv = LUDO.mover(st, st.turn), helping = mv !== st.turn;   // mv: the colour that moves this turn, the partner's when helping
     const myTurn = mine(st.turn) && !st.over;
     const movable = new Set(myTurn && st.phase === 'pick' ? st.movable : []);
     groups.forEach(list => list.forEach((o, i) => {
@@ -317,15 +327,15 @@ const LudoView = (() => {
       node.disabled = !canMove;
       const tk = st.players[o.pi].tokens[o.ti];
       const where = tk.h === 5 ? 'finished' : tk.h >= 0 ? 'in the home column' : tk.t < 0 ? 'in the yard' : LUDO.SAFE.has(trackCell(o.pi, tk.t)) ? 'on a safe square' : 'on the track';
-      node.setAttribute('aria-label', `${COLORS[o.pi].name} token ${o.ti + 1}${st.teams && mine(o.pi) ? ' (yours)' : ''}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
+      node.setAttribute('aria-label', `${COLORS[o.pi].name} token ${o.ti + 1}${!st.teams ? '' : mine(o.pi) ? ' (yours)' : partner(o.pi) ? ' (your partner’s)' : ''}, ${where}${canMove ? ', can move — press to move this token' : ', not movable now'}`);
     }));
     const put = (sel, html) => { const n = container.querySelector(sel); if (n._html !== html) { n.innerHTML = html; n._html = html; } };   // the dice redraws 14 times a second: leave what didn't change alone
     const badge = pi => {
       const p = st.players[pi];
       if (p.kind === 'none') return `<div class="lp c-${COLORS[pi].id} empty"><span class="sw"></span><b>Empty</b></div>`;
       const home = p.tokens.filter(t => t.h === 5).length;
-      return `<div class="lp c-${COLORS[pi].id}${mv === pi && !st.over ? ' active' : ''}${mine(pi) ? ' me' : ''}">
-        <span class="sw"></span><b>${st.teams ? `<span class="sr-only">${COLORS[pi].name}: </span>` : ''}${esc(p.name)}${mine(pi) && p.name !== 'You' ? ' (you)' : ''}</b>
+      return `<div class="lp c-${COLORS[pi].id}${(duo ? mv : st.turn) === pi && !st.over ? ' active' : ''}${mine(pi) ? ' me' : ''}">
+        <span class="sw"></span><b>${duo ? `<span class="sr-only">${COLORS[pi].name}: </span>` : ''}${partner(pi) ? '<span aria-hidden="true">🤝 </span><span class="sr-only">Your partner: </span>' : ''}${esc(p.name)}${mine(pi) && p.name !== 'You' ? ' (you)' : ''}</b>
         <small>${p.rank ? ['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank] : `<span aria-hidden="true">${home}/4</span><span class="sr-only">${home} of 4 home</span>${st.killRule && !LUDO.kills(st, pi) ? ' 🔒' : ''}`}</small></div>`;
     };
     const seat = i => badge((i + q) % 4);   // each name on the side of the board where that house is
@@ -335,22 +345,22 @@ const LudoView = (() => {
     if (st.over) { if (dock.dataset.over !== '1') { dock.dataset.over = '1'; dock.innerHTML = opts.results || ''; } return; }
     if (dock.dataset.over === '1') return;
     const cur = st.players[st.turn];
-    const col = COLORS[mv].name, homeFirst = helping ? `${COLORS[st.turn].name} is all home — ` : '';
-    const rollMsg = !st.teams ? 'Your turn — tap the dice' : helping ? `${homeFirst}roll for ${col}` : `Your turn — roll for ${col}`;
-    const pickMsg = !st.teams ? 'Tap a glowing token to move' : helping ? `${homeFirst}tap a glowing ${col} token` : `Tap a glowing ${col} token to move`;
+    const col = COLORS[mv].name, homeFirst = helping ? `${duo ? COLORS[st.turn].name + ' is' : 'You’re'} all home — ` : '';
+    const rollMsg = helping ? `${homeFirst}roll for ${col}` : duo ? `Your turn — roll for ${col}` : 'Your turn — tap the dice';
+    const pickMsg = helping ? `${homeFirst}tap a glowing ${col} token` : duo ? `Tap a glowing ${col} token to move` : 'Tap a glowing token to move';
     put('.ludo-msg', `${esc(myTurn && st.phase === 'roll' ? rollMsg : myTurn && st.phase === 'pick' ? pickMsg : st.msg)}${opts.timer || ''}`);
-    put('.turn-chip', `<span class="sw c-${COLORS[mv].id}"></span>${st.teams ? `${col} · ` : ''}${esc(cur.name)}`);
+    put('.turn-chip', `<span class="sw c-${COLORS[mv].id}"></span>${duo || helping ? `${col} · ` : ''}${esc(cur.name)}`);
     const die = container.querySelector('.ludo-die');
     die.className = `ludo-die c-${COLORS[mv].id}${st.rolling ? ' rolling' : ''}${myTurn && st.phase === 'roll' && !st.rolling ? ' ready' : ''}`;
     setDie(die, st.rolling ? (opts.face || 1) : st.dice || 6);
     // Accessible dice state: enabled only when this player may roll; label carries the final result (never the animation frames).
     const canRoll = myTurn && st.phase === 'roll' && !st.rolling;
     const lr = st.lastRoll, who = x => mine(x) ? 'You' : st.players[x].name;
-    const forCol = x => st.teams ? ` for ${COLORS[x].name}` : '';
+    const forCol = (x, by = st.turn) => duo || (st.teams && x !== by) ? ` for ${COLORS[x].name}` : '';   // by: the colour whose turn it is
     die.disabled = !canRoll;
     die.setAttribute('aria-label', st.rolling ? `${who(st.turn)} ${mine(st.turn) ? 'are' : 'is'} rolling the dice${forCol(mv)}`
       : canRoll ? `Roll the dice${forCol(mv)}`
-      : lr ? `Dice shows ${lr.n}, rolled by ${who(lr.pi)}${forCol(lr.mi)}${st.phase === 'roll' ? `. Waiting for ${who(st.turn)} to roll${forCol(mv)}` : ''}`
+      : lr ? `Dice shows ${lr.n}, rolled by ${who(lr.pi)}${forCol(lr.mi, lr.pi)}${st.phase === 'roll' ? `. Waiting for ${who(st.turn)} to roll${forCol(mv)}` : ''}`
       : `Dice not available — ${who(st.turn)}${mine(st.turn) ? '' : '’s'} turn`);
     // Live announcements: exactly once per roll (keyed on the roll number), plus once when it becomes your turn to roll.
     const live = container.querySelector('#ludo-live');
@@ -359,7 +369,7 @@ const LudoView = (() => {
       if (seen === undefined) live._roll = lr ? lr.no : 0;   // first render / resumed game: stay silent
       else if (!st.rolling && lr && lr.no !== seen) {
         live._roll = lr.no;
-        const n = lr.n + forCol(lr.mi), six = lr.n === 6, nm = who(lr.pi), me = mine(lr.pi);
+        const n = lr.n + forCol(lr.mi, lr.pi), six = lr.n === 6, nm = who(lr.pi), me = mine(lr.pi);
         live.textContent = lr.lost ? `${nm} rolled a ${n} — three sixes in a row, ${me ? 'your' : 'their'} turn is lost.`
           : !lr.moves ? `${nm} rolled a ${n}. No legal move${six ? ', but a six rolls again' : ''}.`
           : me && lr.pick ? `You rolled a ${n}. Move required: choose a highlighted token.`
@@ -367,14 +377,15 @@ const LudoView = (() => {
           : `${nm} rolled a ${n}.`;
       } else if (canRoll && live._turn !== `${st.turn}:${lr ? lr.no : 0}`) {
         live._turn = `${st.turn}:${lr ? lr.no : 0}`;
-        live.textContent = `Your turn: ${helping ? `${COLORS[st.turn].name} is all home, ` : ''}roll the dice${forCol(mv)}.`;
+        live.textContent = `Your turn: ${homeFirst.replace(' — ', ', ')}roll the dice${forCol(mv)}.`;
       }
     }
   }
   function resultsHTML(st, buttons = '') {
-    const order = st.players.filter(p => p.kind !== 'none' && !(st.teams && p.color > 1)).sort((a, b) => a.rank - b.rank);   // teams: one row per player, with both colours
+    const names = p => (st.pairs ? [p.color, LUDO.mate(p.color)].map(i => st.players[i].name) : [p.name]).join(' & ');
+    const order = st.players.filter(p => p.kind !== 'none' && !(st.teams && p.color > 1)).sort((a, b) => a.rank - b.rank);   // teams: one row per side, with both colours
     const sw = p => st.teams ? `<span class="lp-sws">${[p.color, LUDO.mate(p.color)].map(c => `<span class="c-${COLORS[c].id}"><span class="sw"></span></span>`).join('')}</span><span class="sr-only">${COLORS[p.color].name} and ${COLORS[LUDO.mate(p.color)].name}: </span>` : '<span class="sw"></span>';
-    return `<div class="ludo-results"><h3>🏆 ${order[0].name === 'You' ? 'You win!' : esc(order[0].name) + ' wins!'}</h3>${order.map(p => `<div class="lp c-${COLORS[p.color].id}">${sw(p)}<b>${esc(p.name)}</b><small>${['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank]}</small></div>`).join('')}${buttons}</div>`;
+    return `<div class="ludo-results"><h3>🏆 ${st.pairs ? esc(names(order[0])) + ' win!' : order[0].name === 'You' ? 'You win!' : esc(order[0].name) + ' wins!'}</h3>${order.map(p => `<div class="lp c-${COLORS[p.color].id}">${sw(p)}<b>${esc(names(p))}</b><small>${['', '🥇 1st', '🥈 2nd', '🥉 3rd', '4th'][p.rank]}</small></div>`).join('')}${buttons}</div>`;
   }
   return { mount, update, resultsHTML };
 })();
@@ -396,10 +407,10 @@ const Ludo = (() => {
     update() { save(); render(); },
     decide(pi, phase) { return new Promise(r => { waiter = { r, phase }; render(); }); },
     fx(name, pi, rank) {
-      const mine = game && game.st.players[pi]?.kind === 'human';
+      const mine = game && (game.st.players[pi]?.kind === 'human' || (name === 'finish' && LUDO.sameSide(game.st, 0, pi)));   // a partner's last token wins for you too
       if (name === 'dice') Sfx.dice(); else if (name === 'hop') Sfx.hop(); else if (name === 'capture') Sfx.capture(); else if (name === 'home') Sfx.win();
       else if (name === 'lose' && mine) Sfx.lose();
-      else if (name === 'finish' && mine) UI.burst(rank === 1 ? 'You win!' : ['', '', '2nd place!', '3rd place!'][rank] || 'Finished!', rank === 1 ? 'big' : 'win');
+      else if (name === 'finish' && mine) UI.burst(rank === 1 ? (game.st.pairs ? 'Your team wins!' : 'You win!') : ['', '', '2nd place!', '3rd place!'][rank] || 'Finished!', rank === 1 ? 'big' : 'win');
     },
   };
   function render() {
@@ -413,10 +424,10 @@ const Ludo = (() => {
     if (!el.querySelector('.ludo-board')) LudoView.mount(el);
     LudoView.update(el, game.st, { me: 0, face, results: LudoView.resultsHTML(game.st, '<div class="act-row"><button class="b b-ghost" data-l="menu">Setup</button><button class="b b-raise" data-l="again">Play again</button></div>') });
   }
-  // Teams is a mode of its own for two players, so the seats chosen for the other game stay as they are.
+  // setup.teams: you have two colours; with setup.pairs too: 2 vs 2, with a computer as your partner. The seats chosen for the other game stay as they are.
   const pair = (a, b) => `<span class="lp-name">${[a, b].map(i => `<span class="lp-name c-${LUDO.COLORS[i].id}"><span class="sw"></span>${LUDO.COLORS[i].name}</span>`).join(' + ')}</span>`;
   function renderSetup() {
-    const teams = setup.teams === true, seatOpts = i => i === 0 ? '<span class="seg mini"><button class="on" disabled>You</button></span>'
+    const teams = setup.teams === true, pairs = teams && setup.pairs === true, seatOpts = i => i === 0 ? '<span class="seg mini"><button class="on" disabled>You</button></span>'
       : `<span class="seg mini">${['cpu', 'none'].map(k => `<button data-seat="${i}:${k}" class="${setup.seats[i] === k ? 'on' : ''}">${k === 'cpu' ? 'Computer' : 'Empty'}</button>`).join('')}</span>`;
     el.innerHTML = `<div class="ludo-setup">
       <div class="ludo-hero">${['red', 'green', 'yellow', 'blue'].map(c => `<span class="token t-${c} static"></span>`).join('')}</div>
@@ -425,11 +436,11 @@ const Ludo = (() => {
       <a class="tile t-friends online-cta" href="#mp"><div class="art"><span class="biz-art">📱</span></div>
         <div class="txt"><b>Play with friends</b><small>Everyone on their own phone — create a room and pick Ludo</small></div><span class="go">›</span></a>
       <div class="or"><span>or play against the computer</span></div>
-      <div class="seg" role="group" aria-label="How to play"><button type="button" data-teams="0" class="${teams ? '' : 'on'}" aria-pressed="${!teams}">1 colour each</button><button type="button" data-teams="1" class="${teams ? 'on' : ''}" aria-pressed="${teams}">Teams · 2 colours</button></div>
-      <div class="opts">${teams ? `<label>${pair(0, 2)}<b>You</b></label><label>${pair(1, 3)}<b>Computer</b></label>` : LUDO.COLORS.map((c, i) => `<label><span class="lp-name"><span class="sw c-${c.id}"></span>${c.name}</span>${seatOpts(i)}</label>`).join('')}
+      <div class="seg" role="group" aria-label="How to play"><button type="button" data-teams="0" class="${teams ? '' : 'on'}" aria-pressed="${!teams}">1 colour each</button><button type="button" data-teams="1" class="${teams && !pairs ? 'on' : ''}" aria-pressed="${teams && !pairs}">2 colours each</button><button type="button" data-teams="2" class="${pairs ? 'on' : ''}" aria-pressed="${pairs}">2 vs 2</button></div>
+      <div class="opts">${teams ? `<label>${pair(0, 2)}<b>${pairs ? 'You + computer' : 'You'}</b></label><label>${pair(1, 3)}<b>${pairs ? '2 computers' : 'Computer'}</b></label>` : LUDO.COLORS.map((c, i) => `<label><span class="lp-name"><span class="sw c-${c.id}"></span>${c.name}</span>${seatOpts(i)}</label>`).join('')}
         <label class="check"><input type="checkbox" id="kill-rule" ${setup.killRule ? 'checked' : ''}> Must capture a token before entering home</label>
       </div>
-      <p class="hint small">A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${teams ? ' <b>Teams</b> is for two players: you against one computer. Your two colours never capture each other, and the first to bring all 8 tokens home wins.' : ''}</p>
+      <p class="hint small">A 6 brings a token out; 6, a capture or reaching home rolls again; three 6s lose the turn; ★ and start squares are safe.${pairs ? ' <b>2 vs 2:</b> you play red and your partner, a computer, plays yellow. Partners never capture each other, whoever is all home rolls for their partner, and the first team to bring all 8 tokens home wins.' : teams ? ' <b>2 colours each:</b> you against one computer. Your two colours never capture each other, and the first to bring all 8 tokens home wins.' : ''}</p>
       ${resumable() ? '<button class="b b-ghost wide" data-l="resume">Resume last game</button>' : ''}
       <button class="b b-raise big" data-l="start">Start game</button>
     </div>`;
@@ -444,10 +455,10 @@ const Ludo = (() => {
     if (el) el.scrollTop = 0;
     game?.stop(); waiter = null;
     setup.seats[0] = 'human'; fixDiagonal();
-    if (st) setup.teams = st.teams === true;   // "Play again" after a resumed game is the same kind of game
-    const seats = setup.teams === true ? ['human', 'cpu', 'human', 'cpu'] : setup.seats;
+    if (st) { setup.teams = st.teams === true; setup.pairs = st.pairs === true; }   // "Play again" after a resumed game is the same kind of game
+    const teams = setup.teams === true, pairs = teams && setup.pairs === true, seats = pairs ? ['human', 'cpu', 'cpu', 'cpu'] : teams ? ['human', 'cpu', 'human', 'cpu'] : setup.seats;
     game = st ? LudoGame.restore(st, io) : new LudoGame({
-      seats: seats.map((k, i) => ({ kind: k, name: k === 'human' ? 'You' : CPU[setup.teams === true ? 1 : i] + ' 🤖' })), killRule: setup.killRule, teams: setup.teams === true,
+      seats: seats.map((k, i) => ({ kind: k, name: k === 'human' ? 'You' : CPU[teams && !pairs ? 1 : i] + ' 🤖' })), killRule: setup.killRule, teams, pairs,
     }, io);
     el.innerHTML = '';
     save(); render(); game.run();
@@ -460,7 +471,7 @@ const Ludo = (() => {
       if (setup.seats.filter(s => s !== 'none').length < 2) setup.seats[+i] = 'cpu';
       fixDiagonal(); save(); return renderSetup();
     }
-    if (b.dataset.teams) { setup.teams = b.dataset.teams === '1'; save(); renderSetup(); el.querySelector('[data-teams].on').focus(); return; }
+    if (b.dataset.teams) { setup.teams = b.dataset.teams !== '0'; setup.pairs = b.dataset.teams === '2'; save(); renderSetup(); el.querySelector('[data-teams].on').focus(); return; }
     const l = b.dataset.l;
     if (l === 'start' || l === 'again') { setup.killRule = el.querySelector('#kill-rule')?.checked ?? setup.killRule; return start(); }
     if (l === 'resume' && resumable()) return start(load('game2'));

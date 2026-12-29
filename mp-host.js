@@ -321,7 +321,7 @@ class RoomHost {
         if (p.bizCash > 0) s.bizCash = Math.min(100000, Math.round(p.bizCash));
         if (p.bizRounds >= 0) s.bizRounds = Math.min(100, Math.round(p.bizRounds));
         if (typeof p.ludoKill === 'boolean') s.ludoKill = p.ludoKill;
-        if (typeof p.ludoTeams === 'boolean') s.ludoTeams = p.ludoTeams;   // counts only when exactly two play, see LudoRoomEngine
+        if (typeof p.ludoTeams === 'boolean') s.ludoTeams = p.ludoTeams;   // counts only when two or four play, see LudoRoomEngine
         if (typeof p.megaKill === 'boolean') s.megaKill = p.megaKill;
         if (typeof p.megaTeams === 'boolean') s.megaTeams = p.megaTeams;   // counts only with an even number of players, see MegaLudoRoomEngine
         if ([2, 3, 4].includes(p.megaTokens)) s.megaTokens = p.megaTokens;
